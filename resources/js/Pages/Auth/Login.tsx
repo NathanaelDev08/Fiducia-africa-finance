@@ -17,7 +17,7 @@ export default function Login() {
 
     return (
         <div className="min-h-screen bg-gradient-to-br from-[#f5f6f8] to-[#e8eaef] flex items-center justify-center p-4">
-            <Head title="Connexion — FIDUCIA AFRIC" />
+            <Head title="Connexion" />
 
             <div className="w-full max-w-md">
                 {/* ═══════════ EN-TÊTE BRANDING ═══════════ */}

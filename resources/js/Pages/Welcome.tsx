@@ -48,7 +48,7 @@ export default function Welcome() {
 
     return (
         <div className="min-h-screen bg-[#f7f8fb] text-gray-900">
-            <Head title="FIDUCIA AFRIC — ERP Comptabilité, Paie & Fiscalité ivoirienne" />
+            <Head title="ERP Comptabilité, Paie & Fiscalité ivoirienne" />
 
             {/* ═══════════ HEADER STICKY ═══════════ */}
             <header className="sticky top-0 z-40 bg-[#1a3a6a]/95 backdrop-blur border-b border-white/10 shadow-sm">
