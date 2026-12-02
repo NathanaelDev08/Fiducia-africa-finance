@@ -41,6 +41,17 @@ services:
       - key: MAIL_MAILER
         value: log
 
+      # Compte admin initial : créé uniquement si ADMIN_PASSWORD est fourni
+      # (12 caractères minimum) sur une base vide.
+      - key: ADMIN_EMAIL
+        sync: false
+      - key: ADMIN_PASSWORD
+        sync: false
+      # Compte de secours, à définir temporairement si l'accès est perdu,
+      # puis à supprimer du dashboard une fois la connexion rétablie.
+      # - key: ADMIN_RESET_PASSWORD
+      #   sync: false
+
       # Base de données : connection string Neon (avec -pooler)
       - key: DB_CONNECTION
         value: pgsql
