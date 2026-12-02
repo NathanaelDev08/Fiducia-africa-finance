@@ -3,7 +3,7 @@ import { Head, Link, router } from '@inertiajs/react';
 import { useRef, useState } from 'react';
 
 interface Contract { id: number; contract_number: string; contract_type: string; start_date: string; end_date: string | null; base_salary: number; status: string; }
-interface Document { id: number; document_type: string; name: string; status: string; expires_at: string | null; }
+interface Document { id: number; document_type: string; name: string; file_url: string | null; status: string; expires_at: string | null; }
 interface Child { id: number; name: string; birth_date: string | null; }
 
 interface EmployeeDetails {
@@ -200,6 +200,7 @@ export default function Show({ employee, departments, positions, contractTypes }
                                     <th className="p-2 text-left text-xs text-gray-600 uppercase">Nom</th>
                                     <th className="p-2 text-left text-xs text-gray-600 uppercase">Statut</th>
                                     <th className="p-2 text-left text-xs text-gray-600 uppercase">Expiration</th>
+                                    <th className="p-2 text-left text-xs text-gray-600 uppercase">Fichier</th>
                                 </tr></thead>
                                 <tbody className="divide-y">
                                     {employee.documents.map((d) => (
@@ -208,6 +209,7 @@ export default function Show({ employee, departments, positions, contractTypes }
                                             <td className="p-2">{d.name}</td>
                                             <td className="p-2"><span className={'px-2 py-0.5 rounded text-xs font-semibold ' + (d.status === 'valid' ? 'bg-green-100 text-green-800' : 'bg-red-100 text-red-800')}>{d.status}</span></td>
                                             <td className="p-2 text-xs">{d.expires_at ? new Date(d.expires_at).toLocaleDateString('fr-FR') : '—'}</td>
+                                            <td className="p-2 text-xs">{d.file_url ? <a href={d.file_url} target="_blank" rel="noopener noreferrer" className="text-indigo-600 hover:underline">⬇ Télécharger</a> : '—'}</td>
                                         </tr>
                                     ))}
                                 </tbody>

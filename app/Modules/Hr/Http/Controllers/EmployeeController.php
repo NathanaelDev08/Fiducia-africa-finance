@@ -12,9 +12,9 @@ use App\Modules\Hr\Models\EmployeeDocument;
 use App\Modules\Hr\Models\Leave;
 use App\Modules\Hr\Models\Position;
 use App\Modules\Payroll\Models\SocialContribution;
+use App\Support\Media;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Schema;
-use Illuminate\Support\Facades\Storage;
 use Illuminate\Validation\Rule;
 use Inertia\Inertia;
 
@@ -66,7 +66,7 @@ class EmployeeController extends Controller
         return [
             'id' => $e->id, 'matricule' => $e->matricule,
             'photo_path' => $e->photo_path,
-            'photo_url' => $e->photo_path ? Storage::url($e->photo_path) : null,
+            'photo_url' => Media::url($e->photo_path),
             'first_name' => $e->first_name, 'last_name' => $e->last_name,
             'full_name' => trim(($e->first_name ?? '') . ' ' . ($e->last_name ?? '')),
             'sex' => $e->sex, 'birth_date' => $e->birth_date?->toDateString(),
@@ -155,11 +155,11 @@ class EmployeeController extends Controller
             'photo' => 'required|image|mimes:jpg,jpeg,png,webp|max:2048',
         ]);
 
-        if ($employee->photo_path && Storage::disk('public')->exists($employee->photo_path)) {
-            Storage::disk('public')->delete($employee->photo_path);
+        if ($employee->photo_path && Media::disk()->exists($employee->photo_path)) {
+            Media::disk()->delete($employee->photo_path);
         }
 
-        $path = $request->file('photo')->store('employees/' . $employee->id, 'public');
+        $path = $request->file('photo')->store('employees/' . $employee->id, Media::diskName());
         $employee->update(['photo_path' => $path]);
 
         return back()->with('success', 'Photo mise à jour.');
@@ -232,10 +232,13 @@ class EmployeeController extends Controller
                     'end_date' => $l->end_date?->toDateString(), 'days_count' => $l->days_count, 'status' => $l->status]);
         }
 
-        $documents = EmployeeDocument::with('employee')->orderByDesc('created_at')->get()
+        $documents = EmployeeDocument::with('employee')
+            ->where('company_id', $company->id)
+            ->orderByDesc('created_at')->get()
             ->map(fn ($d) => ['id' => $d->id,
                 'employee' => ['id' => $d->employee->id, 'full_name' => trim(($d->employee->first_name ?? '') . ' ' . ($d->employee->last_name ?? '')), 'matricule' => $d->employee->matricule],
                 'document_type' => $d->document_type, 'name' => $d->name, 'file_path' => $d->file_path,
+                'file_url' => Media::url($d->file_path, 15),
                 'expires_at' => $d->expires_at?->toDateString(), 'status' => $d->status]);
 
         $allEmployees = Employee::where('company_id', $company->id)->where('status', 'active')
@@ -286,6 +289,7 @@ class EmployeeController extends Controller
                 ]),
                 'documents' => $employee->documents->map(fn ($d) => [
                     'id' => $d->id, 'document_type' => $d->document_type, 'name' => $d->name,
+                    'file_url' => Media::url($d->file_path, 15),
                     'status' => $d->status, 'expires_at' => $d->expires_at?->toDateString(),
                 ]),
                 'children' => $employee->children->map(fn ($c) => [

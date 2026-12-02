@@ -8,7 +8,7 @@ interface Position { id:number; code:string; name:string; is_active:boolean; dep
 interface ContractType { id:number; code:string; name:string; is_active:boolean; }
 interface Contract { id:number; contract_number:string|null; employee:{id:number;full_name:string;matricule:string;dependents_count:number;children_count:number}; contract_type:string; contract_type_id:number|null; start_date:string; end_date:string|null; base_salary:number; salaire_categoriel:number|null; sursalaire:number|null; has_cmu:boolean; has_cnps:boolean; status:string; }
 interface Leave { id:number; employee:{id:number;full_name:string;matricule:string}; leave_type:string; start_date:string; end_date:string; days_count:number; status:string; }
-interface Doc { id:number; employee:{id:number;full_name:string;matricule:string}; document_type:string; name:string; file_path:string|null; expires_at:string|null; status:string; }
+interface Doc { id:number; employee:{id:number;full_name:string;matricule:string}; document_type:string; name:string; file_path:string|null; file_url:string|null; expires_at:string|null; status:string; }
 interface AllEmployee { id:number; full_name:string; matricule:string; dependents_count:number; children_count:number; }
 interface LeaveBalance { id:number; matricule:string; full_name:string; balance:number; threshold_reached:boolean; }
 interface Props { employees:Employee[]; departments:Department[]; positions:Position[]; contractTypes:ContractType[]; contracts?:Contract[]; leaves?:Leave[]; documents?:Doc[]; allEmployees:AllEmployee[]; allDepartments:{id:number;name:string}[]; stats:any; initialTab:string; cnpsEmployeeRate:number; leaveBalances?:LeaveBalance[]; }
@@ -295,7 +295,7 @@ function DocumentsTab({documents = [],allEmployees}:{documents?:Doc[];allEmploye
         <tr key={d.id} className="hover:bg-gray-50">
           <td className="p-3 font-medium">{d.employee.full_name}</td><td className="p-3 text-xs">{d.document_type}</td>
           <td className="p-3">{d.name}</td><td className="p-3 text-xs">{d.expires_at?new Date(d.expires_at).toLocaleDateString('fr-FR'):'—'}</td>
-          <td className="p-3 text-center">{d.file_path?<a href={'/storage/'+d.file_path} target="_blank" rel="noopener noreferrer" className="text-indigo-600 hover:underline text-xs">⬇ Télécharger</a>:<span className="text-xs text-gray-400">—</span>}</td>
+          <td className="p-3 text-center">{d.file_url?<a href={d.file_url} target="_blank" rel="noopener noreferrer" className="text-indigo-600 hover:underline text-xs">⬇ Télécharger</a>:<span className="text-xs text-gray-400">—</span>}</td>
           <td className="p-3 text-right"><button onClick={()=>setDel(d)} className="text-red-600 hover:underline text-xs">🗑</button></td>
         </tr>))}</tbody></table></div>
     {modal&&<DocumentModal allEmployees={allEmployees} onClose={()=>setModal(false)}/>}

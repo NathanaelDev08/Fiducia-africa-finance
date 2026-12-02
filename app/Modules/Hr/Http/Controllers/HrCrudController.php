@@ -8,6 +8,7 @@ use App\Modules\Hr\Models\EmployeeChild;
 use App\Modules\Hr\Models\EmployeeContract;
 use App\Modules\Hr\Models\EmployeeDocument;
 use App\Modules\Hr\Models\Leave;
+use App\Support\Media;
 use Illuminate\Http\Request;
 
 class HrCrudController extends Controller
@@ -132,7 +133,10 @@ class HrCrudController extends Controller
         ]);
         $path = null;
         if ($request->hasFile('file')) {
-            $path = $request->file('file')->store('documents/' . $company->id . '/' . $data['employee_id'], 'public');
+            $path = $request->file('file')->store(
+                'documents/' . $company->id . '/' . $data['employee_id'],
+                Media::diskName()
+            );
         }
         EmployeeDocument::create([
             'company_id' => $company->id,

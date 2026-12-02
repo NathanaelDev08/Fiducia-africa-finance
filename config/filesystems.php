@@ -17,6 +17,19 @@ return [
 
     /*
     |--------------------------------------------------------------------------
+    | Uploads Disk
+    |--------------------------------------------------------------------------
+    |
+    | Disk used for user-uploaded files (avatars, employee photos, HR
+    | documents). "public" keeps them on the local disk, "s3" stores them
+    | on an S3-compatible bucket (Cloudflare R2, Backblaze B2, Supabase).
+    |
+    */
+
+    'uploads_disk' => env('UPLOADS_DISK', 'public'),
+
+    /*
+    |--------------------------------------------------------------------------
     | Filesystem Disks
     |--------------------------------------------------------------------------
     |

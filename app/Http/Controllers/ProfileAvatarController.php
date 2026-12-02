@@ -2,8 +2,8 @@
 
 namespace App\Http\Controllers;
 
+use App\Support\Media;
 use Illuminate\Http\Request;
-use Illuminate\Support\Facades\Storage;
 
 class ProfileAvatarController extends Controller
 {
@@ -15,16 +15,18 @@ class ProfileAvatarController extends Controller
 
         $user = $request->user();
 
-        // Supprimer l'ancien avatar s'il existe
-        if ($user->avatar_url && Storage::disk('public')->exists(str_replace('/storage/', '', $user->avatar_url))) {
-            Storage::disk('public')->delete(str_replace('/storage/', '', $user->avatar_url));
+        // Supprimer l'ancien avatar s'il existe (on lit le chemin brut,
+        // pas l'URL calculée par l'accesseur du modèle).
+        $previous = Media::path($user->getRawOriginal('avatar_url'));
+        if ($previous && Media::disk()->exists($previous)) {
+            Media::disk()->delete($previous);
         }
 
-        // Stocker le nouveau
-        $path = $request->file('avatar')->store('avatars/' . $user->id, 'public');
-        $url = '/storage/' . $path;
+        // Stocker le nouveau : on garde le chemin relatif en base,
+        // l'URL (locale ou signée) est calculée à l'affichage.
+        $path = $request->file('avatar')->store('avatars/' . $user->id, Media::diskName());
 
-        $user->update(['avatar_url' => $url]);
+        $user->update(['avatar_url' => $path]);
 
         return back()->with('success', 'Photo de profil mise à jour.');
     }

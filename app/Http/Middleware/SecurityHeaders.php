@@ -20,10 +20,20 @@ class SecurityHeaders
 
         // Uniquement en production (ne casse pas le dev Vite)
         if (config('app.env') === 'production') {
+            // Les fichiers utilisateurs peuvent être servis depuis un stockage
+            // objet (R2 / B2 / Supabase) : on autorise son host pour les images.
+            $mediaHost = parse_url((string) config('filesystems.disks.s3.url'), PHP_URL_HOST)
+                ?: parse_url((string) config('filesystems.disks.s3.endpoint'), PHP_URL_HOST);
+
+            $imgSrc = "img-src 'self' data:";
+            if ($mediaHost) {
+                $imgSrc .= " https://{$mediaHost}";
+            }
+
             $response->headers->set('Strict-Transport-Security', 'max-age=31536000; includeSubDomains');
             $response->headers->set('Content-Security-Policy',
                 "default-src 'self'; script-src 'self' 'unsafe-inline' https://cdn.jsdelivr.net; " .
-                "style-src 'self' 'unsafe-inline' https://fonts.bunny.net; img-src 'self' data:; " .
+                "style-src 'self' 'unsafe-inline' https://fonts.bunny.net; {$imgSrc}; " .
                 "font-src 'self' data: https://fonts.bunny.net; " .
                 "connect-src 'self'; frame-ancestors 'none'; object-src 'none'; base-uri 'self'"
             );

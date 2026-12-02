@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use App\Support\Media;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Relations\BelongsToMany;
 use Illuminate\Foundation\Auth\User as Authenticatable;
@@ -68,6 +69,15 @@ class User extends Authenticatable
             ->first();
     }
 
+
+    /**
+     * L'avatar est stocké comme chemin relatif. On expose une URL
+     * utilisable : locale en dev, signée si le disque est S3.
+     */
+    public function getAvatarUrlAttribute(?string $value): ?string
+    {
+        return Media::url($value, 60 * 24);
+    }
 
     public function isSystemAdmin(): bool
     {
