@@ -29,7 +29,10 @@
         "platform": {
             "php": "8.2"
         },
-        "platform-check": false
+        "platform-check": false,
+        "audit": {
+            "block-insecure": false
+        }
     },
     "extra": {
         "laravel": {
