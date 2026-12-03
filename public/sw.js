@@ -1,4 +1,4 @@
-const CACHE_NAME = 'fiducia-africa-static-v1';
+const CACHE_NAME = 'fiducia-africa-static-v2';
 const PRECACHE_URLS = [
     '/offline.html',
     '/favicon.png',
