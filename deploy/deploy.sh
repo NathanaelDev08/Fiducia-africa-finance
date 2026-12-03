@@ -91,6 +91,26 @@ if [ ! -f .env.production ]; then
     die ".env.production créé depuis l'exemple. Remplissez APP_KEY, DB_PASSWORD, ADMIN_*, puis relancez ./deploy/deploy.sh"
 fi
 
+# Protection d'accès HTTP Basic Auth : les identifiants restent hors du dépôt.
+if [ ! -f .env.caddy ]; then
+    log "Création de la protection d'accès (Basic Auth)"
+    AUTH_USER="${ERP_AUTH_USER:-fiducia}"
+    AUTH_PASS="$(openssl rand -hex 12)"
+    AUTH_HASH="$($DOCKER run --rm caddy:2-alpine hash-password --plaintext "$AUTH_PASS")"
+    {
+        printf 'ERP_AUTH_USER=%s\n' "$AUTH_USER"
+        printf 'ERP_AUTH_HASH=%s\n' "$AUTH_HASH"
+    } > .env.caddy
+    chmod 600 .env.caddy
+    cat <<EOF
+
+    Accès protégé par mot de passe :
+      utilisateur : $AUTH_USER
+      mot de passe : $AUTH_PASS
+    Notez ces identifiants : ils sont aussi enregistrés dans .env.caddy.
+EOF
+fi
+
 # ---------------------------------------------------------------------------
 # 5. Image applicative
 # ---------------------------------------------------------------------------

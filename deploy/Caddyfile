@@ -5,6 +5,11 @@
 #   - fiducia-erp.duckdns.org    (adresse stable gratuite, active)
 
 erp.fiducia-africa.com {
+	# Protection d'accès (identifiants dans .env.caddy, hors dépôt).
+	basic_auth {
+		{$ERP_AUTH_USER} {$ERP_AUTH_HASH}
+	}
+
 	encode zstd gzip
 
 	reverse_proxy app:8080 {
@@ -29,6 +34,11 @@ erp.fiducia-africa.com {
 }
 
 fiducia-erp.duckdns.org {
+	# Protection d'accès (identifiants dans .env.caddy, hors dépôt).
+	basic_auth {
+		{$ERP_AUTH_USER} {$ERP_AUTH_HASH}
+	}
+
 	encode zstd gzip
 
 	reverse_proxy app:8080 {

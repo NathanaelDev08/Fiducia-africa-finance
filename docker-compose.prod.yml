@@ -39,6 +39,9 @@ services:
   caddy:
     image: caddy:2-alpine
     restart: unless-stopped
+    # Identifiants de la protection d'accès (hors dépôt, créés par deploy.sh).
+    env_file:
+      - .env.caddy
     depends_on:
       app:
         condition: service_healthy
