@@ -1,0 +1,61 @@
+<!doctype html>
+<html lang="fr">
+    <head>
+        <meta charset="utf-8">
+        <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+        <meta name="theme-color" content="#1a3a6a">
+        <meta name="robots" content="noindex">
+        <title>Réparation — FIDUCIA AFRIC</title>
+        <style>
+            :root { color-scheme: light; font-family: system-ui, sans-serif; background: #f3f4f6; color: #1f2937; }
+            body { display: grid; min-height: 100dvh; margin: 0; place-items: center; padding: 1.5rem; box-sizing: border-box; }
+            main { max-width: 30rem; text-align: center; }
+            img { width: 4.5rem; height: 4.5rem; object-fit: contain; }
+            h1 { margin: 1.25rem 0 0.5rem; color: #1a3a6a; font-size: 1.4rem; }
+            p { line-height: 1.6; margin: 0.5rem 0; }
+            .bar { width: 100%; height: 6px; border-radius: 999px; background: #e5e7eb; overflow: hidden; margin: 1.25rem 0; }
+            .bar span { display: block; height: 100%; width: 0; background: #1a3a6a; animation: fill 2.4s ease forwards; }
+            @keyframes fill { to { width: 100%; } }
+            a.button { display: inline-flex; margin-top: 1rem; border-radius: 0.5rem; background: #1a3a6a; padding: 0.85rem 1.1rem; color: #fff; text-decoration: none; font-weight: 600; }
+            .small { color: #6b7280; font-size: 0.85rem; }
+        </style>
+    </head>
+    <body>
+        <main>
+            <img src="/icons/icon-192.png" alt="">
+            <h1>Nettoyage de la connexion</h1>
+            <p>Suppression des anciens fichiers en cache et du service worker…</p>
+            <div class="bar"><span></span></div>
+            <p class="small" id="statut">Patientez quelques secondes.</p>
+            <a class="button" href="/login?reprise=1">Ouvrir la page de connexion</a>
+        </main>
+        <script>
+            (async function () {
+                var statut = document.getElementById('statut');
+
+                try {
+                    if ('serviceWorker' in navigator) {
+                        var regs = await navigator.serviceWorker.getRegistrations();
+                        await Promise.all(regs.map(function (r) { return r.unregister(); }));
+                    }
+                } catch (e) {}
+
+                try {
+                    if (window.caches) {
+                        var keys = await caches.keys();
+                        await Promise.all(keys.map(function (k) { return caches.delete(k); }));
+                    }
+                } catch (e) {}
+
+                try {
+                    localStorage.clear();
+                } catch (e) {}
+
+                statut.textContent = 'Terminé. Ouverture de la connexion…';
+                setTimeout(function () {
+                    window.location.replace('/login?reprise=' + Date.now());
+                }, 1200);
+            })();
+        </script>
+    </body>
+</html>

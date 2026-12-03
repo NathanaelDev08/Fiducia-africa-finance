@@ -68,6 +68,15 @@ fiducia-erp.duckdns.org {
 	# 	{$ERP_AUTH_USER} {$ERP_AUTH_HASH}
 	# }
 
+	# Page de réparation : purge le cache et le service worker côté navigateur,
+	# puis renvoie vers la connexion. Aucun cache pour cette page.
+	@reparer path /reparer /reparer.html
+	rewrite @reparer /reparer.html
+	header @reparer {
+		Clear-Site-Data "\"cache\", \"storage\""
+		Cache-Control "no-store"
+	}
+
 	encode zstd gzip
 
 	reverse_proxy app:8080 {

@@ -25,5 +25,51 @@
     </head>
     <body class="font-sans antialiased">
         @inertia
+
+        <div id="boot-alert" hidden style="position:fixed;inset:0;z-index:9999;display:grid;place-items:center;padding:1.5rem;background:#f3f4f6;font-family:system-ui,sans-serif;color:#1f2937;text-align:center">
+            <div style="max-width:28rem">
+                <h1 style="color:#1a3a6a;font-size:1.35rem;margin:0 0 .5rem">L'application n'a pas pu démarrer</h1>
+                <p style="line-height:1.6;margin:0 0 1rem">Un fichier en cache est probablement obsolète. Cliquez ci-dessous pour nettoyer et réessayer.</p>
+                <a href="/reparer" style="display:inline-block;border-radius:.5rem;background:#1a3a6a;padding:.85rem 1.1rem;color:#fff;text-decoration:none;font-weight:600">Réparer et se connecter</a>
+            </div>
+        </div>
+
+        <script>
+            (function () {
+                // 1. Purge un éventuel service worker hérité (une seule fois par session).
+                try {
+                    if ('serviceWorker' in navigator && !sessionStorage.getItem('fiducia-sw-clean')) {
+                        navigator.serviceWorker.getRegistrations().then(function (regs) {
+                            if (!regs.length) {
+                                return;
+                            }
+
+                            sessionStorage.setItem('fiducia-sw-clean', '1');
+
+                            Promise.all(regs.map(function (r) { return r.unregister(); }))
+                                .then(function () { return window.caches ? caches.keys() : []; })
+                                .then(function (keys) {
+                                    return Promise.all(keys.map(function (k) { return caches.delete(k); }));
+                                })
+                                .then(function () { window.location.reload(); })
+                                .catch(function () {});
+                        }).catch(function () {});
+                    }
+                } catch (e) {}
+
+                // 2. Filet de sécurité : si React ne monte pas, afficher un recours.
+                window.addEventListener('load', function () {
+                    setTimeout(function () {
+                        var app = document.getElementById('app');
+                        if (!app || app.children.length === 0) {
+                            var alert = document.getElementById('boot-alert');
+                            if (alert) {
+                                alert.hidden = false;
+                            }
+                        }
+                    }, 8000);
+                });
+            })();
+        </script>
     </body>
 </html>
