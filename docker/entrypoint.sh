@@ -24,11 +24,11 @@ if [ "$APP_ENV" = "production" ]; then
     fi
     
     # Migrations
-    php artisan migrate --force --no-interaction || echo "⚠ Migrations skipped"
+    php artisan migrate --force --no-interaction
 
     # Compte super admin par défaut (idempotent : ne recrée rien si déjà présent)
-    php artisan db:seed --class=Database\\Seeders\\RoleSeeder --force --no-interaction || true
-    php artisan db:seed --class=Database\\Seeders\\AdminCompanySeeder --force --no-interaction || true
+    php artisan db:seed --class=Database\\Seeders\\RoleSeeder --force --no-interaction
+    php artisan db:seed --class=Database\\Seeders\\AdminCompanySeeder --force --no-interaction
 
     # Compte de secours : ne s'active que si ADMIN_RESET_PASSWORD est défini sur Render
     # (à retirer des variables d'environnement une fois utilisé)
