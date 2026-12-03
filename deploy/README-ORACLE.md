@@ -167,7 +167,7 @@ de rétention). Testez une restauration au moins une fois :
 
 ```bash
 # Restauration du dump dans une base de test (jamais en production directement)
-sudo docker run --rm -i --env-file .env.production postgres:16-alpine \
+sudo docker run --rm -i --env-file .env.production postgres:17-alpine \
   sh -c 'PGPASSWORD="$DB_PASSWORD" pg_restore -h "$DB_HOST" -U "$DB_USERNAME" \
          -d "$DB_DATABASE" --schema=public --no-owner --clean --if-exists' \
   < /opt/fiducia-backups/fiducia-db-XXXX.dump

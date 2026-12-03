@@ -28,7 +28,7 @@ $SUDO docker run --rm \
     --env-file "$RAW_ENV" \
     -e STAMP="$STAMP" \
     -v "$BACKUP_DIR":/backup \
-    postgres:16-alpine \
+    postgres:17-alpine \
     sh -c 'PGPASSWORD="$DB_PASSWORD" pg_dump \
         -h "$DB_HOST" -p "${DB_PORT:-5432}" \
         -U "$DB_USERNAME" -d "$DB_DATABASE" \

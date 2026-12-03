@@ -39,7 +39,7 @@ TMP_ENV="$(mktemp)"
 chmod 600 "$TMP_ENV"
 python3 deploy/env-to-raw.py .env.production > "$TMP_ENV"
 
-if OUT="$(docker run --rm --env-file "$TMP_ENV" postgres:16-alpine sh -c '
+if OUT="$(docker run --rm --env-file "$TMP_ENV" postgres:17-alpine sh -c '
   PGPASSWORD="$DB_PASSWORD" psql \
     -h "${DB_HOST:-aws-1-eu-west-1.pooler.supabase.com}" \
     -p "${DB_PORT:-5432}" -U "$DB_USERNAME" -d "$DB_DATABASE" \
