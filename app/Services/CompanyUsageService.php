@@ -18,10 +18,10 @@ class CompanyUsageService
                 'users',
                 'users as active_users_count' => fn ($query) => $query
                     ->where('users.is_active', true)
-                    ->wherePivot('is_active', true),
+                    ->where('company_user.is_active', true),
                 'users as pending_activation_count' => fn ($query) => $query
                     ->whereNull('users.email_verified_at')
-                    ->wherePivot('is_active', true),
+                    ->where('company_user.is_active', true),
                 'employees',
                 'payslips',
                 'clients',
