@@ -39,10 +39,19 @@ TMP_ENV="$(mktemp)"
 chmod 600 "$TMP_ENV"
 python3 deploy/env-to-raw.py .env.production > "$TMP_ENV"
 
-docker run --rm --env-file "$TMP_ENV" postgres:16-alpine sh -c '
+if OUT="$(docker run --rm --env-file "$TMP_ENV" postgres:16-alpine sh -c '
   PGPASSWORD="$DB_PASSWORD" psql \
     -h "${DB_HOST:-aws-1-eu-west-1.pooler.supabase.com}" \
     -p "${DB_PORT:-5432}" -U "$DB_USERNAME" -d "$DB_DATABASE" \
-    -tAc "select 1" >/dev/null 2>&1
-' && echo "Connexion OK." || echo "Connexion ÉCHOUÉE : vérifiez le mot de passe et l'hôte du pooler."
+    -tAc "select 1" 2>&1
+')"; then
+    echo "Connexion OK."
+else
+    echo "Connexion ÉCHOUÉE. Réponse du serveur :"
+    printf '%s\n' "$OUT" | tail -4
+    echo
+    echo "Le mot de passe doit être celui de la BASE (Settings → Database),"
+    echo "pas une clé API. S'il est inconnu, cliquez sur « Reset database password »"
+    echo "dans Supabase, puis relancez ce script (attendez ~1 min après le reset)."
+fi
 rm -f "$TMP_ENV"
