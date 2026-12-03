@@ -1,59 +1,45 @@
-const CACHE_NAME = 'fiducia-africa-static-v2';
-const PRECACHE_URLS = [
-    '/offline.html',
-    '/favicon.png',
-    '/images/logo.png',
-    '/icons/icon-192.png',
-    '/icons/icon-512.png',
-];
-const STATIC_PATH_PREFIXES = ['/build/assets/', '/images/', '/icons/'];
+// Service worker d'auto-désinstallation.
+//
+// L'ancien service worker mettait en cache une page « Connexion indisponible »
+// et pouvait y bloquer les utilisateurs dès qu'une requête échouait
+// (DNS opérateur instable, coupure réseau, cache corrompu).
+//
+// Ce fichier purge tous les caches, retire le service worker puis recharge
+// une seule fois les onglets ouverts. Il ne réinstalle rien.
 
-self.addEventListener('install', (event) => {
-    event.waitUntil(
-        caches.open(CACHE_NAME)
-            .then((cache) => cache.addAll(PRECACHE_URLS))
-            .then(() => self.skipWaiting()),
-    );
+self.addEventListener('install', () => {
+    self.skipWaiting();
 });
 
 self.addEventListener('activate', (event) => {
-    event.waitUntil(
-        caches.keys()
-            .then((keys) => Promise.all(
-                keys
-                    .filter((key) => key.startsWith('fiducia-africa-') && key !== CACHE_NAME)
-                    .map((key) => caches.delete(key)),
-            ))
-            .then(() => self.clients.claim()),
-    );
+    event.waitUntil((async () => {
+        try {
+            const keys = await caches.keys();
+            await Promise.all(keys.map((key) => caches.delete(key)));
+        } catch (error) {
+            // Rien à purger.
+        }
+
+        try {
+            await self.registration.unregister();
+        } catch (error) {
+            // Déjà désinscrit.
+        }
+
+        try {
+            const clients = await self.clients.matchAll({ type: 'window' });
+            clients.forEach((client) => {
+                try {
+                    client.navigate(client.url);
+                } catch (error) {
+                    // Navigation impossible : l'onglet se rechargera seul.
+                }
+            });
+        } catch (error) {
+            // Aucun client à recharger.
+        }
+    })());
 });
 
-self.addEventListener('fetch', (event) => {
-    const request = event.request;
-    const url = new URL(request.url);
-
-    if (request.method !== 'GET' || url.origin !== self.location.origin) return;
-
-    if (request.mode === 'navigate') {
-        event.respondWith(
-            fetch(request).catch(() => caches.match('/offline.html')),
-        );
-        return;
-    }
-
-    if (STATIC_PATH_PREFIXES.some((prefix) => url.pathname.startsWith(prefix)) || url.pathname === '/favicon.png') {
-        const update = fetch(request).then((response) => {
-            if (response.ok && response.type === 'basic') {
-                return caches.open(CACHE_NAME).then((cache) => cache.put(request, response.clone())).then(() => response);
-            }
-            return response;
-        });
-        event.waitUntil(update.then(() => undefined).catch(() => undefined));
-        event.respondWith(
-            caches.open(CACHE_NAME).then(async (cache) => {
-                const cached = await cache.match(request);
-                return cached || update;
-            }),
-        );
-    }
-});
+// Aucune interception : tout passe directement au réseau.
+self.addEventListener('fetch', () => {});

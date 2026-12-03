@@ -24,10 +24,6 @@ createInertiaApp({
     },
 });
 
-if ('serviceWorker' in navigator) {
-    window.addEventListener('load', () => {
-        navigator.serviceWorker.register('/sw.js').catch((error: unknown) => {
-            console.error('Unable to register the Fiducia Africa service worker.', error);
-        });
-    });
-}
+// Le service worker a été retiré : il servait une page « Connexion
+// indisponible » mise en cache qui bloquait l'accès à l'application.
+// public/sw.js ne sert plus qu'à désinstaller les anciennes versions.

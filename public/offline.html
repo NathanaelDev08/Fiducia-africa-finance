@@ -20,7 +20,14 @@
             <img src="/icons/icon-192.png" alt="">
             <h1>Connexion indisponible</h1>
             <p>Cette page nécessite une connexion internet. Rétablissez votre connexion puis réessayez.</p>
-            <a href="/">Réessayer</a>
+            <a href="/login?reprise=1">Réessayer maintenant</a>
         </main>
+        <script>
+            // Cette page ne doit jamais bloquer l'accès : nouvelle tentative
+            // automatique toutes les 8 secondes, sans cache.
+            setTimeout(function () {
+                window.location.replace('/login?reprise=' + Date.now());
+            }, 8000);
+        </script>
     </body>
 </html>

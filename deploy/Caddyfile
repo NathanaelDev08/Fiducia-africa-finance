@@ -35,6 +35,31 @@ erp.fiducia-africa.com {
 	}
 }
 
+# Adresse de secours : le DNS sslip.io renvoie directement l'IP de l'instance.
+# Elle ne dépend pas de DuckDNS (utile si le DNS de l'opérateur bloque ce domaine).
+147-15-142-155.sslip.io {
+	encode zstd gzip
+
+	reverse_proxy app:8080 {
+		health_uri /up
+		health_interval 30s
+		health_timeout 5s
+	}
+
+	header {
+		Strict-Transport-Security "max-age=31536000"
+		X-Content-Type-Options "nosniff"
+		X-Frame-Options "SAMEORIGIN"
+		Referrer-Policy "strict-origin-when-cross-origin"
+		-Server
+	}
+
+	log {
+		output stdout
+		format console
+	}
+}
+
 fiducia-erp.duckdns.org {
 	# Protection d'accès désactivée temporairement (le navigateur intégré de
 	# certaines applications n'affiche pas la fenêtre Basic Auth).
