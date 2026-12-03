@@ -97,9 +97,12 @@ if [ ! -f .env.caddy ]; then
     AUTH_USER="${ERP_AUTH_USER:-fiducia}"
     AUTH_PASS="$(openssl rand -hex 12)"
     AUTH_HASH="$($DOCKER run --rm caddy:2-alpine caddy hash-password --plaintext "$AUTH_PASS")"
+    # Docker Compose interprète les "$" des fichiers env : on les double pour
+    # que le hash bcrypt arrive intact dans le conteneur.
+    AUTH_HASH_ESCAPED="$(printf '%s' "$AUTH_HASH" | sed 's/\$/$$/g')"
     {
         printf 'ERP_AUTH_USER=%s\n' "$AUTH_USER"
-        printf 'ERP_AUTH_HASH=%s\n' "$AUTH_HASH"
+        printf 'ERP_AUTH_HASH=%s\n' "$AUTH_HASH_ESCAPED"
     } > .env.caddy
     chmod 600 .env.caddy
     cat <<EOF
