@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
 import { usePage } from '@inertiajs/react';
+import { CircleCheck, CircleX, Info, X } from 'lucide-react';
 
 // ═══════════ GARDE DE CONFIRMATION AVANT SUPPRESSION ═══════════
 // Enrichit TOUTES les boîtes de confirmation avec l'impact de l'action
@@ -14,7 +15,7 @@ function patchConfirm() {
         let impact = '';
         if (low.includes('supprim') || low.includes('delete') || low.includes('détruire')) {
             impact =
-                '\n\n⚠️ IMPACT DE CETTE ACTION :\n' +
+                '\n\nIMPACT DE CETTE ACTION :\n' +
                 '• Suppression DÉFINITIVE — aucune annulation possible.\n' +
                 '• Les données liées (calculs, historiques, rapports) seront affectées.\n' +
                 '• Les documents PDF déjà générés ne pourront plus être régénérés.';
@@ -32,7 +33,7 @@ function patchConfirm() {
             impact += '\n• Cet utilisateur ne pourra plus se connecter ni accéder aux données.';
         }
         return nativeConfirm(
-            '🛑 CONFIRMATION REQUISE\n\n' + msg + impact + '\n\nOK = confirmer l\'action · Annuler = abandonner'
+            ' CONFIRMATION REQUISE\n\n' + msg + impact + '\n\nOK = confirmer l\'action · Annuler = abandonner'
         );
     };
 }
@@ -66,27 +67,36 @@ export default function SystemFeedback() {
         error: 'bg-red-600 border-red-700',
         info: 'bg-blue-600 border-blue-700',
     };
-    const icons: Record<string, string> = { success: '✅', error: '⛔', info: 'ℹ️' };
+    const icons = {
+        success: CircleCheck,
+        error: CircleX,
+        info: Info,
+    };
 
     return (
         <div className="fixed top-5 right-5 z-[999] flex flex-col gap-3 max-w-sm w-full pointer-events-none">
-            {toasts.map((t) => (
-                <div
-                    key={t.id}
-                    className={`pointer-events-auto flex items-start gap-3 px-4 py-3 rounded-xl shadow-2xl border text-white text-sm font-medium animate-[slidein_.3s_ease] ${styles[t.type]}`}
-                    style={{ animation: 'sf-slidein .3s ease' }}
-                >
-                    <span className="text-lg leading-none">{icons[t.type]}</span>
-                    <span className="flex-1">{t.text}</span>
-                    <button
-                        type="button"
-                        onClick={() => setToasts((x) => x.filter((y) => y.id !== t.id))}
-                        className="opacity-70 hover:opacity-100 text-base leading-none"
+            {toasts.map((t) => {
+                const Icon = icons[t.type];
+
+                return (
+                    <div
+                        key={t.id}
+                        className={`pointer-events-auto flex items-start gap-3 px-4 py-3 rounded-xl shadow-2xl border text-white text-sm font-medium animate-[slidein_.3s_ease] ${styles[t.type]}`}
+                        style={{ animation: 'sf-slidein .3s ease' }}
                     >
-                        ✕
-                    </button>
-                </div>
-            ))}
+                        <Icon className="h-5 w-5 shrink-0" aria-hidden="true" />
+                        <span className="flex-1">{t.text}</span>
+                        <button
+                            type="button"
+                            aria-label="Fermer la notification"
+                            onClick={() => setToasts((x) => x.filter((y) => y.id !== t.id))}
+                            className="opacity-70 hover:opacity-100 text-base leading-none"
+                        >
+                            <X className="h-4 w-4" aria-hidden="true" />
+                        </button>
+                    </div>
+                );
+            })}
             <style>{'@keyframes sf-slidein{from{transform:translateX(60px);opacity:0}to{transform:translateX(0);opacity:1}}'}</style>
         </div>
     );

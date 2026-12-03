@@ -11,6 +11,10 @@
         .page { background: #fff; min-height: 277mm; padding: 10mm; }
         table { border-collapse: collapse; width: 100%; }
         .header-table td { vertical-align: top; }
+        .brand-table { width: auto; }
+        .brand-table td { vertical-align: middle; }
+        .brand-logo { width: 54px; padding-right: 8px; }
+        .company-logo { display: block; width: 46px; height: 46px; object-fit: contain; }
         .company-name { font-size: 12px; font-weight: 700; color: #111827; margin-bottom: 4px; }
         .company-info { font-size: 8.8px; color: #475569; line-height: 1.4; }
         .title { font-size: 18px; font-weight: 800; color: #166534; letter-spacing: 0.6px; margin-bottom: 4px; }
@@ -28,8 +32,10 @@
         .summary-table td { padding: 7px 8px; border: 1px solid #e5e7eb; }
         .summary-table .label { font-weight: 700; }
         .summary-table .total { background: #166534; color: #fff; font-weight: 700; }
-        .signatures { display: flex; justify-content: space-between; gap: 10px; margin-top: 10px; }
-        .sign-box { width: 49%; min-height: 40mm; border: 1px solid #d1d5db; border-radius: 6px; padding: 10px; font-size: 9px; color: #475569; }
+        .summary-table, .signatures { page-break-inside: avoid; }
+        .signatures { width: 100%; margin-top: 10px; border-collapse: separate; border-spacing: 8px 0; }
+        .signatures td { width: 50%; vertical-align: top; }
+        .sign-box { min-height: 30mm; border: 1px solid #d1d5db; border-radius: 6px; padding: 8px; font-size: 9px; color: #475569; }
         .sign-box strong { display: block; margin-bottom: 6px; color: #111827; }
         .footer { margin-top: 12px; font-size: 8px; color: #64748b; text-align: center; line-height: 1.4; }
     </style>
@@ -39,28 +45,54 @@
     $fmt = fn($v) => number_format((float)$v, 0, ',', ' ');
     $fdate = fn($d) => $d ? \Carbon\Carbon::parse($d)->format('d/m/Y') : '—';
     $currency = $company->currency ?? 'FCFA';
-    $statusLabels = ['paid' => 'PAYÉE', 'pending' => 'EN ATTENTE', 'overdue' => 'EN RETARD', 'draft' => 'BROUILLON'];
+    $brandLogo = $companyLogo ?: $logo;
+    $isQuote = $doc['title'] === 'DEVIS';
+    $isPurchaseOrder = $doc['title'] === 'BON DE COMMANDE';
+    $partyTitle = $isQuote ? 'Proposé à' : ($doc['kind'] === 'sale' ? 'Facturé à' : 'Fournisseur');
+    $detailsTitle = $isQuote ? 'Détails du devis' : ($isPurchaseOrder ? 'Détails du bon de commande' : 'Détails de la facture');
+    $subtitle = $isQuote ? 'Proposition commerciale' : ($isPurchaseOrder ? 'Document de commande fournisseur' : 'Document officiel de facturation');
+    $statusLabels = [
+        'paid' => 'PAYÉE',
+        'pending' => 'EN ATTENTE',
+        'overdue' => 'EN RETARD',
+        'draft' => 'BROUILLON',
+        'sent' => 'ENVOYÉ',
+        'accepted' => 'ACCEPTÉ',
+        'refused' => 'REFUSÉ',
+        'invoiced' => 'FACTURÉ',
+        'received' => 'REÇU',
+    ];
 @endphp
 
 <div class="page">
     <table class="header-table" style="margin-bottom:8px;">
         <tr>
             <td style="width:50%;">
-                @if($logo)
-                    <img src="{{ $logo }}" alt="Logo" style="max-height:40px; width:auto; display:block; margin-bottom:6px;">
-                @endif
-                <div class="company-name">{{ $company->name }}</div>
-                <div class="company-info">
-                    @if($company->address){{ $company->address }}<br>@endif
-                    @if($company->phone)Tél : {{ $company->phone }}<br>@endif
-                    @if($company->email){{ $company->email }}<br>@endif
-                    @if($company->tax_number)N° Fiscal : {{ $company->tax_number }}@endif
-                </div>
+                <table class="brand-table">
+                    <tr>
+                        @if($brandLogo)
+                            <td class="brand-logo">
+                                <img class="company-logo" src="{{ $brandLogo }}" alt="Logo {{ $company->name }}">
+                            </td>
+                        @endif
+                        <td>
+                            <div class="company-name">{{ $company->name }}</div>
+                            <div class="company-info">
+                                @if($company->address){{ $company->address }}<br>@endif
+                                @if($company->phone)Tél : {{ $company->phone }}<br>@endif
+                                @if($company->email){{ $company->email }}<br>@endif
+                                @if($company->tax_number)N° Fiscal : {{ $company->tax_number }}@endif
+                            </div>
+                        </td>
+                    </tr>
+                </table>
             </td>
             <td class="meta" style="width:50%;">
                 <div class="number">Réf. {{ $doc['number'] }}</div>
                 <div>Date : {{ $fdate($doc['date']) }}</div>
-                @if($doc['due_date'])<div>Échéance : {{ $fdate($doc['due_date']) }}</div>@endif
+                @if($doc['due_date'])
+                    <div>{{ $isQuote ? 'Valable jusqu’au' : 'Échéance' }} : {{ $fdate($doc['due_date']) }}</div>
+                @endif
                 <div class="status-pill">{{ $statusLabels[$doc['status']] ?? strtoupper($doc['status']) }}</div>
             </td>
         </tr>
@@ -68,11 +100,11 @@
 
     <div style="margin-bottom:10px;">
         <div class="title">{{ $doc['title'] }}</div>
-        <div class="subtitle">Document officiel de facturation</div>
+        <div class="subtitle">{{ $subtitle }}</div>
     </div>
 
     <div class="section" style="margin-bottom:10px;">
-        <div class="section-title">{{ $doc['kind'] === 'sale' ? 'Facturé à' : 'Fournisseur' }}</div>
+        <div class="section-title">{{ $partyTitle }}</div>
         <table class="card">
             <tbody>
                 <tr>
@@ -100,7 +132,7 @@
     </div>
 
     <div class="section" style="margin-bottom:10px;">
-        <div class="section-title">Détails de la facture</div>
+        <div class="section-title">{{ $detailsTitle }}</div>
         <table class="card">
             <thead>
                 <tr>
@@ -154,20 +186,26 @@
         </table>
     </div>
 
-    <div class="signatures">
-        <div class="sign-box">
-            <strong>Signature du client</strong>
-            Nom :<br><br>
-            Date :<br><br>
-            Signature :
-        </div>
-        <div class="sign-box">
-            <strong>Signature émetteur</strong>
-            Nom :<br><br>
-            Date :<br><br>
-            Cachet / Signature :
-        </div>
-    </div>
+    <table class="signatures">
+        <tr>
+            <td>
+                <div class="sign-box">
+                    <strong>Signature du client</strong>
+                    Nom :<br><br>
+                    Date :<br><br>
+                    Signature :
+                </div>
+            </td>
+            <td>
+                <div class="sign-box">
+                    <strong>Signature émetteur</strong>
+                    Nom :<br><br>
+                    Date :<br><br>
+                    Cachet / Signature :
+                </div>
+            </td>
+        </tr>
+    </table>
 
     <div class="footer">
         Document généré par FIDUCIA ERP le {{ now()->format('d/m/Y à H:i') }}.

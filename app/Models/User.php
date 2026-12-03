@@ -31,14 +31,19 @@ class User extends Authenticatable
         'password_changed_at',
         'temp_password_token',
         'temp_password_expires_at',
+        'first_login_otp_required',
         'is_active',
+        'is_support_account',
         'invited_by_type',
         'invited_by',
     ];
 
     protected $hidden = [
         'password',
-        'remember_token', 'must_change_password', 'first_login_at', 'password_changed_at', 'temp_password_token', 'temp_password_expires_at', 'is_active',
+        'remember_token', 'must_change_password', 'first_login_at', 'password_changed_at',
+        'temp_password_token', 'temp_password_expires_at', 'activation_token_hash',
+        'activation_expires_at', 'first_login_otp_required', 'first_login_otp_verified_at', 'is_active',
+        'is_support_account',
     ];
 
     protected function casts(): array
@@ -46,6 +51,10 @@ class User extends Authenticatable
         return [
             'email_verified_at' => 'datetime',
             'password' => 'hashed',
+            'activation_expires_at' => 'datetime',
+            'first_login_otp_required' => 'boolean',
+            'first_login_otp_verified_at' => 'datetime',
+            'is_support_account' => 'boolean',
         ];
     }
 

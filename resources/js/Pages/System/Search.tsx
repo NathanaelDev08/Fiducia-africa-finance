@@ -21,7 +21,7 @@ export default function Search(){
   const groups=results.reduce<Record<string,Result[]>>((acc,r)=>{(acc[r.group]=acc[r.group]||[]).push(r);return acc;},{});
   return (<ErpLayout><Head title="Recherche"/>
     <div className="py-6"><div className="max-w-3xl mx-auto px-4 sm:px-6 lg:px-8">
-      <div className="mb-6"><h1 className="text-2xl font-bold text-gray-900">🔍 Recherche globale</h1>
+      <div className="mb-6"><h1 className="text-2xl font-bold text-gray-900"> Recherche globale</h1>
       <p className="text-sm text-gray-500 mt-1">Employés, clients, fournisseurs, comptes — raccourci <kbd className="px-1.5 py-0.5 bg-gray-100 border rounded text-xs">Ctrl/⌘ + K</kbd></p></div>
       <input ref={inputRef} autoFocus type="text" value={q} onChange={e=>setQ(e.target.value)} placeholder="Rechercher..." className="w-full rounded-lg border-gray-300 text-base p-3 shadow-sm"/>
       <div className="mt-4 space-y-4">

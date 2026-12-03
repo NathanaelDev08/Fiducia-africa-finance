@@ -18,7 +18,7 @@ class SalesController extends Controller
     }
 
     protected function company(Request $request): Company
-    { return $request->attributes->get('company') ?? Company::first(); }
+    { return $this->currentCompany($request); }
 
     private function nextRef(string $prefix, string $table): string
     {
@@ -103,7 +103,11 @@ class SalesController extends Controller
     public function storePayment(Request $request){
         $company=$this->company($request);
         $d=$request->validate(['client_id'=>['required', Rule::exists('clients','id')->where('company_id',$company->id)],'sales_invoice_id'=>['nullable', Rule::exists('sales_invoices','id')->where('company_id',$company->id)],'payment_date'=>'required|date','payment_method'=>'required|in:bank,cash,check,mobile','amount'=>'required|numeric|min:0.01','notes'=>'nullable|string']);
-        if($d['sales_invoice_id']){ $inv=SalesInvoice::find($d['sales_invoice_id']); if((float)$d['amount']>$inv->remainingAmount()) return back()->with('error','Montant supérieur au reste à payer.'); }
+        if($d['sales_invoice_id']){
+            $inv = SalesInvoice::where('company_id', $company->id)->findOrFail($d['sales_invoice_id']);
+            if((int)$inv->client_id !== (int)$d['client_id']) return back()->withErrors(['sales_invoice_id' => 'La facture sélectionnée ne correspond pas au client.'])->withInput();
+            if((float)$d['amount']>$inv->remainingAmount()) return back()->with('error','Montant supérieur au reste à payer.');
+        }
         CustomerPayment::create(['company_id'=>$company->id,'client_id'=>$d['client_id'],'sales_invoice_id'=>$d['sales_invoice_id']??null,'reference'=>$this->nextRef('ENC','customer_payments'),'payment_date'=>$d['payment_date'],'payment_method'=>$d['payment_method'],'amount'=>$d['amount'],'notes'=>$d['notes']??null]);
         return back()->with('success','Encaissement enregistré.');
     }

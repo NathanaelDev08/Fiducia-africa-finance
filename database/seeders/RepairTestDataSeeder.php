@@ -18,11 +18,11 @@ class RepairTestDataSeeder extends Seeder
             $this->company = $company;
             echo "\n>>> ENTREPRISE : {$company->name}\n";
             echo str_repeat('-', 60) . "\n";
-            try { $this->repairPayroll(); } catch (\Throwable $e) { echo "⚠ Paie : " . substr($e->getMessage(), 0, 150) . "\n"; }
-            try { $this->repairSales(); } catch (\Throwable $e) { echo "⚠ Ventes : " . substr($e->getMessage(), 0, 150) . "\n"; }
-            try { $this->repairPurchases(); } catch (\Throwable $e) { echo "⚠ Achats : " . substr($e->getMessage(), 0, 150) . "\n"; }
+            try { $this->repairPayroll(); } catch (\Throwable $e) { echo "[AVERTISSEMENT] Paie : " . substr($e->getMessage(), 0, 150) . "\n"; }
+            try { $this->repairSales(); } catch (\Throwable $e) { echo "[AVERTISSEMENT] Ventes : " . substr($e->getMessage(), 0, 150) . "\n"; }
+            try { $this->repairPurchases(); } catch (\Throwable $e) { echo "[AVERTISSEMENT] Achats : " . substr($e->getMessage(), 0, 150) . "\n"; }
         }
-        echo "\n✅ RÉPARATION TERMINÉE\n";
+        echo "\n[OK] RÉPARATION TERMINÉE\n";
     }
 
     protected function cols(string $table): array
@@ -41,7 +41,7 @@ class RepairTestDataSeeder extends Seeder
 
     protected function insertVerbose(string $table, array $data): ?int
     {
-        if (!$this->hasTable($table)) { echo "  ✗ table {$table} absente\n"; return null; }
+        if (!$this->hasTable($table)) { echo "  [ERREUR] table {$table} absente\n"; return null; }
         $cols = $this->cols($table);
         $row = array_intersect_key($data, array_flip($cols));
         if (in_array('company_id', $cols) && !isset($row['company_id'])) {
@@ -52,7 +52,7 @@ class RepairTestDataSeeder extends Seeder
         try {
             return DB::table($table)->insertGetId($row);
         } catch (\Throwable $e) {
-            echo "  ✗ ERREUR [{$table}] : " . substr($e->getMessage(), 0, 180) . "\n";
+            echo "  [ERREUR] ERREUR [{$table}] : " . substr($e->getMessage(), 0, 180) . "\n";
             return null;
         }
     }
@@ -87,7 +87,7 @@ class RepairTestDataSeeder extends Seeder
     protected function repairPayroll(): void
     {
         if (!$this->hasTable('pay_runs') || !$this->hasTable('payslips')) {
-            echo "⚠ Tables pay_runs/payslips manquantes\n";
+            echo "[AVERTISSEMENT] Tables pay_runs/payslips manquantes\n";
             return;
         }
 
@@ -108,8 +108,8 @@ class RepairTestDataSeeder extends Seeder
                 'payment_date' => $periodEnd->toDateString(),
                 'status' => 'calculated',
             ]);
-            if (!$runId) { echo "⚠ Période de paie impossible\n"; return; }
-            echo "✓ Période créée\n";
+            if (!$runId) { echo "[AVERTISSEMENT] Période de paie impossible\n"; return; }
+            echo "[OK] Période créée\n";
         } else {
             $runId = $run->id;
         }
@@ -170,13 +170,13 @@ class RepairTestDataSeeder extends Seeder
             }
             $created++;
         }
-        echo "✓ Bulletins créés : {$created}\n";
+        echo "[OK] Bulletins créés : {$created}\n";
     }
 
     // ═══════════ RÉPARATION VENTES ═══════════
     protected function repairSales(): void
     {
-        if (!$this->hasTable('sales_invoices')) { echo "⚠ Table sales_invoices absente\n"; return; }
+        if (!$this->hasTable('sales_invoices')) { echo "[AVERTISSEMENT] Table sales_invoices absente\n"; return; }
 
         if ($this->hasTable('clients')) {
             $clientsData = [
@@ -195,7 +195,7 @@ class RepairTestDataSeeder extends Seeder
 
         $clients = collect();
         try { $clients = DB::table('clients')->where('company_id', $this->company->id)->get(); } catch (\Throwable $e) {}
-        if ($clients->isEmpty()) { echo "⚠ Aucun client\n"; return; }
+        if ($clients->isEmpty()) { echo "[AVERTISSEMENT] Aucun client\n"; return; }
 
         $year = now()->format('Y');
         $invoices = [
@@ -243,13 +243,13 @@ class RepairTestDataSeeder extends Seeder
             ]);
             if ($id) $created++;
         }
-        echo "✓ Factures vente : {$created}\n";
+        echo "[OK] Factures vente : {$created}\n";
     }
 
     // ═══════════ RÉPARATION ACHATS ═══════════
     protected function repairPurchases(): void
     {
-        if (!$this->hasTable('purchase_invoices')) { echo "⚠ Table purchase_invoices absente\n"; return; }
+        if (!$this->hasTable('purchase_invoices')) { echo "[AVERTISSEMENT] Table purchase_invoices absente\n"; return; }
 
         if ($this->hasTable('suppliers')) {
             $supData = [
@@ -267,7 +267,7 @@ class RepairTestDataSeeder extends Seeder
 
         $suppliers = collect();
         try { $suppliers = DB::table('suppliers')->where('company_id', $this->company->id)->get(); } catch (\Throwable $e) {}
-        if ($suppliers->isEmpty()) { echo "⚠ Aucun fournisseur\n"; return; }
+        if ($suppliers->isEmpty()) { echo "[AVERTISSEMENT] Aucun fournisseur\n"; return; }
 
         $year = now()->format('Y');
         $invoices = [
@@ -312,6 +312,6 @@ class RepairTestDataSeeder extends Seeder
             ]);
             if ($id) $created++;
         }
-        echo "✓ Factures achat : {$created}\n";
+        echo "[OK] Factures achat : {$created}\n";
     }
 }

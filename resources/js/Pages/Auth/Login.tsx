@@ -1,7 +1,9 @@
 import { FormEventHandler, useState } from 'react';
 import { Head, Link, useForm } from '@inertiajs/react';
+import { Eye, EyeOff } from 'lucide-react';
+import InstallAppButton from '@/Components/InstallAppButton';
 
-export default function Login() {
+export default function Login({ status }: { status?: string }) {
     const { data, setData, post, processing, errors } = useForm({
         email: '',
         password: '',
@@ -16,7 +18,7 @@ export default function Login() {
     };
 
     return (
-        <div className="min-h-screen bg-gradient-to-br from-[#f5f6f8] to-[#e8eaef] flex items-center justify-center p-4">
+        <div className="min-h-[100dvh] bg-gradient-to-br from-[#f5f6f8] to-[#e8eaef] flex items-center justify-center p-4">
             <Head title="Connexion" />
 
             <div className="w-full max-w-md">
@@ -43,13 +45,14 @@ export default function Login() {
                 <div className="bg-white rounded-xl shadow-xl border border-gray-100 p-8">
                     {new URLSearchParams(window.location.search).has("blocked") && (
                         <div className="mb-4 p-3 rounded-lg bg-red-50 border border-red-200 text-red-700 text-sm">
-                            🚫 L'accès de votre entreprise au système a été suspendu. Contactez votre prestataire.
+                             L'accès de votre entreprise au système a été suspendu. Contactez votre prestataire.
                         </div>
                     )}
                     <h1 className="text-xl font-bold text-gray-900 mb-1">Connexion</h1>
                     <p className="text-sm text-gray-500 mb-6">
                         Accédez à votre espace FIDUCIA AFRIC
                     </p>
+                    {status && <p role="status" className="mb-4 rounded-lg bg-green-50 p-3 text-sm text-green-800">{status}</p>}
 
                     <form onSubmit={submit} className="space-y-4">
                         {/* Email */}
@@ -90,7 +93,7 @@ export default function Login() {
                                     onClick={() => setShowPassword(!showPassword)}
                                     className="absolute right-3 top-1/2 -translate-y-1/2 text-gray-400 hover:text-gray-600"
                                 >
-                                    {showPassword ? '🙈' : '👁️'}
+                                    {showPassword ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
                                 </button>
                             </div>
                             {errors.password && (
@@ -131,6 +134,9 @@ export default function Login() {
                 <div className="mt-6 text-center text-xs text-gray-500">
                     <p>FIDUCIA AFRIC — Système ERP de gestion</p>
                     <p className="mt-1">Comptabilité • Paie • Fiscalité Ivoirienne</p>
+                </div>
+                <div className="mt-4 flex justify-center">
+                    <InstallAppButton />
                 </div>
             </div>
         </div>

@@ -17,7 +17,7 @@ return new class extends Migration
             DB::table('system_modules')->insert([
                 'code' => 'cash',
                 'name' => 'Caisse',
-                'icon' => '💰',
+                'icon' => null,
                 'route' => '/caisse',
                 'is_base_module' => false,
                 'display_order' => 75,

@@ -53,19 +53,19 @@ return new class extends Migration
 
         // Seed des modules de base
         $modules = [
-            ['code' => 'dashboard', 'name' => 'Tableau de bord', 'icon' => '🏠', 'route' => '/dashboard', 'is_base_module' => true, 'display_order' => 1],
-            ['code' => 'hr', 'name' => 'Ressources Humaines', 'icon' => '👥', 'route' => '/hr', 'display_order' => 10],
-            ['code' => 'payroll', 'name' => 'Paie', 'icon' => '💰', 'route' => '/payroll', 'display_order' => 20],
-            ['code' => 'accounting', 'name' => 'Comptabilité', 'icon' => '📒', 'route' => '/accounting', 'display_order' => 30],
-            ['code' => 'sales', 'name' => 'Ventes & Facturation', 'icon' => '📊', 'route' => '/sales', 'display_order' => 40],
-            ['code' => 'purchasing', 'name' => 'Achats', 'icon' => '🛒', 'route' => '/purchasing', 'display_order' => 50],
-            ['code' => 'inventory', 'name' => 'Stock & Inventaire', 'icon' => '📦', 'route' => '/inventory', 'display_order' => 60],
-            ['code' => 'treasury', 'name' => 'Trésorerie', 'icon' => '🏦', 'route' => '/treasury', 'display_order' => 70],
-            ['code' => 'cash', 'name' => 'Caisse', 'icon' => '💰', 'route' => '/caisse', 'display_order' => 75],
-            ['code' => 'tax', 'name' => 'Fiscalité', 'icon' => '📋', 'route' => '/tax', 'display_order' => 80],
-            ['code' => 'assets', 'name' => 'Immobilisations', 'icon' => '🏢', 'route' => '/assets', 'display_order' => 90],
-            ['code' => 'reports', 'name' => 'Rapports', 'icon' => '📈', 'route' => '/reports', 'display_order' => 100],
-            ['code' => 'settings', 'name' => 'Paramétrage', 'icon' => '⚙️', 'route' => '/settings', 'display_order' => 200],
+            ['code' => 'dashboard', 'name' => 'Tableau de bord', 'icon' => null, 'route' => '/dashboard', 'is_base_module' => true, 'display_order' => 1],
+            ['code' => 'hr', 'name' => 'Ressources Humaines', 'icon' => null, 'route' => '/hr', 'display_order' => 10],
+            ['code' => 'payroll', 'name' => 'Paie', 'icon' => null, 'route' => '/payroll', 'display_order' => 20],
+            ['code' => 'accounting', 'name' => 'Comptabilité', 'icon' => null, 'route' => '/accounting', 'display_order' => 30],
+            ['code' => 'sales', 'name' => 'Ventes & Facturation', 'icon' => null, 'route' => '/sales', 'display_order' => 40],
+            ['code' => 'purchasing', 'name' => 'Achats', 'icon' => null, 'route' => '/purchasing', 'display_order' => 50],
+            ['code' => 'inventory', 'name' => 'Stock & Inventaire', 'icon' => null, 'route' => '/inventory', 'display_order' => 60],
+            ['code' => 'treasury', 'name' => 'Trésorerie', 'icon' => null, 'route' => '/treasury', 'display_order' => 70],
+            ['code' => 'cash', 'name' => 'Caisse', 'icon' => null, 'route' => '/caisse', 'display_order' => 75],
+            ['code' => 'tax', 'name' => 'Fiscalité', 'icon' => null, 'route' => '/tax', 'display_order' => 80],
+            ['code' => 'assets', 'name' => 'Immobilisations', 'icon' => null, 'route' => '/assets', 'display_order' => 90],
+            ['code' => 'reports', 'name' => 'Rapports', 'icon' => null, 'route' => '/reports', 'display_order' => 100],
+            ['code' => 'settings', 'name' => 'Paramétrage', 'icon' => null, 'route' => '/settings', 'display_order' => 200],
         ];
         foreach ($modules as $m) {
             $exists = DB::table('system_modules')->where('code', $m['code'])->exists();

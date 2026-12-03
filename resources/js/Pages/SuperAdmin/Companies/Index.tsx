@@ -3,8 +3,10 @@ import { Head, Link, router } from '@inertiajs/react';
 import { useState } from 'react';
 import ViewSwitcher, { ViewMode } from '@/Components/ViewSwitcher';
 import KanbanBoard from '@/Components/KanbanBoard';
+import SummaryCard from '@/Components/SummaryCard';
+import { Activity, Building2, Eye, MailWarning, ShieldCheck, Users } from 'lucide-react';
 
-export default function Index({ auth, companies, filters }: any) {
+export default function Index({ auth, companies, filters, metrics }: any) {
     const [search, setSearch] = useState(filters.search || '');
     const [view, setView] = useState<ViewMode>('list');
 
@@ -20,7 +22,7 @@ export default function Index({ auth, companies, filters }: any) {
     };
 
     const deleteCompany = (company: any) => {
-        if (confirm(`⚠️ ATTENTION : Supprimer "${company.name}" effacera TOUTES ses données (employés, bulletins, factures...). Continuer ?`)) {
+        if (confirm(`ATTENTION : supprimer « ${company.name} » effacera toutes ses données (employés, bulletins, factures, etc.). Continuer ?`)) {
             router.delete(`/super-admin/companies/${company.id}`);
         }
     };
@@ -30,13 +32,22 @@ export default function Index({ auth, companies, filters }: any) {
             <Head title="Entreprises - Super Admin" />
             <div className="py-8 px-6">
                 <div className="mb-6 flex items-center justify-between">
-                    <h1 className="text-2xl font-bold">🏢 Gestion des Entreprises</h1>
+                    <h1 className="text-2xl font-bold"> Gestion des Entreprises</h1>
                     <div className="flex items-center gap-3">
                         <ViewSwitcher value={view} onChange={setView} />
                         <Link href="/super-admin/companies/create" className="rounded bg-blue-600 px-4 py-2 text-white hover:bg-blue-700">
                             + Nouvelle entreprise
                         </Link>
                     </div>
+                </div>
+
+                <div className="mb-6 grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-6">
+                    <SummaryCard label="Entreprises actives" value={metrics.companies_active} detail={`${metrics.companies_total} au total`} icon={Building2} />
+                    <SummaryCard label="Actives · 30 jours" value={metrics.companies_active_30d} detail="avec activité enregistrée" icon={Activity} />
+                    <SummaryCard label="Utilisateurs actifs" value={metrics.active_users_30d} detail="sur les 30 derniers jours" icon={Users} />
+                    <SummaryCard label="Pages consultées" value={metrics.page_views_30d} detail="sur les 30 derniers jours" icon={Eye} />
+                    <SummaryCard label="Abonnements actifs" value={metrics.active_subscriptions} detail="actifs ou en essai" icon={ShieldCheck} />
+                    <SummaryCard label="Invitations en attente" value={metrics.pending_activations} detail={`${metrics.open_support_requests} demandes support ouvertes`} icon={MailWarning} />
                 </div>
 
                 <form onSubmit={handleSearch} className="mb-4">
@@ -50,14 +61,18 @@ export default function Index({ auth, companies, filters }: any) {
                 </form>
 
                 {view === 'list' ? (
-                    <div className="overflow-hidden rounded-lg bg-white shadow">
-                        <table className="w-full">
+                    <div className="overflow-x-auto rounded-lg bg-white shadow">
+                        <table className="w-full min-w-[1050px]">
                             <thead className="bg-gray-50">
                                 <tr className="text-left text-sm text-gray-600">
                                     <th className="px-4 py-3">Entreprise</th>
                                     <th className="px-4 py-3">Devise</th>
                                     <th className="px-4 py-3">Utilisateurs</th>
                                     <th className="px-4 py-3">Employés</th>
+                                    <th className="px-4 py-3">Actifs · 30 j</th>
+                                    <th className="px-4 py-3">Pages · 30 j</th>
+                                    <th className="px-4 py-3">Invitations</th>
+                                    <th className="px-4 py-3">Dernière activité</th>
                                     <th className="px-4 py-3">Abonnement</th>
                                     <th className="px-4 py-3">Statut</th>
                                     <th className="px-4 py-3">Actions</th>
@@ -72,8 +87,12 @@ export default function Index({ auth, companies, filters }: any) {
                                             </Link>
                                         </td>
                                         <td className="px-4 py-3">{c.currency}</td>
-                                        <td className="px-4 py-3">{c.users_count || 0}</td>
+                                        <td className="px-4 py-3">{c.active_users_count || 0}/{c.users_count || 0} actifs</td>
                                         <td className="px-4 py-3">{c.employees_count || 0}</td>
+                                        <td className="px-4 py-3">{c.active_users_30d || 0}</td>
+                                        <td className="px-4 py-3">{c.page_views_30d || 0}</td>
+                                        <td className="px-4 py-3">{c.pending_activation_count || 0}</td>
+                                        <td className="px-4 py-3 text-xs text-gray-500">{c.last_activity_at ? new Date(c.last_activity_at).toLocaleDateString('fr-FR') : 'Aucune activité'}</td>
                                         <td className="px-4 py-3">
                                             {c.subscriptions?.[0]?.plan ? (
                                                 <span className="text-sm">{c.subscriptions[0].plan.name}</span>
@@ -87,7 +106,7 @@ export default function Index({ auth, companies, filters }: any) {
                                             </span>
                                         </td>
                                         <td className="px-4 py-3 space-x-2">
-                                            <Link href={`/super-admin/companies/${c.id}/edit`} className="text-blue-600 hover:underline">Éditer</Link>
+                                            <Link href={`/super-admin/companies/${c.id}/edit`} className="crud-action-button">Éditer</Link>
                                             <button onClick={() => toggleActive(c)} className={c.is_active ? 'text-orange-600' : 'text-green-600'}>
                                                 {c.is_active ? 'Suspendre' : 'Réactiver'}
                                             </button>
@@ -115,10 +134,13 @@ export default function Index({ auth, companies, filters }: any) {
                                     {c.currency} · {c.users_count || 0} utilisateur(s) · {c.employees_count || 0} employé(s)
                                 </div>
                                 <div className="mt-1 text-xs text-gray-500">
+                                    {c.active_users_30d || 0} actif(s) · 30 j · {c.page_views_30d || 0} pages · {c.pending_activation_count || 0} invitation(s) en attente
+                                </div>
+                                <div className="mt-1 text-xs text-gray-500">
                                     {c.subscriptions?.[0]?.plan ? c.subscriptions[0].plan.name : 'Aucun abonnement'}
                                 </div>
                                 <div className="mt-3 flex gap-3 border-t border-gray-100 pt-2 text-xs">
-                                    <Link href={`/super-admin/companies/${c.id}/edit`} className="text-blue-600 hover:underline">Éditer</Link>
+                                    <Link href={`/super-admin/companies/${c.id}/edit`} className="crud-action-button">Éditer</Link>
                                     <button onClick={() => toggleActive(c)} className={c.is_active ? 'text-orange-600' : 'text-green-600'}>
                                         {c.is_active ? 'Suspendre' : 'Réactiver'}
                                     </button>

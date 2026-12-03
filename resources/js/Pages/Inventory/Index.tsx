@@ -3,6 +3,9 @@ import { Head, router } from '@inertiajs/react';
 import { useState, useEffect } from 'react';
 import ViewSwitcher, { ViewMode } from '@/Components/ViewSwitcher';
 import KanbanBoard from '@/Components/KanbanBoard';
+import { AlertTriangle, CircleDollarSign, Package } from 'lucide-react';
+import SummaryCard from '@/Components/SummaryCard';
+import TabBar from '@/Components/TabBar';
 
 interface Item { id:number; code:string; name:string; category:string|null; unit:string; quantity_on_hand:number; unit_cost:number; value:number; reorder_threshold:number; below_threshold:boolean; is_active:boolean; }
 interface Movement { id:number; item:{code:string;name:string}|null; type:string; quantity:number; reference:string|null; movement_date:string; }
@@ -19,23 +22,22 @@ export default function Index(p:Props){
     <ErpLayout>
       <Head title="Stock & Inventaire" />
       <div className="py-6"><div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-        <div className="mb-6"><h1 className="text-2xl font-bold text-gray-900">📦 Stock & Inventaire</h1>
+        <div className="mb-6"><h1 className="text-2xl font-bold text-gray-900"> Stock & Inventaire</h1>
         <p className="text-sm text-gray-500 mt-1">Articles, niveaux de stock et mouvements d'entrée/sortie.</p></div>
 
         <div className="grid grid-cols-2 md:grid-cols-3 gap-4 mb-6">
-          <div className="p-3 rounded-lg bg-white shadow-sm border-l-4 border-indigo-500"><p className="text-xs text-gray-500 uppercase">Articles</p><p className="text-xl font-bold">{p.stats.items_count}</p></div>
-          <div className="p-3 rounded-lg bg-white shadow-sm border-l-4 border-green-500"><p className="text-xs text-gray-500 uppercase">Valeur du stock</p><p className="text-lg font-bold text-green-700">{formatMoney(p.stats.total_value)}</p></div>
-          <div className="p-3 rounded-lg bg-white shadow-sm border-l-4 border-amber-500"><p className="text-xs text-gray-500 uppercase">Sous le seuil</p><p className="text-xl font-bold text-amber-700">{p.stats.below_threshold_count}</p></div>
+          <SummaryCard label="Articles" value={p.stats.items_count} icon={Package} />
+          <SummaryCard label="Valeur du stock" value={formatMoney(p.stats.total_value)} icon={CircleDollarSign} />
+          <SummaryCard label="Sous le seuil" value={p.stats.below_threshold_count} icon={AlertTriangle} valueClassName="text-amber-700 dark:text-amber-400" />
         </div>
 
 
-        <div className="bg-white rounded-t-lg shadow-sm border-b"><nav className="flex">
-          {([{key:'items',label:'Articles',icon:'📦'},{key:'movements',label:'Mouvements',icon:'🔄'}] as {key:TabKey;label:string;icon:string}[]).map(t => { const a = tab===t.key; return (
-            <button key={t.key} onClick={()=>setTab(t.key)} className={'relative flex-1 py-4 px-3 text-center text-sm font-medium hover:bg-gray-50 '+(a?'text-gray-900 font-semibold':'text-gray-500')}>
-              <span className="mr-1">{t.icon}</span>{t.label}
-              <span className={'absolute inset-x-0 bottom-0 h-0.5 '+(a?'bg-indigo-600':'bg-transparent')}/>
-            </button>);})}
-        </nav></div>
+        <TabBar
+          tabs={[{key:'items',label:'Articles'},{key:'movements',label:'Mouvements'}]}
+          activeKey={tab}
+          onChange={setTab}
+          ariaLabel="Navigation du stock"
+        />
 
         <div className="bg-white rounded-b-lg shadow-sm p-6">
           {tab==='items' && <ItemsTab items={p.items}/>}
@@ -64,9 +66,9 @@ function ItemsTab({items}:{items:Item[]}){
           <td className="p-2 text-right font-mono">{i.quantity_on_hand} {i.unit}</td>
           <td className="p-2 text-right font-mono">{formatMoney(i.unit_cost)}</td>
           <td className="p-2 text-right font-mono font-semibold">{formatMoney(i.value)}</td>
-          <td className="p-2 text-center">{i.below_threshold?<span className="px-2 py-1 rounded-full text-xs font-semibold bg-amber-100 text-amber-800">⚠ Seuil bas</span>:<span className="px-2 py-1 rounded-full text-xs font-semibold bg-green-100 text-green-800">OK</span>}</td>
-          <td className="p-2 text-right"><button onClick={()=>setModal({mode:'edit',item:i})} aria-label={`Modifier l'article ${i.name}`} className="text-blue-600 hover:underline text-xs mr-3">✏️</button>
-          <button onClick={()=>setDel(i)} aria-label={`Supprimer l'article ${i.name}`} className="text-red-600 hover:underline text-xs">🗑</button></td>
+          <td className="p-2 text-center">{i.below_threshold?<span className="px-2 py-1 rounded-full text-xs font-semibold bg-amber-100 text-amber-800">Seuil bas</span>:<span className="px-2 py-1 rounded-full text-xs font-semibold bg-green-100 text-green-800">OK</span>}</td>
+          <td className="p-2 text-right"><button onClick={()=>setModal({mode:'edit',item:i})} aria-label={`Modifier l'article ${i.name}`} className="text-blue-600 hover:underline text-xs mr-3">Modifier</button>
+          <button onClick={()=>setDel(i)} aria-label={`Supprimer l'article ${i.name}`} className="text-red-600 hover:underline text-xs">Supprimer</button></td>
         </tr>))}</tbody></table></div>
     {modal && <ItemModal mode={modal.mode} item={modal.mode==='edit'?modal.item:undefined} onClose={()=>setModal(null)}/>}
     {del && <ConfirmDelete label={del.name} onClose={()=>setDel(null)} onConfirm={()=>router.delete(route('inventory.items.destroy',del.id))}/>}
@@ -86,7 +88,7 @@ function ItemModal({mode,item,onClose}:{mode:'create'|'edit';item?:Item;onClose:
     else router.put(route('inventory.items.update', item!.id), form, o);
   };
   const set = (k:string, v:any) => setForm(f => ({...f, [k]: v}));
-  return (<ModalShell title={mode==='create'?'➕ Article':'✏️ Article'} onClose={onClose}><form onSubmit={submit} className="space-y-3">
+  return (<ModalShell title={mode==='create'?' Article':' Article'} onClose={onClose}><form onSubmit={submit} className="space-y-3">
     <div className="grid grid-cols-2 gap-3">
       <Field label="Code *" error={errors.code}><input value={form.code} onChange={e=>set('code',e.target.value)} className="w-full rounded-md border-gray-300 text-sm" required/></Field>
       <Field label="Désignation *" error={errors.name}><input value={form.name} onChange={e=>set('name',e.target.value)} className="w-full rounded-md border-gray-300 text-sm" required/></Field>
@@ -169,7 +171,7 @@ function MovementModal({items,onClose}:{items:Item[];onClose:()=>void}){
     router.post(route('inventory.movements.store'), form, { onError: (er:any) => setErrors(er), onSuccess: onClose });
   };
   const set = (k:string, v:any) => setForm(f => ({...f, [k]: v}));
-  return (<ModalShell title="🔄 Nouveau mouvement" onClose={onClose}><form onSubmit={submit} className="space-y-3">
+  return (<ModalShell title=" Nouveau mouvement" onClose={onClose}><form onSubmit={submit} className="space-y-3">
     <Field label="Article *" error={errors.stock_item_id}>
       <select value={form.stock_item_id} onChange={e=>set('stock_item_id',+e.target.value)} className="w-full rounded-md border-gray-300 text-sm" required>
         {items.map(i => <option key={i.id} value={i.id}>{i.code} · {i.name} (dispo : {i.quantity_on_hand} {i.unit})</option>)}
@@ -207,7 +209,7 @@ function ModalFooter({onClose}:{onClose:()=>void}){
 function ConfirmDelete({label,onClose,onConfirm}:{label:string;onClose:()=>void;onConfirm:()=>void}){
   return (<div className="fixed inset-0 bg-black/50 flex items-center justify-center z-50 p-4">
     <div className="bg-white rounded-lg shadow-2xl max-w-md w-full">
-      <div className="p-6"><h2 className="text-lg font-bold text-red-700">🗑 Supprimer ?</h2>
+      <div className="p-6"><h2 className="text-lg font-bold text-red-700"> Supprimer ?</h2>
       <p className="mt-2 text-sm text-gray-600">Confirmer la suppression de <strong>{label}</strong> ?</p></div>
       <div className="p-5 border-t bg-gray-50 flex justify-end gap-3 rounded-b-lg">
         <button onClick={onClose} className="px-4 py-2 text-sm bg-white border border-gray-300 rounded-md">Annuler</button>

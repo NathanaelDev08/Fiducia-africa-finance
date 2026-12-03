@@ -1,6 +1,9 @@
 import ErpLayout from '@/Layouts/ErpLayout';
 import { Head } from '@inertiajs/react';
 import { useState, useEffect } from 'react';
+import { Landmark, TrendingDown, TrendingUp, Wallet } from 'lucide-react';
+import SummaryCard from '@/Components/SummaryCard';
+import TabBar from '@/Components/TabBar';
 import {
     ResponsiveContainer, BarChart, Bar, XAxis, YAxis, Tooltip, Legend,
     CartesianGrid, PieChart, Pie, Cell, LineChart, Line,
@@ -36,10 +39,10 @@ export default function Index({ trialBalance, profitAndLoss, balanceSheet, chart
     }, [activeTab]);
 
     const tabs = [
-        { key: 'balance' as TabKey, label: 'Balance Générale', icon: '⚖️' },
-        { key: 'resultat' as TabKey, label: 'Compte de Résultat', icon: '📈' },
-        { key: 'bilan' as TabKey, label: 'Bilan Comptable', icon: '🏦' },
-        { key: 'analyse' as TabKey, label: 'Analyse & Graphiques', icon: '📊' },
+        { key: 'balance' as TabKey, label: 'Balance Générale' },
+        { key: 'resultat' as TabKey, label: 'Compte de Résultat' },
+        { key: 'bilan' as TabKey, label: 'Bilan Comptable' },
+        { key: 'analyse' as TabKey, label: 'Analyse & Graphiques' },
     ];
 
     const exportUrl: Record<TabKey, string | null> = {
@@ -63,38 +66,20 @@ export default function Index({ trialBalance, profitAndLoss, balanceSheet, chart
                     </div>
 
                     {/* ===== BARRE D'ONGLETS + EXPORT ===== */}
-                    <div className="bg-white rounded-t-lg shadow-sm border-b border-gray-200 flex items-center">
-                        <nav className="flex flex-1" aria-label="Tabs">
-                            {tabs.map((tab) => {
-                                const isActive = activeTab === tab.key;
-                                return (
-                                    <button
-                                        key={tab.key}
-                                        onClick={() => setActiveTab(tab.key)}
-                                        className={
-                                            'relative flex-1 py-4 px-4 text-center text-sm font-medium hover:bg-gray-50 transition ' +
-                                            (isActive ? 'text-gray-900 font-semibold' : 'text-gray-500 hover:text-gray-700')
-                                        }
-                                    >
-                                        <span className="mr-2">{tab.icon}</span>
-                                        <span>{tab.label}</span>
-                                        <span
-                                            aria-hidden="true"
-                                            className={'absolute inset-x-0 bottom-0 h-0.5 ' + (isActive ? 'bg-indigo-600' : 'bg-transparent')}
-                                        />
-                                    </button>
-                                );
-                            })}
-                        </nav>
-                        {exportUrl[activeTab] && (
+                    <TabBar
+                        tabs={tabs}
+                        activeKey={activeTab}
+                        onChange={setActiveTab}
+                        ariaLabel="Navigation des rapports"
+                        actions={exportUrl[activeTab] && (
                             <a
                                 href={exportUrl[activeTab] as string}
                                 className="mr-4 inline-flex items-center gap-2 rounded-md bg-indigo-600 px-3 py-2 text-sm font-medium text-white hover:bg-indigo-700"
                             >
-                                ⬇ Exporter CSV
+                                 Exporter CSV
                             </a>
                         )}
-                    </div>
+                    />
 
                     <div className="bg-white rounded-b-lg shadow-sm p-6">
                         {activeTab === 'balance' && <BalanceTab data={trialBalance} formatMoney={formatMoney} />}
@@ -114,7 +99,7 @@ function AnalyseTab({ charts, formatMoney }: { charts: ChartsData; formatMoney: 
         <div className="space-y-6">
             <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
                 <div className="border border-gray-200 rounded-lg p-4">
-                    <h3 className="font-bold text-gray-800 mb-4">📊 Revenus vs Charges (12 mois)</h3>
+                    <h3 className="font-bold text-gray-800 mb-4"> Revenus vs Charges (12 mois)</h3>
                     <div style={{ width: '100%', height: 300 }}>
                         <ResponsiveContainer>
                             <BarChart data={charts.monthly}>
@@ -130,7 +115,7 @@ function AnalyseTab({ charts, formatMoney }: { charts: ChartsData; formatMoney: 
                     </div>
                 </div>
                 <div className="border border-gray-200 rounded-lg p-4">
-                    <h3 className="font-bold text-gray-800 mb-4">🥧 Répartition des Charges</h3>
+                    <h3 className="font-bold text-gray-800 mb-4"> Répartition des Charges</h3>
                     <div style={{ width: '100%', height: 300 }}>
                         <ResponsiveContainer>
                             <PieChart>
@@ -147,7 +132,7 @@ function AnalyseTab({ charts, formatMoney }: { charts: ChartsData; formatMoney: 
                 </div>
             </div>
             <div className="border border-gray-200 rounded-lg p-4">
-                <h3 className="font-bold text-gray-800 mb-4">💧 Évolution de la Trésorerie</h3>
+                <h3 className="font-bold text-gray-800 mb-4"> Évolution de la Trésorerie</h3>
                 <div style={{ width: '100%', height: 300 }}>
                     <ResponsiveContainer>
                         <LineChart data={charts.cashflow}>
@@ -174,7 +159,7 @@ function BalanceTab({ data, formatMoney }: { data: TrialBalanceRow[]; formatMone
         <div>
             <div className={'flex justify-between items-center mb-4 p-4 rounded-lg border ' + (isBalanced ? 'bg-green-50 border-green-200' : 'bg-red-50 border-red-200')}>
                 <p className={'text-lg font-bold ' + (isBalanced ? 'text-green-700' : 'text-red-700')}>
-                    {isBalanced ? '✓ Balance Équilibrée' : '✗ Balance Déséquilibrée'}
+                    {isBalanced ? 'Balance équilibrée' : 'Balance déséquilibrée'}
                 </p>
                 <div className="grid grid-cols-3 gap-6 text-sm text-right">
                     <div><p className="text-xs text-gray-500">Total Débit</p><p className="font-bold font-mono">{formatMoney(totalDebit)}</p></div>
@@ -231,19 +216,13 @@ function PnlTab({ data, formatMoney }: { data: PnlData; formatMoney: (v: number 
     return (
         <div className="space-y-6">
             <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-                <div className="p-6 rounded-lg bg-white border border-gray-200 border-t-4 border-t-red-500">
-                    <h3 className="font-bold text-red-700 mb-2">Charges (Classe 6)</h3>
-                    <p className="text-3xl font-bold text-red-900">{formatMoney(data.total_expenses)}</p>
-                </div>
-                <div className="p-6 rounded-lg bg-white border border-gray-200 border-t-4 border-t-green-500">
-                    <h3 className="font-bold text-green-700 mb-2">Produits (Classe 7)</h3>
-                    <p className="text-3xl font-bold text-green-900">{formatMoney(data.total_revenues)}</p>
-                </div>
+                <SummaryCard label="Charges (Classe 6)" value={formatMoney(data.total_expenses)} icon={TrendingDown} valueClassName="text-rose-700 dark:text-rose-400" />
+                <SummaryCard label="Produits (Classe 7)" value={formatMoney(data.total_revenues)} icon={TrendingUp} valueClassName="text-emerald-700 dark:text-emerald-400" />
             </div>
-            <div className={'p-8 rounded-lg text-center border-2 ' + (isBenefit ? 'bg-green-50 border-green-200' : 'bg-red-50 border-red-200')}>
+            <div className="rounded-xl border border-gray-200 bg-white p-8 text-center shadow-sm dark:border-gray-700 dark:bg-gray-800">
                 <p className="text-xs text-gray-500 uppercase tracking-wider mb-2 font-semibold">Résultat net de l'exercice</p>
                 <p className={'text-4xl font-bold ' + (isBenefit ? 'text-green-700' : 'text-red-700')}>{formatMoney(data.net_income)}</p>
-                <p className={'text-sm mt-3 font-medium ' + (isBenefit ? 'text-green-600' : 'text-red-600')}>{isBenefit ? '✓ Bénéfice' : '✗ Perte'}</p>
+                <p className={'text-sm mt-3 font-medium ' + (isBenefit ? 'text-green-600' : 'text-red-600')}>{isBenefit ? 'Bénéfice' : 'Perte'}</p>
             </div>
         </div>
     );
@@ -255,18 +234,12 @@ function BalanceSheetTab({ data, formatMoney }: { data: BalanceSheetData; format
     return (
         <div className="space-y-6">
             <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-                <div className="p-6 rounded-lg bg-white border border-gray-200 border-t-4 border-t-blue-500">
-                    <h3 className="font-bold text-blue-800 mb-2">🏛️ ACTIF (Emplois)</h3>
-                    <p className="text-3xl font-bold text-blue-900">{formatMoney(data.total_assets)}</p>
-                </div>
-                <div className="p-6 rounded-lg bg-white border border-gray-200 border-t-4 border-t-purple-500">
-                    <h3 className="font-bold text-purple-800 mb-2">💼 PASSIF (Ressources)</h3>
-                    <p className="text-3xl font-bold text-purple-900">{formatMoney(data.total_liabilities)}</p>
-                </div>
+                <SummaryCard label="Actif (Emplois)" value={formatMoney(data.total_assets)} icon={Landmark} />
+                <SummaryCard label="Passif (Ressources)" value={formatMoney(data.total_liabilities)} icon={Wallet} />
             </div>
-            <div className={'p-4 rounded-lg text-center border ' + (isBalanced ? 'bg-green-50 border-green-200' : 'bg-yellow-50 border-yellow-200')}>
+            <div className={'rounded-xl border border-gray-200 p-4 text-center dark:border-gray-700 ' + (isBalanced ? 'bg-green-50 dark:bg-green-900/10' : 'bg-yellow-50 dark:bg-yellow-900/10')}>
                 <p className={'font-bold ' + (isBalanced ? 'text-green-700' : 'text-yellow-700')}>
-                    {isBalanced ? '✓ Bilan équilibré (Actif = Passif)' : '⚠ Écart détecté entre Actif et Passif'}
+                    {isBalanced ? 'Bilan équilibré (Actif = Passif)' : 'Écart détecté entre Actif et Passif'}
                 </p>
             </div>
         </div>

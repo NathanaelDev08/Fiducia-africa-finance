@@ -34,7 +34,7 @@ class GeneratePayslips extends Command
             app(PayrollEngine::class)->calculatePayRun($payRun);
 
             $count = $payRun->payslips()->count();
-            $this->info("✅ {$count} bulletin(s) généré(s) avec succès.");
+            $this->info("[OK] {$count} bulletin(s) généré(s) avec succès.");
             return 0;
         } catch (\Exception $e) {
             $this->error('Erreur : ' . $e->getMessage());

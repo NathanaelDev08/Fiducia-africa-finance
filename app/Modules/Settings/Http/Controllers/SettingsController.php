@@ -5,6 +5,7 @@ namespace App\Modules\Settings\Http\Controllers;
 use App\Http\Controllers\Controller;
 use App\Models\Company;
 use App\Models\Setting;
+use App\Models\SupportAccessRequest;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Inertia\Inertia;
@@ -13,29 +14,39 @@ class SettingsController extends Controller
 {
     public function index(Request $request)
     {
-        $company = $request->attributes->get('company') ?? Company::first();
+        $company = $this->currentCompany($request);
 
         if (!$company) {
             return redirect()->route('dashboard');
         }
 
         $tab = $request->get('tab', 'company');
+        $canManageUsers = $request->user()->isSuperAdmin()
+            || DB::table('company_user')
+                ->where('company_id', $company->id)
+                ->where('user_id', $request->user()->id)
+                ->where('is_active', true)
+                ->whereIn('role', ['admin', 'admin-company'])
+                ->exists();
 
         $menu = [
-            ['key' => 'company', 'label' => 'Entreprise', 'icon' => '🏢', 'description' => 'Informations générales'],
-            ['key' => 'users', 'label' => 'Utilisateurs', 'icon' => '👥', 'description' => 'Comptes et accès'],
-            ['key' => 'taxes', 'label' => 'Fiscalité', 'icon' => '📋', 'description' => 'Taxes et impôts'],
-            ['key' => 'payroll', 'label' => 'Paie', 'icon' => '💰', 'description' => 'Cotisations et salaires'],
-            ['key' => 'accounting', 'label' => 'Comptabilité', 'icon' => '📒', 'description' => 'Journaux et comptes'],
-            ['key' => 'general', 'label' => 'Général', 'icon' => '⚙️', 'description' => 'Préférences système'],
-            ['key' => 'user-management', 'label' => 'Gestion utilisateurs', 'icon' => '🛡️', 'description' => 'Comptes et modules'],
+            ['key' => 'company', 'label' => 'Entreprise', 'description' => 'Informations générales'],
+            ['key' => 'users', 'label' => 'Utilisateurs', 'description' => 'Comptes et accès'],
+            ['key' => 'taxes', 'label' => 'Fiscalité', 'description' => 'Taxes et impôts'],
+            ['key' => 'payroll', 'label' => 'Paie', 'description' => 'Cotisations et salaires'],
+            ['key' => 'accounting', 'label' => 'Comptabilité', 'description' => 'Journaux et comptes'],
+            ['key' => 'general', 'label' => 'Général', 'description' => 'Préférences système'],
         ];
+
+        if ($canManageUsers && ! $request->user()->is_support_account) {
+            $menu[] = ['key' => 'user-management', 'label' => 'Gestion utilisateurs', 'description' => 'Comptes et modules'];
+            $menu[] = ['key' => 'support', 'label' => 'Assistance à distance', 'description' => 'Demandes d’accès temporaires'];
+        }
 
         if ($request->user()?->isSuperAdmin()) {
             $menu[] = [
                 'key' => 'super-admin',
                 'label' => 'Super Admin',
-                'icon' => '👑',
                 'description' => 'Entreprises, abonnements et activation',
                 'href' => route('super-admin.companies.index'),
             ];
@@ -93,12 +104,37 @@ class SettingsController extends Controller
         }
 
         if ($tab === 'user-management') {
+            abort_unless($canManageUsers, 403, 'Action réservée à l’administrateur de cette entreprise.');
+
             $data['users'] = $company->users()
                 ->with(['modules'])
                 ->withPivot(['role', 'is_active'])
                 ->orderBy('name')
-                ->get(['users.id', 'users.name', 'users.email', 'users.email_verified_at', 'users.last_seen_at', 'users.created_at']);
+                ->get([
+                    'users.id',
+                    'users.name',
+                    'users.email',
+                    'users.email_verified_at',
+                    'users.is_active as account_is_active',
+                    'users.last_seen_at',
+                    'users.created_at',
+                ]);
             $data['modules'] = \App\Models\SystemModule::where('is_active', true)->orderBy('display_order')->get();
+        }
+
+        if ($tab === 'support') {
+            abort_unless($canManageUsers && ! $request->user()->is_support_account, 403, 'Action réservée à l’administrateur du tenant.');
+
+            $data['supportRequests'] = SupportAccessRequest::query()
+                ->with([
+                    'supportUser:id,name,email',
+                    'approvedBy:id,name',
+                    'audits' => fn ($query) => $query->with('actor:id,name')->latest()->limit(10),
+                ])
+                ->where('company_id', $company->id)
+                ->latest('requested_at')
+                ->limit(20)
+                ->get();
         }
 
         return Inertia::render('Settings/Index', $data);
@@ -149,7 +185,7 @@ class SettingsController extends Controller
     public function storeTax(Request $request)
     {
         $v = $request->validate(['name'=>'required|string|max:100','code'=>'required|string|max:20','type'=>'required|in:vat,other']);
-        $company = $request->attributes->get('company') ?? Company::first();
+        $company = $this->currentCompany($request);
         DB::table('taxes')->insert(['company_id'=>$company->id,'name'=>$v['name'],'code'=>$v['code'],'type'=>$v['type'],'scope'=>'both','is_active'=>true,'created_at'=>now(),'updated_at'=>now()]);
         return back()->with('success', 'Taxe ajoutée.');
     }
@@ -157,14 +193,14 @@ class SettingsController extends Controller
     public function updateTax(Request $request, $id)
     {
         $v = $request->validate(['name'=>'required|string|max:100','code'=>'required|string|max:20','type'=>'required|in:vat,other']);
-        $company = $request->attributes->get('company') ?? Company::first();
+        $company = $this->currentCompany($request);
         DB::table('taxes')->where('id',$id)->where('company_id', $company->id)->update(['name'=>$v['name'],'code'=>$v['code'],'type'=>$v['type'],'updated_at'=>now()]);
         return back()->with('success', 'Taxe mise à jour.');
     }
 
     public function destroyTax(Request $request, $id)
     {
-        $company = $request->attributes->get('company') ?? Company::first();
+        $company = $this->currentCompany($request);
         DB::table('taxes')->where('id',$id)->where('company_id', $company->id)->delete();
         return back()->with('success', 'Taxe supprimée.');
     }
@@ -180,7 +216,7 @@ class SettingsController extends Controller
     public function storePayItem(Request $request)
     {
         $v = $request->validate(['name'=>'required|string|max:100','code'=>'required|string|max:20','type'=>'required|in:earning,deduction']);
-        $company = $request->attributes->get('company') ?? Company::first();
+        $company = $this->currentCompany($request);
         DB::table('pay_items')->insert(['company_id'=>$company->id,'code'=>$v['code'],'name'=>$v['name'],'type'=>$v['type'],'calculation_method'=>'fixed','base_type'=>'gross','is_taxable'=>false,'is_subject_to_contributions'=>false,'is_visible_on_payslip'=>true,'display_order'=>99,'is_active'=>true,'created_at'=>now(),'updated_at'=>now()]);
         return back()->with('success', 'Rubrique de paie ajoutée.');
     }
@@ -189,7 +225,7 @@ class SettingsController extends Controller
     public function storeJournal(Request $request)
     {
         $v = $request->validate(['code'=>'required|string|max:10','name'=>'required|string|max:100','type'=>'required|string|max:20']);
-        $company = $request->attributes->get('company') ?? Company::first();
+        $company = $this->currentCompany($request);
         DB::table('journals')->insert(['company_id'=>$company->id,'code'=>$v['code'],'name'=>$v['name'],'type'=>$v['type'],'next_number'=>1,'is_active'=>true,'requires_attachment'=>false,'created_at'=>now(),'updated_at'=>now()]);
         return back()->with('success', 'Journal ajouté.');
     }
@@ -197,16 +233,32 @@ class SettingsController extends Controller
     // ═══════════ STATUT UTILISATEUR ═══════════
     public function toggleUser(Request $request, \App\Models\User $user)
     {
-        $company = $request->attributes->get('company') ?? Company::first();
+        $company = $this->currentCompany($request);
         $actor = $request->user();
 
         $isAllowed = $actor->isSuperAdmin()
-            || ($company && $actor->companies()->where('companies.id', $company->id)->wherePivot('role', 'admin')->exists());
+            || ($company && DB::table('company_user')
+                ->where('company_id', $company->id)
+                ->where('user_id', $actor->id)
+                ->where('is_active', true)
+                ->whereIn('role', ['admin', 'admin-company'])
+                ->exists());
 
         abort_unless($isAllowed, 403, 'Action réservée aux administrateurs de l\'entreprise.');
         abort_unless($company && $user->companies()->where('companies.id', $company->id)->exists(), 404);
 
-        $user->update(['is_active' => !$user->is_active]);
-        return back()->with('success', $user->is_active ? 'Compte réactivé.' : 'Compte désactivé.');
+        $membership = DB::table('company_user')
+            ->where('company_id', $company->id)
+            ->where('user_id', $user->id)
+            ->first();
+        abort_unless($membership, 404);
+        $active = ! (bool) $membership->is_active;
+
+        DB::table('company_user')
+            ->where('company_id', $company->id)
+            ->where('user_id', $user->id)
+            ->update(['is_active' => $active, 'updated_at' => now()]);
+
+        return back()->with('success', $active ? 'Accès réactivé pour cette entreprise.' : 'Accès suspendu pour cette entreprise.');
     }
 }

@@ -5,10 +5,13 @@ namespace Tests\Feature;
 use App\Models\Company;
 use App\Models\User;
 use App\Modules\Accounting\Models\AccountingEntry;
+use App\Modules\Accounting\Models\Account;
+use App\Modules\Accounting\Models\ChartAccount;
 use App\Modules\Accounting\Models\FiscalYear;
 use App\Modules\Accounting\Models\Journal;
 use App\Modules\Accounting\Models\Period;
 use App\Modules\Hr\Models\Employee;
+use App\Http\Middleware\CheckModuleAccess;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use PHPUnit\Framework\Attributes\Test;
 use Spatie\Permission\Models\Role;
@@ -112,5 +115,53 @@ class SecurityTest extends TestCase
 
         $this->assertFalse($employee->can('create', AccountingEntry::class));
         $this->assertTrue($accountant->can('create', AccountingEntry::class));
+    }
+
+    #[Test]
+    public function accounting_entry_rejects_references_from_another_company()
+    {
+        $user = User::create([
+            'name' => 'Accountant',
+            'email' => 'tenant-accountant@example.com',
+            'password' => bcrypt('password'),
+        ]);
+        $user->companies()->attach($this->company->id, ['role' => 'accountant', 'is_active' => true]);
+        $user->assignRole('accountant');
+
+        $chart = ChartAccount::create([
+            'company_id' => $this->otherCompany->id,
+            'name' => 'Other chart',
+            'slug' => 'other-chart',
+            'standard' => 'SYSCOHADA',
+        ]);
+        $account = Account::create([
+            'company_id' => $this->otherCompany->id,
+            'chart_account_id' => $chart->id,
+            'number' => '601000',
+            'name' => 'Other company expense',
+            'class_number' => 6,
+            'type' => 'expense',
+        ]);
+
+        $this->withoutMiddleware(CheckModuleAccess::class)
+            ->actingAs($user)
+            ->withSession(['active_company_id' => $this->company->id])
+            ->from('/accounting/entries')
+            ->post('/accounting/entries', [
+                'journal_id' => $this->otherJournal->id,
+                'period_id' => $this->otherPeriod->id,
+                'entry_date' => now()->toDateString(),
+                'description' => 'Cross-company entry',
+                'lines' => [
+                    ['account_id' => $account->id, 'debit' => 100, 'credit' => 0],
+                    ['account_id' => $account->id, 'debit' => 0, 'credit' => 100],
+                ],
+            ])
+            ->assertSessionHasErrors(['journal_id', 'period_id', 'lines.0.account_id', 'lines.1.account_id']);
+
+        $this->assertDatabaseMissing('accounting_entries', [
+            'company_id' => $this->company->id,
+            'description' => 'Cross-company entry',
+        ]);
     }
 }

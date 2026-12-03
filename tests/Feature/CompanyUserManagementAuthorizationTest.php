@@ -5,7 +5,9 @@ namespace Tests\Feature;
 use App\Models\Company;
 use App\Models\SystemModule;
 use App\Models\User;
+use App\Mail\UserActivationMail;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\Mail;
 use Spatie\Permission\Models\Role;
 use Tests\TestCase;
 
@@ -18,6 +20,7 @@ class CompanyUserManagementAuthorizationTest extends TestCase
         parent::setUp();
 
         $this->app['cache']->forget('spatie.permission.cache');
+        Mail::fake();
 
         foreach (['super-admin', 'admin-company', 'employee', 'manager', 'accountant', 'hr-manager'] as $name) {
             Role::firstOrCreate(['name' => $name, 'guard_name' => 'web']);
@@ -60,8 +63,6 @@ class CompanyUserManagementAuthorizationTest extends TestCase
 
         $module = $this->makeModule('hr');
 
-        // Seul le super-admin peut créer des comptes : un admin d'entreprise
-        // n'a même pas accès aux routes de gestion des utilisateurs.
         $response = $this->actingAs($companyAdmin)->post('/super-admin/users', [
             'name' => 'New employee',
             'email' => 'new-employee@example.com',
@@ -131,5 +132,89 @@ class CompanyUserManagementAuthorizationTest extends TestCase
         $this->assertTrue((bool) $pivot->can_create);
         $this->assertFalse((bool) $pivot->can_edit);
         $this->assertFalse((bool) $pivot->can_delete);
+    }
+
+    public function test_company_admin_can_create_users_for_the_active_company(): void
+    {
+        $company = $this->makeCompany('acme-admin-create');
+        $companyAdmin = User::factory()->create(['email' => 'tenant-admin@example.com']);
+        $companyAdmin->companies()->attach($company->id, ['role' => 'admin', 'is_active' => true]);
+        $companyAdmin->assignRole('admin-company');
+        $module = $this->makeModule('hr');
+
+        $response = $this->actingAs($companyAdmin)->post('/parametrage/users', [
+            'name' => 'Tenant employee',
+            'email' => 'tenant-employee@example.com',
+            'role' => 'employee',
+            'modules' => [$module->id],
+            'module_permissions' => [[
+                'module_id' => $module->id,
+                'can_view' => true,
+                'can_create' => false,
+                'can_edit' => false,
+                'can_delete' => false,
+            ]],
+        ]);
+
+        $response->assertRedirect();
+        $user = User::where('email', 'tenant-employee@example.com')->firstOrFail();
+        $this->assertTrue($user->companies()->where('companies.id', $company->id)->exists());
+        $this->assertNull($user->email_verified_at);
+        $this->assertTrue($user->first_login_otp_required);
+        $this->assertNotNull($user->activation_token_hash);
+        Mail::assertSent(UserActivationMail::class);
+    }
+
+    public function test_company_admin_cannot_choose_another_tenant_or_privileged_role(): void
+    {
+        $company = $this->makeCompany('acme-admin-scope');
+        $otherCompany = $this->makeCompany('acme-admin-other');
+        $companyAdmin = User::factory()->create(['email' => 'tenant-admin-scope@example.com']);
+        $companyAdmin->companies()->attach($company->id, ['role' => 'admin', 'is_active' => true]);
+        $companyAdmin->assignRole('admin-company');
+        $module = $this->makeModule('hr');
+
+        $this->actingAs($companyAdmin)
+            ->post('/parametrage/users', [
+                'name' => 'Out of scope',
+                'email' => 'out-of-scope@example.com',
+                'company_id' => $otherCompany->id,
+                'role' => 'employee',
+                'modules' => [$module->id],
+            ])
+            ->assertSessionHasErrors('company_id');
+
+        $this->actingAs($companyAdmin)
+            ->post('/parametrage/users', [
+                'name' => 'Privileged user',
+                'email' => 'privileged-user@example.com',
+                'role' => 'admin-company',
+                'modules' => [$module->id],
+            ])
+            ->assertSessionHasErrors('role');
+
+        $this->assertDatabaseMissing('users', ['email' => 'out-of-scope@example.com']);
+        $this->assertDatabaseMissing('users', ['email' => 'privileged-user@example.com']);
+    }
+
+    public function test_company_admin_cannot_toggle_user_from_another_tenant(): void
+    {
+        $company = $this->makeCompany('acme-toggle-own');
+        $otherCompany = $this->makeCompany('acme-toggle-other');
+        $companyAdmin = User::factory()->create(['email' => 'tenant-admin-toggle@example.com']);
+        $companyAdmin->companies()->attach($company->id, ['role' => 'admin', 'is_active' => true]);
+        $companyAdmin->assignRole('admin-company');
+        $otherUser = User::factory()->create(['email' => 'other-tenant-user@example.com']);
+        $otherUser->companies()->attach($otherCompany->id, ['role' => 'employee', 'is_active' => true]);
+
+        $this->actingAs($companyAdmin)
+            ->post("/parametrage/users/{$otherUser->id}/toggle")
+            ->assertNotFound();
+
+        $this->assertDatabaseHas('company_user', [
+            'company_id' => $otherCompany->id,
+            'user_id' => $otherUser->id,
+            'is_active' => true,
+        ]);
     }
 }

@@ -27,5 +27,8 @@
     "dependencies": {
         "lucide-react": "^1.30.0",
         "recharts": "^3.10.1"
+    },
+    "overrides": {
+        "shell-quote": "^1.11.0"
     }
 }

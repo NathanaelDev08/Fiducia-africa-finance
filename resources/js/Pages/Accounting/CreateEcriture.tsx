@@ -305,8 +305,8 @@ export default function CreateEcriture({ journals, accounts, activeTab, errors }
                         {/* Indicateur d'équilibre */}
                         <div className={`mt-3 p-3 rounded-md ${isBalanced ? 'bg-green-50 dark:bg-green-900/20 text-green-800 dark:text-green-200' : 'bg-red-50 dark:bg-red-900/20 text-red-800 dark:text-red-200'}`}>
                             {isBalanced
-                                ? '✓ L\'écriture est équilibrée'
-                                : `✗ L'écriture n'est pas équilibrée (écart : ${Math.abs(totalDebit - totalCredit).toLocaleString('fr-FR', { minimumFractionDigits: 2 })} FCFA)`
+                                ? 'L\'écriture est équilibrée'
+                                : `L'écriture n'est pas équilibrée (écart : ${Math.abs(totalDebit - totalCredit).toLocaleString('fr-FR', { minimumFractionDigits: 2 })} FCFA)`
                             }
                         </div>
 

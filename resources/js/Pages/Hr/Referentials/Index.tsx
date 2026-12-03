@@ -3,6 +3,7 @@ import { Head, Link, router } from '@inertiajs/react';
 import { useState } from 'react';
 import ViewSwitcher, { ViewMode } from '@/Components/ViewSwitcher';
 import KanbanBoard from '@/Components/KanbanBoard';
+import TabBar from '@/Components/TabBar';
 
 interface Department { id: number; code: string; name: string; is_active: boolean; positions_count: number; employees_count: number; }
 interface Position { id: number; code: string; name: string; is_active: boolean; department: { id: number; name: string } | null; employees_count: number; }
@@ -21,9 +22,9 @@ export default function Index({ departments, positions, contractTypes, allDepart
     const [activeTab, setActiveTab] = useState<TabKey>('departments');
 
     const tabs = [
-        { key: 'departments' as TabKey, label: 'Départements', icon: '🏢' },
-        { key: 'positions' as TabKey, label: 'Postes', icon: '💼' },
-        { key: 'contractTypes' as TabKey, label: 'Types de contrat', icon: '📝' },
+        { key: 'departments' as TabKey, label: 'Départements' },
+        { key: 'positions' as TabKey, label: 'Postes' },
+        { key: 'contractTypes' as TabKey, label: 'Types de contrat' },
     ];
 
     return (
@@ -33,27 +34,14 @@ export default function Index({ departments, positions, contractTypes, allDepart
                 <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 space-y-6">
                     <div className="flex justify-between items-center">
                         <div>
-                            <h1 className="text-2xl font-bold text-gray-900">🗂️ Référentiels RH</h1>
+                            <h1 className="text-2xl font-bold text-gray-900"> Référentiels RH</h1>
                             <p className="text-sm text-gray-500 mt-1">CRUD : Départements, Postes, Types de contrat</p>
                         </div>
                         <Link href={route('hr.employees.index')} className="text-sm text-indigo-600 hover:underline">← Employés</Link>
                     </div>
 
 
-                    <div className="bg-white rounded-t-lg shadow-sm border-b border-gray-200">
-                        <nav className="flex">
-                            {tabs.map((tab) => {
-                                const isActive = activeTab === tab.key;
-                                return (
-                                    <button key={tab.key} onClick={() => setActiveTab(tab.key)}
-                                        className={'relative flex-1 py-4 px-4 text-center text-sm font-medium hover:bg-gray-50 transition ' + (isActive ? 'text-gray-900 font-semibold' : 'text-gray-500')}>
-                                        <span className="mr-2">{tab.icon}</span>{tab.label}
-                                        <span className={'absolute inset-x-0 bottom-0 h-0.5 ' + (isActive ? 'bg-indigo-600' : 'bg-transparent')} />
-                                    </button>
-                                );
-                            })}
-                        </nav>
-                    </div>
+                    <TabBar tabs={tabs} activeKey={activeTab} onChange={setActiveTab} ariaLabel="Référentiels RH" />
 
                     <div className="bg-white rounded-b-lg shadow-sm p-6">
                         {activeTab === 'departments' && <DepartmentsTab data={departments} />}
@@ -100,8 +88,8 @@ function DepartmentsTab({ data }: { data: Department[] }) {
                                 <td className="p-3 text-center">{d.positions_count}</td>
                                 <td className="p-3 text-center">{d.employees_count}</td>
                                 <td className="p-3 text-right">
-                                    <button onClick={() => setModal({ mode: 'edit', item: d })} className="text-blue-600 hover:underline text-xs mr-3">✏️ Modifier</button>
-                                    <button onClick={() => setConfirmDelete(d)} className="text-red-600 hover:underline text-xs">🗑 Supprimer</button>
+                                    <button onClick={() => setModal({ mode: 'edit', item: d })} className="text-blue-600 hover:underline text-xs mr-3"> Modifier</button>
+                                    <button onClick={() => setConfirmDelete(d)} className="text-red-600 hover:underline text-xs"> Supprimer</button>
                                 </td>
                             </tr>
                         ))}
@@ -129,8 +117,8 @@ function DepartmentsTab({ data }: { data: Department[] }) {
                                     {d.positions_count} poste{d.positions_count > 1 ? 's' : ''} · {d.employees_count} employé{d.employees_count > 1 ? 's' : ''}
                                 </div>
                                 <div className="mt-3 flex gap-3 border-t border-gray-100 pt-2 text-xs">
-                                    <button onClick={() => setModal({ mode: 'edit', item: d })} className="text-blue-600 hover:underline">✏️ Modifier</button>
-                                    <button onClick={() => setConfirmDelete(d)} className="text-red-600 hover:underline">🗑 Supprimer</button>
+                                    <button onClick={() => setModal({ mode: 'edit', item: d })} className="text-blue-600 hover:underline"> Modifier</button>
+                                    <button onClick={() => setConfirmDelete(d)} className="text-red-600 hover:underline"> Supprimer</button>
                                 </div>
                             </div>
                         );
@@ -154,7 +142,7 @@ function DepartmentModal({ mode, item, onClose }: { mode: 'create' | 'edit'; ite
         else router.put(route('hr.referentials.departments.update', item!.id), payload, { onSuccess: () => onClose() });
     };
     return (
-        <ModalShell title={mode === 'create' ? '➕ Nouveau département' : '✏️ Modifier le département'} onClose={onClose}>
+        <ModalShell title={mode === 'create' ? ' Nouveau département' : ' Modifier le département'} onClose={onClose}>
             <form onSubmit={submit} className="space-y-4">
                 <Input label="Code *" value={code} onChange={setCode} required />
                 <Input label="Nom *" value={name} onChange={setName} required />
@@ -210,8 +198,8 @@ function PositionsTab({ data, allDepartments }: { data: Position[]; allDepartmen
                                 <td className="p-3 text-xs">{p.department?.name || '—'}</td>
                                 <td className="p-3 text-center">{p.employees_count}</td>
                                 <td className="p-3 text-right">
-                                    <button onClick={() => setModal({ mode: 'edit', item: p })} className="text-blue-600 hover:underline text-xs mr-3">✏️ Modifier</button>
-                                    <button onClick={() => setConfirmDelete(p)} className="text-red-600 hover:underline text-xs">🗑 Supprimer</button>
+                                    <button onClick={() => setModal({ mode: 'edit', item: p })} className="text-blue-600 hover:underline text-xs mr-3"> Modifier</button>
+                                    <button onClick={() => setConfirmDelete(p)} className="text-red-600 hover:underline text-xs"> Supprimer</button>
                                 </td>
                             </tr>
                         ))}
@@ -234,8 +222,8 @@ function PositionsTab({ data, allDepartments }: { data: Position[]; allDepartmen
                                 {p.employees_count} employé{p.employees_count > 1 ? 's' : ''}
                             </div>
                             <div className="mt-3 flex gap-3 border-t border-gray-100 pt-2 text-xs">
-                                <button onClick={() => setModal({ mode: 'edit', item: p })} className="text-blue-600 hover:underline">✏️ Modifier</button>
-                                <button onClick={() => setConfirmDelete(p)} className="text-red-600 hover:underline">🗑 Supprimer</button>
+                                <button onClick={() => setModal({ mode: 'edit', item: p })} className="text-blue-600 hover:underline"> Modifier</button>
+                                <button onClick={() => setConfirmDelete(p)} className="text-red-600 hover:underline"> Supprimer</button>
                             </div>
                         </div>
                     )}
@@ -258,7 +246,7 @@ function PositionModal({ mode, item, allDepartments, onClose }: { mode: 'create'
         else router.put(route('hr.referentials.positions.update', item!.id), payload, { onSuccess: () => onClose() });
     };
     return (
-        <ModalShell title={mode === 'create' ? '➕ Nouveau poste' : '✏️ Modifier le poste'} onClose={onClose}>
+        <ModalShell title={mode === 'create' ? ' Nouveau poste' : ' Modifier le poste'} onClose={onClose}>
             <form onSubmit={submit} className="space-y-4">
                 <Input label="Code *" value={code} onChange={setCode} required />
                 <Input label="Nom *" value={name} onChange={setName} required />
@@ -296,8 +284,8 @@ function ContractTypesTab({ data }: { data: ContractType[] }) {
                             <td className="p-3 font-mono text-xs">{c.code}</td>
                             <td className="p-3 font-medium">{c.name}</td>
                             <td className="p-3 text-right">
-                                <button onClick={() => setModal({ mode: 'edit', item: c })} className="text-blue-600 hover:underline text-xs mr-3">✏️ Modifier</button>
-                                <button onClick={() => setConfirmDelete(c)} className="text-red-600 hover:underline text-xs">🗑 Supprimer</button>
+                                <button onClick={() => setModal({ mode: 'edit', item: c })} className="text-blue-600 hover:underline text-xs mr-3"> Modifier</button>
+                                <button onClick={() => setConfirmDelete(c)} className="text-red-600 hover:underline text-xs"> Supprimer</button>
                             </td>
                         </tr>
                     ))}
@@ -319,7 +307,7 @@ function ContractTypeModal({ mode, item, onClose }: { mode: 'create' | 'edit'; i
         else router.put(route('hr.referentials.contract-types.update', item!.id), payload, { onSuccess: () => onClose() });
     };
     return (
-        <ModalShell title={mode === 'create' ? '➕ Nouveau type' : '✏️ Modifier le type'} onClose={onClose}>
+        <ModalShell title={mode === 'create' ? ' Nouveau type' : ' Modifier le type'} onClose={onClose}>
             <form onSubmit={submit} className="space-y-4">
                 <Input label="Code *" value={code} onChange={setCode} required />
                 <Input label="Nom *" value={name} onChange={setName} required />
@@ -373,7 +361,7 @@ function ConfirmDelete({ label, onClose, onConfirm }: { label: string; onClose: 
         <div className="fixed inset-0 bg-black/50 flex items-center justify-center z-50 p-4">
             <div className="bg-white rounded-lg shadow-2xl max-w-md w-full">
                 <div className="p-6">
-                    <h2 className="text-lg font-bold text-red-700">🗑 Supprimer ?</h2>
+                    <h2 className="text-lg font-bold text-red-700"> Supprimer ?</h2>
                     <p className="mt-2 text-sm text-gray-600">Confirmer la suppression de <strong>{label}</strong> ?</p>
                 </div>
                 <div className="p-5 border-t bg-gray-50 flex justify-end gap-3 rounded-b-lg">

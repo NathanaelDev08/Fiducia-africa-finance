@@ -1,6 +1,9 @@
 import ErpLayout from '@/Layouts/ErpLayout';
 import { Head, Link, router } from '@inertiajs/react';
 import { useState, useEffect } from 'react';
+import { Banknote, CircleDollarSign, Landmark, Wallet } from 'lucide-react';
+import SummaryCard from '@/Components/SummaryCard';
+import TabBar from '@/Components/TabBar';
 
 interface Payslip {
     id: number;
@@ -61,12 +64,12 @@ interface Props {
 
 type TabKey = 'overview' | 'bulletins' | 'comptabilite' | 'historique';
 
-const STATUS_CONFIG: Record<string, { label: string; color: string; icon: string }> = {
-    draft: { label: 'Brouillon', color: 'bg-gray-100 text-gray-800', icon: '📝' },
-    calculated: { label: 'Calculée', color: 'bg-blue-100 text-blue-800', icon: '🔢' },
-    validated: { label: 'Validée', color: 'bg-green-100 text-green-800', icon: '✓' },
-    posted: { label: 'Comptabilisée', color: 'bg-purple-100 text-purple-800', icon: '📊' },
-    locked: { label: 'Verrouillée', color: 'bg-red-100 text-red-800', icon: '🔒' },
+const STATUS_CONFIG: Record<string, { label: string; color: string }> = {
+    draft: { label: 'Brouillon', color: 'bg-gray-100 text-gray-800' },
+    calculated: { label: 'Calculée', color: 'bg-blue-100 text-blue-800' },
+    validated: { label: 'Validée', color: 'bg-green-100 text-green-800' },
+    posted: { label: 'Comptabilisée', color: 'bg-purple-100 text-purple-800' },
+    locked: { label: 'Verrouillée', color: 'bg-red-100 text-red-800' },
 };
 
 const formatMoney = (v: number) => (v || 0).toLocaleString('fr-FR') + ' FCFA';
@@ -94,10 +97,10 @@ export default function Show({ payRun, initialTab }: Props) {
     const cfg = STATUS_CONFIG[payRun.status] || STATUS_CONFIG.draft;
 
     const tabs = [
-        { key: 'overview' as TabKey, label: 'Vue d\'ensemble', icon: '📋' },
-        { key: 'bulletins' as TabKey, label: 'Bulletins', icon: '📄' },
-        { key: 'comptabilite' as TabKey, label: 'Comptabilité', icon: '📊' },
-        { key: 'historique' as TabKey, label: 'Historique', icon: '🕐' },
+        { key: 'overview' as TabKey, label: 'Vue d\'ensemble' },
+        { key: 'bulletins' as TabKey, label: 'Bulletins' },
+        { key: 'comptabilite' as TabKey, label: 'Comptabilité' },
+        { key: 'historique' as TabKey, label: 'Historique' },
     ];
 
     return (
@@ -114,11 +117,11 @@ export default function Show({ payRun, initialTab }: Props) {
                             <div>
                                 <h1 className="text-2xl font-bold text-gray-900">{payRun.name}</h1>
                                 <div className="flex flex-wrap gap-4 mt-2 text-sm text-gray-600">
-                                    <span>📋 Réf : <span className="font-mono">{payRun.reference}</span></span>
-                                    <span>📅 {new Date(payRun.period_start).toLocaleDateString('fr-FR')} → {new Date(payRun.period_end).toLocaleDateString('fr-FR')}</span>
-                                    {payRun.payment_date && <span>💳 Paiement : {new Date(payRun.payment_date).toLocaleDateString('fr-FR')}</span>}
+                                    <span> Réf : <span className="font-mono">{payRun.reference}</span></span>
+                                    <span> {new Date(payRun.period_start).toLocaleDateString('fr-FR')} → {new Date(payRun.period_end).toLocaleDateString('fr-FR')}</span>
+                                    {payRun.payment_date && <span> Paiement : {new Date(payRun.payment_date).toLocaleDateString('fr-FR')}</span>}
                                     <span className={'inline-flex items-center gap-1 px-2 py-1 rounded-full text-xs font-semibold ' + cfg.color}>
-                                        {cfg.icon} {cfg.label}
+                                        {cfg.label}
                                     </span>
                                 </div>
                             </div>
@@ -127,25 +130,25 @@ export default function Show({ payRun, initialTab }: Props) {
                                 {canCalculate && (
                                     <button onClick={() => setConfirmAction({ label: 'Calculer les bulletins', route: route('payroll.calculate', payRun.id), color: 'blue' })}
                                         className="bg-blue-600 hover:bg-blue-700 text-white font-medium py-2 px-4 rounded-md text-sm">
-                                        🔢 Calculer
+                                         Calculer
                                     </button>
                                 )}
                                 {canValidate && (
                                     <button onClick={() => setConfirmAction({ label: 'Valider la période', route: route('payroll.validate', payRun.id), color: 'green' })}
                                         className="bg-green-600 hover:bg-green-700 text-white font-medium py-2 px-4 rounded-md text-sm">
-                                        ✓ Valider
+                                        Valider
                                     </button>
                                 )}
                                 {canPost && (
                                     <button onClick={() => setConfirmAction({ label: 'Comptabiliser (OD de paie)', route: route('payroll.post', payRun.id), color: 'purple' })}
                                         className="bg-purple-600 hover:bg-purple-700 text-white font-medium py-2 px-4 rounded-md text-sm">
-                                        📊 Comptabiliser
+                                         Comptabiliser
                                     </button>
                                 )}
                                 {canLock && (
                                     <button onClick={() => setConfirmAction({ label: 'Verrouiller définitivement', route: route('payroll.lock', payRun.id), color: 'red' })}
                                         className="bg-red-600 hover:bg-red-700 text-white font-medium py-2 px-4 rounded-md text-sm">
-                                        🔒 Verrouiller
+                                         Verrouiller
                                     </button>
                                 )}
                             </div>
@@ -154,21 +157,7 @@ export default function Show({ payRun, initialTab }: Props) {
                     </div>
 
                     {/* BARRE D'ONGLETS */}
-                    <div className="bg-white rounded-t-lg shadow-sm border-b border-gray-200">
-                        <nav className="flex" aria-label="Tabs">
-                            {tabs.map((tab) => {
-                                const isActive = activeTab === tab.key;
-                                return (
-                                    <button key={tab.key} onClick={() => setActiveTab(tab.key)}
-                                        className={'relative flex-1 py-4 px-4 text-center text-sm font-medium hover:bg-gray-50 transition ' + (isActive ? 'text-gray-900 font-semibold' : 'text-gray-500 hover:text-gray-700')}>
-                                        <span className="mr-2">{tab.icon}</span>
-                                        <span>{tab.label}</span>
-                                        <span aria-hidden="true" className={'absolute inset-x-0 bottom-0 h-0.5 ' + (isActive ? 'bg-indigo-600' : 'bg-transparent')} />
-                                    </button>
-                                );
-                            })}
-                        </nav>
-                    </div>
+                    <TabBar tabs={tabs} activeKey={activeTab} onChange={setActiveTab} ariaLabel="Navigation de la période de paie" />
 
                     <div className="bg-white rounded-b-lg shadow-sm p-6">
                         {activeTab === 'overview' && <OverviewTab payRun={payRun} />}
@@ -203,26 +192,14 @@ function OverviewTab({ payRun }: { payRun: PayRunDetails }) {
     return (
         <div className="space-y-6">
             <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
-                <div className="bg-white rounded-lg shadow-sm p-4 border-l-4 border-blue-500">
-                    <p className="text-xs text-gray-500 uppercase">Salaire brut</p>
-                    <p className="text-xl font-bold text-gray-900 mt-1">{formatMoney(payRun.totals.gross)}</p>
-                </div>
-                <div className="bg-white rounded-lg shadow-sm p-4 border-l-4 border-red-500">
-                    <p className="text-xs text-gray-500 uppercase">Retenues</p>
-                    <p className="text-xl font-bold text-red-700 mt-1">{formatMoney(payRun.totals.deductions)}</p>
-                </div>
-                <div className="bg-white rounded-lg shadow-sm p-4 border-l-4 border-green-500">
-                    <p className="text-xs text-gray-500 uppercase">Net à payer</p>
-                    <p className="text-xl font-bold text-green-700 mt-1">{formatMoney(payRun.totals.net)}</p>
-                </div>
-                <div className="bg-white rounded-lg shadow-sm p-4 border-l-4 border-orange-500">
-                    <p className="text-xs text-gray-500 uppercase">Charges patronales</p>
-                    <p className="text-xl font-bold text-orange-700 mt-1">{formatMoney(payRun.totals.employer)}</p>
-                </div>
+                <SummaryCard label="Salaire brut" value={formatMoney(payRun.totals.gross)} icon={Banknote} />
+                <SummaryCard label="Retenues" value={formatMoney(payRun.totals.deductions)} icon={CircleDollarSign} valueClassName="text-rose-700 dark:text-rose-400" />
+                <SummaryCard label="Net à payer" value={formatMoney(payRun.totals.net)} icon={Wallet} valueClassName="text-emerald-700 dark:text-emerald-400" />
+                <SummaryCard label="Charges patronales" value={formatMoney(payRun.totals.employer)} icon={Landmark} />
             </div>
 
             <div className="bg-gray-50 rounded-lg p-6">
-                <h3 className="font-bold text-gray-800 mb-4">📊 Synthèse de la période</h3>
+                <h3 className="font-bold text-gray-800 mb-4"> Synthèse de la période</h3>
                 <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
                     <div>
                         <p className="text-sm text-gray-600 mb-2"><strong>Nombre de bulletins :</strong> {payRun.payslips.length}</p>
@@ -283,9 +260,9 @@ function BulletinsTab({ payRun }: { payRun: PayRunDetails }) {
                                 <td className="p-3 text-right font-mono font-bold text-green-700">{formatMoney(ps.net_salary)}</td>
                                 <td className="p-3 text-center">
                                     <div className="flex items-center justify-center gap-1.5">
-<a href={route('payroll.payslip.view', ps.id)} target="_blank" rel="noopener noreferrer" title="Aperçu du bulletin" className="inline-flex items-center bg-blue-600 hover:bg-blue-700 text-white text-xs font-medium px-2 py-1.5 rounded-md">👁 Voir</a>
-<a href={route('payroll.payslip.pdf', ps.id)} title="Télécharger le PDF" className="inline-flex items-center bg-red-600 hover:bg-red-700 text-white text-xs font-medium px-2 py-1.5 rounded-md">📄 PDF</a>
-<button type="button" onClick={() => { if (window.confirm('Supprimer ce bulletin ?')) router.delete(route('payroll.payslip.destroy', ps.id)); }} title="Supprimer" className="inline-flex items-center bg-white border border-red-300 text-red-600 hover:bg-red-50 text-xs font-medium px-2 py-1.5 rounded-md">🗑</button>
+<a href={route('payroll.payslip.view', ps.id)} target="_blank" rel="noopener noreferrer" title="Aperçu du bulletin" className="inline-flex items-center bg-blue-600 hover:bg-blue-700 text-white text-xs font-medium px-2 py-1.5 rounded-md"> Voir</a>
+<a href={route('payroll.payslip.pdf', ps.id)} title="Télécharger le PDF" className="inline-flex items-center bg-red-600 hover:bg-red-700 text-white text-xs font-medium px-2 py-1.5 rounded-md"> PDF</a>
+<button type="button" onClick={() => { if (window.confirm('Supprimer ce bulletin ?')) router.delete(route('payroll.payslip.destroy', ps.id)); }} title="Supprimer" className="inline-flex items-center bg-white border border-red-300 text-red-600 hover:bg-red-50 text-xs font-medium px-2 py-1.5 rounded-md">Supprimer</button>
 </div>
                                 </td>
                             </tr>
@@ -302,7 +279,7 @@ function ComptabiliteTab({ payRun }: { payRun: PayRunDetails }) {
     if (!payRun.accounting_entry) {
         return (
             <div className="text-center py-12">
-                <div className="text-6xl mb-4">📊</div>
+                <div className="text-6xl mb-4"></div>
                 <h3 className="text-lg font-bold text-gray-700 mb-2">Aucune écriture comptable</h3>
                 <p className="text-sm text-gray-500 mb-4">Cette période n'a pas encore été comptabilisée.</p>
                 <p className="text-xs text-gray-400">Utilisez le bouton "Comptabiliser" dans l'en-tête pour générer l'OD de paie.</p>
@@ -361,7 +338,7 @@ function ComptabiliteTab({ payRun }: { payRun: PayRunDetails }) {
 
             {Math.abs(entry.total_debit - entry.total_credit) < 0.01 && (
                 <div className="bg-green-50 border border-green-200 rounded-lg p-4 text-center">
-                    <p className="text-green-800 font-semibold">✓ Écriture équilibrée (Débit = Crédit)</p>
+                    <p className="text-green-800 font-semibold">Écriture équilibrée (Débit = Crédit)</p>
                 </div>
             )}
         </div>

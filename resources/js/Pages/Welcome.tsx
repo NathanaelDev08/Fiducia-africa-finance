@@ -2,48 +2,41 @@ import { Head, Link, usePage } from '@inertiajs/react';
 import { PageProps } from '@/types';
 import {
     BookOpen, Wallet, Landmark, Users, BarChart3, FileText, ShieldCheck,
-    ArrowRight, CheckCircle2, Sparkles, TrendingUp, Lock, Zap,
-    Building2, Star, Calculator,
+    ArrowRight, CheckCircle2, TrendingUp, Lock, Building2, Calculator,
 } from 'lucide-react';
 
 export default function Welcome() {
     const { auth } = usePage<PageProps>().props;
 
     const modules = [
-        { icon: BookOpen, title: 'Comptabilité SYSCOHADA', desc: 'Plan comptable OHADA, journaux, écritures, balance, bilan et compte de résultat en temps réel.', color: 'text-[#1a3a6a]', bg: 'bg-blue-50' },
-        { icon: Wallet, title: 'Paie & RH', desc: 'Bulletins de paie professionnels, CNPS, impôts, contrats et calculs automatiques.', color: 'text-[#2d6a4f]', bg: 'bg-green-50' },
-        { icon: Landmark, title: 'Fiscalité ivoirienne', desc: 'TVA 18%, déclarations, échéanciers fiscaux et conformité totale avec la DGI.', color: 'text-[#b8860b]', bg: 'bg-amber-50' },
-        { icon: BarChart3, title: 'Rapports financiers', desc: 'Balance générale, bilan, compte de résultat et tableaux de bord instantanés.', color: 'text-purple-600', bg: 'bg-purple-50' },
-        { icon: Users, title: 'Multi-entreprises', desc: 'Gérez plusieurs sociétés avec un seul compte, basculez en un clic, données isolées.', color: 'text-indigo-600', bg: 'bg-indigo-50' },
-        { icon: FileText, title: 'Facturation & Achats', desc: 'Factures clients et fournisseurs, suivi des paiements, TVA et numérotation automatique.', color: 'text-rose-600', bg: 'bg-rose-50' },
+        { icon: BookOpen, title: 'Comptabilité SYSCOHADA', desc: 'Plan comptable, journaux, écritures, balance, bilan et compte de résultat.', color: 'text-[#1a3a6a]', bg: 'bg-blue-50' },
+        { icon: Wallet, title: 'Paie & RH', desc: 'Gestion des salariés, contrats, bulletins de paie et cotisations sociales.', color: 'text-[#2d6a4f]', bg: 'bg-green-50' },
+        { icon: Landmark, title: 'Fiscalité ivoirienne', desc: 'Suivi de la TVA, des déclarations et des échéances fiscales.', color: 'text-[#b8860b]', bg: 'bg-amber-50' },
+        { icon: BarChart3, title: 'Rapports financiers', desc: 'Balance générale, bilan, compte de résultat et indicateurs de l’exercice.', color: 'text-purple-600', bg: 'bg-purple-50' },
+        { icon: Users, title: 'Multi-entreprises', desc: 'Un compte peut accéder aux sociétés qui lui sont attribuées.', color: 'text-indigo-600', bg: 'bg-indigo-50' },
+        { icon: FileText, title: 'Facturation & Achats', desc: 'Factures clients et fournisseurs, commandes et suivi des paiements.', color: 'text-rose-600', bg: 'bg-rose-50' },
     ];
 
     const stats = [
-        { value: '12+', label: 'Modules intégrés' },
-        { value: '100%', label: 'Conforme OHADA & DGI' },
-        { value: '24/7', label: 'Accessible partout' },
-        { value: '1 clic', label: 'Bulletin de paie PDF' },
+        { value: 'XOF', label: 'Devise de référence' },
+        { value: 'SYSCOHADA', label: 'Comptabilité' },
+        { value: 'CNPS', label: 'Cotisations sociales' },
+        { value: 'DGI', label: 'Suivi fiscal' },
     ];
 
     const steps = [
-        { icon: Building2, num: '01', title: 'Votre entreprise est configurée', desc: 'Notre équipe active votre espace avec le plan comptable SYSCOHADA, la TVA et les cotisations CNPS déjà en place.' },
-        { icon: Users, num: '02', title: 'Vous recevez vos identifiants', desc: 'Un email avec un mot de passe temporaire, à changer dès votre première connexion.' },
-        { icon: TrendingUp, num: '03', title: 'Vous pilotez votre activité', desc: 'Compta, paie, taxes, rapports : une seule interface, zéro tableur.' },
+        { icon: Building2, num: '01', title: 'Configurer l’entreprise', desc: 'Les informations de la société et les paramètres comptables, sociaux et fiscaux sont renseignés lors de la mise en service.' },
+        { icon: Users, num: '02', title: 'Attribuer les accès', desc: 'Les utilisateurs reçoivent un compte et les droits correspondant à leurs responsabilités.' },
+        { icon: TrendingUp, num: '03', title: 'Enregistrer les opérations', desc: 'Gérez les écritures, la paie, les déclarations, les factures et les rapports depuis votre espace.' },
     ];
 
     const avantages = [
-        'Bulletins de paie conformes CNPS avec en-tête de votre société',
-        'Comptabilité SYSCOHADA : balance, bilan, compte de résultat automatiques',
-        'Déclarations TVA et échéances fiscales sans oubli',
-        'Multi-entreprises avec isolation totale des données',
-        'Imports CSV : employés, écritures comptables en quelques secondes',
-        'Tableaux de bord en temps réel pour décider vite et bien',
-    ];
-
-    const temoignages = [
-        { name: 'A. Kouassi', role: 'DG, société de négoce — Abidjan', text: 'En une semaine, nous avons remplacé 4 tableurs Excel. Les bulletins de paie sortent en 2 clics, propres et professionnels.' },
-        { name: 'M. Diabaté', role: 'Comptable agréé — Yamoussoukro', text: 'La balance et le bilan SYSCOHADA générés automatiquement me font gagner 3 jours par mois. Indispensable.' },
-        { name: 'F. Traoré', role: 'RH, PME industrielle — San Pedro', text: 'CNPS, impôts, contrats : tout est calculé correctement. Mes employés reçoivent enfin de vrais bulletins.' },
+        'Gestion des salariés, des contrats et des bulletins de paie',
+        'Journaux comptables, balance, bilan et compte de résultat',
+        'Suivi des déclarations et des échéances fiscales',
+        'Accès aux entreprises attribuées à chaque utilisateur',
+        'Import de données pour les modules qui le proposent',
+        'Vue d’ensemble des opérations et indicateurs enregistrés',
     ];
 
     return (
@@ -66,7 +59,6 @@ export default function Welcome() {
                     <nav className="hidden md:flex items-center gap-6 text-sm font-medium text-blue-100/80">
                         <a href="#modules" className="hover:text-white">Modules</a>
                         <a href="#avantages" className="hover:text-white">Avantages</a>
-                        <a href="#temoignages" className="hover:text-white">Témoignages</a>
                     </nav>
 
                     <div className="flex items-center gap-2">
@@ -93,17 +85,15 @@ export default function Welcome() {
                 <div className="relative max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-16 lg:py-24 grid lg:grid-cols-2 gap-12 items-center">
                     <div>
                         <div className="inline-flex items-center gap-2 bg-white/10 border border-white/20 rounded-full px-4 py-1.5 text-xs font-semibold tracking-wide">
-                            <Sparkles className="h-3.5 w-3.5 text-[#e6b422]" />
-                            🇨🇮 Conçu pour les entreprises ivoiriennes & africaines
+                            Côte d’Ivoire et Afrique de l’Ouest
                         </div>
 
                         <h1 className="mt-6 text-4xl lg:text-5xl font-extrabold leading-tight">
-                            Pilotez votre entreprise avec <span className="text-[#e6b422]">confiance</span> et <span className="text-[#7fc49b]">précision</span>
+                            La gestion de votre entreprise, réunie dans un seul espace
                         </h1>
 
                         <p className="mt-5 text-lg text-blue-100/90 leading-relaxed">
-                            Le système de gestion intégré de la <strong>comptabilité SYSCOHADA</strong>, de la <strong>paie CNPS</strong> et de la <strong>fiscalité ivoirienne</strong>.
-                            Fini les tableurs : tout votre business, dans une seule plateforme sécurisée.
+                            Retrouvez la <strong>comptabilité SYSCOHADA</strong>, la <strong>paie et les ressources humaines</strong>, le suivi fiscal et les rapports dans la même application.
                         </p>
 
                         <div className="mt-8 flex flex-wrap gap-3">
@@ -124,9 +114,9 @@ export default function Welcome() {
                         </div>
 
                         <div className="mt-8 flex flex-wrap gap-x-6 gap-y-2 text-sm text-blue-100/80">
-                            <span className="inline-flex items-center gap-1.5"><Calculator className="h-4 w-4 text-[#e6b422]" /> TVA 18% intégrée</span>
-                            <span className="inline-flex items-center gap-1.5"><ShieldCheck className="h-4 w-4 text-[#7fc49b]" /> CNPS automatique</span>
-                            <span className="inline-flex items-center gap-1.5"><CheckCircle2 className="h-4 w-4 text-[#e6b422]" /> Normes OHADA</span>
+                            <span className="inline-flex items-center gap-1.5"><Calculator className="h-4 w-4 text-[#e6b422]" /> Comptabilité SYSCOHADA</span>
+                            <span className="inline-flex items-center gap-1.5"><ShieldCheck className="h-4 w-4 text-[#7fc49b]" /> Suivi des cotisations CNPS</span>
+                            <span className="inline-flex items-center gap-1.5"><CheckCircle2 className="h-4 w-4 text-[#e6b422]" /> Fiscalité ivoirienne</span>
                         </div>
                     </div>
 
@@ -158,9 +148,9 @@ export default function Welcome() {
             {/* ═══════════ MODULES ═══════════ */}
             <section id="modules" className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-16 lg:py-20">
                 <div className="text-center max-w-2xl mx-auto">
-                    <div className="text-xs font-bold tracking-[0.25em] uppercase text-[#b8860b]">Une plateforme complète</div>
-                    <h2 className="mt-3 text-3xl lg:text-4xl font-extrabold text-[#1a3a6a]">Tout ce qu'il faut pour gérer votre entreprise</h2>
-                    <p className="mt-4 text-gray-600">Chaque module est pensé pour le contexte ivoirien : devise XOF, CNPS, DGI, plan comptable SYSCOHADA.</p>
+                    <div className="text-xs font-bold tracking-[0.25em] uppercase text-[#b8860b]">Comptabilité, paie et gestion</div>
+                    <h2 className="mt-3 text-3xl lg:text-4xl font-extrabold text-[#1a3a6a]">Les outils de gestion de votre activité</h2>
+                    <p className="mt-4 text-gray-600">Des modules adaptés aux référentiels et obligations suivis par les entreprises ivoiriennes.</p>
                 </div>
 
                 <div className="mt-12 grid sm:grid-cols-2 lg:grid-cols-3 gap-6">
@@ -183,8 +173,8 @@ export default function Welcome() {
             <section className="bg-white border-y border-gray-100">
                 <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-16">
                     <div className="text-center">
-                        <div className="text-xs font-bold tracking-[0.25em] uppercase text-[#2d6a4f]">Simple et rapide</div>
-                        <h2 className="mt-3 text-3xl font-extrabold text-[#1a3a6a]">Opérationnel en 3 étapes</h2>
+                        <div className="text-xs font-bold tracking-[0.25em] uppercase text-[#2d6a4f]">Mise en service</div>
+                        <h2 className="mt-3 text-3xl font-extrabold text-[#1a3a6a]">Les principales étapes</h2>
                     </div>
                     <div className="mt-12 grid md:grid-cols-3 gap-8">
                         {steps.map((s) => {
@@ -206,7 +196,7 @@ export default function Welcome() {
             <section id="avantages" className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-16 lg:py-20 grid lg:grid-cols-2 gap-12 items-center">
                 <div>
                     <div className="text-xs font-bold tracking-[0.25em] uppercase text-[#b8860b]">Pourquoi FIDUCIA AFRIC ?</div>
-                    <h2 className="mt-3 text-3xl lg:text-4xl font-extrabold text-[#1a3a6a]">Votre performance, notre engagement</h2>
+                    <h2 className="mt-3 text-3xl lg:text-4xl font-extrabold text-[#1a3a6a]">Un espace pour suivre votre gestion</h2>
                     <ul className="mt-8 space-y-4">
                         {avantages.map((a) => (
                             <li key={a} className="flex items-start gap-3">
@@ -219,52 +209,23 @@ export default function Welcome() {
 
                 <div className="bg-gradient-to-br from-[#1a3a6a] to-[#0f2242] rounded-3xl p-8 lg:p-10 text-white shadow-2xl">
                     <ShieldCheck className="h-10 w-10 text-[#e6b422]" />
-                    <h3 className="mt-4 text-2xl font-extrabold">Sécurité de niveau bancaire</h3>
+                    <h3 className="mt-4 text-2xl font-extrabold">Accès par entreprise et par utilisateur</h3>
                     <p className="mt-3 text-blue-100/90 text-sm leading-relaxed">
-                        Vos données financières sont chiffrées, sauvegardées et isolées par entreprise. Chaque utilisateur n'accède qu'aux sociétés auxquelles il est autorisé.
+                        Les utilisateurs accèdent aux entreprises qui leur sont attribuées. Le système vérifie l’entreprise active avant d’ouvrir l’espace correspondant.
                     </p>
                     <div className="mt-8 grid grid-cols-3 gap-4 text-center">
                         <div className="bg-white/10 rounded-xl p-4">
                             <Lock className="h-5 w-5 mx-auto text-[#e6b422]" />
-                            <div className="mt-2 text-xs font-semibold">Accès contrôlés</div>
+                            <div className="mt-2 text-xs font-semibold">Droits attribués</div>
                         </div>
                         <div className="bg-white/10 rounded-xl p-4">
-                            <Zap className="h-5 w-5 mx-auto text-[#e6b422]" />
-                            <div className="mt-2 text-xs font-semibold">Ultra rapide</div>
+                            <Users className="h-5 w-5 mx-auto text-[#e6b422]" />
+                            <div className="mt-2 text-xs font-semibold">Comptes utilisateurs</div>
                         </div>
                         <div className="bg-white/10 rounded-xl p-4">
-                            <ShieldCheck className="h-5 w-5 mx-auto text-[#e6b422]" />
-                            <div className="mt-2 text-xs font-semibold">Données isolées</div>
+                            <Building2 className="h-5 w-5 mx-auto text-[#e6b422]" />
+                            <div className="mt-2 text-xs font-semibold">Entreprise active</div>
                         </div>
-                    </div>
-                </div>
-            </section>
-
-            {/* ═══════════ TÉMOIGNAGES ═══════════ */}
-            <section id="temoignages" className="bg-white border-y border-gray-100">
-                <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-16">
-                    <div className="text-center">
-                        <div className="text-xs font-bold tracking-[0.25em] uppercase text-[#2d6a4f]">Ils nous font confiance</div>
-                        <h2 className="mt-3 text-3xl font-extrabold text-[#1a3a6a]">Des dirigeants sereins</h2>
-                    </div>
-                    <div className="mt-12 grid md:grid-cols-3 gap-6">
-                        {temoignages.map((t) => (
-                            <div key={t.name} className="bg-[#f7f8fb] rounded-2xl p-6 border border-gray-100">
-                                <div className="flex gap-1">
-                                    {[1, 2, 3, 4, 5].map((i) => <Star key={i} className="h-4 w-4 fill-[#e6b422] text-[#e6b422]" />)}
-                                </div>
-                                <p className="mt-4 text-sm text-gray-700 leading-relaxed">« {t.text} »</p>
-                                <div className="mt-5 flex items-center gap-3">
-                                    <div className="w-10 h-10 rounded-full bg-[#1a3a6a] text-white flex items-center justify-center font-bold text-sm">
-                                        {t.name.charAt(0)}
-                                    </div>
-                                    <div>
-                                        <div className="text-sm font-bold text-gray-900">{t.name}</div>
-                                        <div className="text-xs text-gray-500">{t.role}</div>
-                                    </div>
-                                </div>
-                            </div>
-                        ))}
                     </div>
                 </div>
             </section>
@@ -272,9 +233,9 @@ export default function Welcome() {
             {/* ═══════════ CTA FINAL ═══════════ */}
             <section className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-16">
                 <div className="relative overflow-hidden rounded-3xl bg-gradient-to-r from-[#1a3a6a] to-[#b8860b] p-10 lg:p-14 text-white text-center shadow-2xl">
-                    <h2 className="text-3xl lg:text-4xl font-extrabold">Prêt à moderniser votre gestion ?</h2>
+                    <h2 className="text-3xl lg:text-4xl font-extrabold">Besoin d’un accès à votre espace ?</h2>
                     <p className="mt-4 text-blue-100 max-w-2xl mx-auto">
-                        Rejoignez les entreprises qui ont dit adieu aux tableurs et aux erreurs de calcul. Contactez-nous : nous configurons votre espace et vous recevez vos identifiants par email.
+                        Contactez notre équipe pour demander la création de votre compte et la mise en service de votre entreprise.
                     </p>
                     <div className="mt-8 flex justify-center gap-3 flex-wrap">
                         {auth.user ? (

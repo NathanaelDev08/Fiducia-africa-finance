@@ -34,7 +34,7 @@ class AdminCompanySeeder extends Seeder
             ]);
         }
 
-        $email = trim((string) env('ADMIN_EMAIL', self::LEGACY_EMAIL));
+        $email = trim((string) env('ADMIN_EMAIL', '')) ?: self::LEGACY_EMAIL;
         $password = (string) env('ADMIN_PASSWORD', '');
 
         $user = User::where('email', $email)->first();

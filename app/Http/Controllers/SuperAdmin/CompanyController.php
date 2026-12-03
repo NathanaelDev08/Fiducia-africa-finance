@@ -5,29 +5,36 @@ namespace App\Http\Controllers\SuperAdmin;
 use App\Http\Controllers\Controller;
 use App\Models\Company;
 use App\Models\Plan;
+use App\Models\SystemModule;
 use App\Models\Subscription;
 use App\Services\TenantProvisioningService;
+use App\Services\CompanyUsageService;
+use App\Services\UserProvisioningService;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Log;
 use Inertia\Inertia;
 
 class CompanyController extends Controller
 {
-    public function __construct(private TenantProvisioningService $provisioning)
-    {
+    public function __construct(
+        private TenantProvisioningService $provisioning,
+        private UserProvisioningService $users,
+        private CompanyUsageService $usage,
+    ) {
         $this->middleware('module:settings');
     }
 
     public function index(Request $request)
     {
-        $companies = Company::query()
-            ->withCount(['users', 'employees'])
-            ->with(['subscriptions' => fn ($q) => $q->whereIn('status', ['active', 'trial'])->with('plan')->latest('starts_at')->limit(1)])
+        $companies = $this->usage->companies()
             ->when($request->search, fn($q) => $q->where('name', 'ilike', '%' . $request->search . '%'))
             ->latest()
             ->paginate(15);
 
         return Inertia::render('SuperAdmin/Companies/Index', [
             'companies' => $companies,
+            'metrics' => $this->usage->overview(),
             'filters' => $request->only('search'),
         ]);
     }
@@ -51,30 +58,48 @@ class CompanyController extends Controller
             'timezone' => 'required|string',
             'admin_name' => 'required|string|max:255',
             'admin_email' => 'required|email|max:255|unique:users,email',
-            'admin_password' => 'required|string|min:8',
         ]);
 
         try {
-            // 1. Créer l'entreprise avec configuration complète
-            $company = $this->provisioning->createCompany($validated);
+            [$company, $provisionedAdmin] = DB::transaction(function () use ($validated, $request) {
+                $company = $this->provisioning->createCompany($validated);
+                $moduleIds = SystemModule::query()->where('is_active', true)->pluck('id')->all();
+                $modulePermissions = array_map(fn ($moduleId) => [
+                    'module_id' => $moduleId,
+                    'can_view' => true,
+                    'can_create' => true,
+                    'can_edit' => true,
+                    'can_delete' => true,
+                ], $moduleIds);
 
-            // 2. Créer l'admin de l'entreprise
-            $admin = $this->provisioning->createUser([
-                'name' => $validated['admin_name'],
-                'email' => $validated['admin_email'],
-                'password' => $validated['admin_password'],
-                'company_id' => $company->id,
-                'role' => 'admin-company',
-            ]);
+                $admin = $this->users->provisionUser([
+                    'name' => $validated['admin_name'],
+                    'email' => $validated['admin_email'],
+                    'company_id' => $company->id,
+                    'role' => 'admin-company',
+                    'modules' => $moduleIds,
+                    'module_permissions' => $modulePermissions,
+                ], $request->user());
+
+                return [$company, $admin];
+            });
+
+            $emailSent = $this->users->sendInvitation($provisionedAdmin, $request->user()->name);
+            $message = $emailSent
+                ? "Entreprise '{$company->name}' créée. Le lien d’activation a été envoyé à {$provisionedAdmin['user']->email}."
+                : "Entreprise '{$company->name}' créée, mais l’e-mail d’activation n’a pas pu être envoyé à {$provisionedAdmin['user']->email}. Vérifiez la configuration e-mail puis renvoyez l’invitation.";
 
             return redirect()
                 ->route('super-admin.companies.index')
-                ->with('success', "Entreprise '{$company->name}' créée avec succès. Admin : {$admin->email}");
+                ->with($emailSent ? 'success' : 'error', $message);
+        } catch (\Throwable $exception) {
+            Log::error('Échec du provisionnement d’une entreprise.', [
+                'exception' => $exception->getMessage(),
+            ]);
 
-        } catch (\Exception $e) {
             return back()
                 ->withInput()
-                ->with('error', 'Erreur lors de la création : ' . $e->getMessage());
+                ->with('error', 'Impossible de créer l’entreprise et son premier administrateur. Vérifiez les données et réessayez.');
         }
     }
 

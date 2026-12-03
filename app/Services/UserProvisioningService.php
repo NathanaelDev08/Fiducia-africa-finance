@@ -1,107 +1,140 @@
 <?php
 namespace App\Services;
 
-use App\Mail\UserInvitationMail;
 use App\Models\Company;
+use App\Models\SystemModule;
 use App\Models\User;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
-use Illuminate\Support\Facades\Log;
-use Illuminate\Support\Facades\Mail;
+use Illuminate\Support\Str;
 use Spatie\Permission\Models\Role;
 
 class UserProvisioningService
 {
+    private const ASSIGNABLE_ROLES = [
+        'admin-company',
+        'accountant',
+        'hr-manager',
+        'payroll-manager',
+        'tax-manager',
+        'commercial',
+        'auditor',
+        'manager',
+        'employee',
+    ];
+
+    public function __construct(private UserActivationService $activation) {}
+
     public function createUser(array $data, User $invitedBy): array
+    {
+        $provisioned = DB::transaction(fn () => $this->provisionUser($data, $invitedBy));
+        $emailSent = $this->sendInvitation($provisioned, $invitedBy->name);
+
+        return ['user' => $provisioned['user'], 'email_sent' => $emailSent];
+    }
+
+    public function provisionUser(array $data, User $invitedBy): array
     {
         $companyId = (int) ($data['company_id'] ?? 0);
         $requestedRole = (string) ($data['role'] ?? 'employee');
-        $modules = array_filter(array_map('intval', $data['modules'] ?? []));
-        $modulePermissions = $data['module_permissions'] ?? [];
+        $company = Company::query()->whereKey($companyId)->where('is_active', true)->first();
 
-        if ($this->isCompanyAdmin($invitedBy) && $this->isSystemAdminRole($requestedRole)) {
-            throw new \RuntimeException('Un administrateur d\'entreprise ne peut pas créer un compte administrateur système.');
+        if (! $company) {
+            throw new \RuntimeException('L’entreprise active est introuvable.');
         }
 
-        if ($this->isCompanyAdmin($invitedBy) && $companyId > 0) {
-            $company = Company::find($companyId);
-            if (! $company || ! $invitedBy->companies()->where('companies.id', $company->id)->exists()) {
-                throw new \RuntimeException('Vous ne pouvez créer des utilisateurs que pour votre propre entreprise.');
+        if (! $invitedBy->isSuperAdmin() && ! $this->isCompanyAdminFor($invitedBy, $company)) {
+            throw new \RuntimeException('Vous ne pouvez gérer les utilisateurs que de votre entreprise active.');
+        }
+
+        if (! in_array($requestedRole, self::ASSIGNABLE_ROLES, true)) {
+            throw new \RuntimeException('Le rôle demandé ne peut pas être attribué.');
+        }
+
+        if (! $invitedBy->isSuperAdmin() && $requestedRole === 'admin-company') {
+            throw new \RuntimeException('Un administrateur d’entreprise ne peut pas créer un autre administrateur.');
+        }
+
+        $moduleIds = array_values(array_unique(array_filter(array_map('intval', $data['modules'] ?? []))));
+        $modules = SystemModule::query()
+            ->where('is_active', true)
+            ->whereIn('id', $moduleIds)
+            ->get();
+
+        if ($moduleIds === [] || $modules->count() !== count($moduleIds)) {
+            throw new \RuntimeException('Un ou plusieurs modules sont invalides ou inactifs.');
+        }
+
+        $permissions = collect($data['module_permissions'] ?? [])
+            ->keyBy(fn (array $permission) => (int) $permission['module_id']);
+        $moduleSync = [];
+
+        foreach ($modules as $module) {
+            $permission = $permissions->get($module->id, []);
+            $canView = (bool) ($permission['can_view'] ?? true);
+            $moduleSync[$module->id] = [
+                'can_view' => $canView,
+                'can_create' => $canView && (bool) ($permission['can_create'] ?? false),
+                'can_edit' => $canView && (bool) ($permission['can_edit'] ?? false),
+                'can_delete' => $canView && (bool) ($permission['can_delete'] ?? false),
+            ];
+        }
+
+        foreach ($permissions as $moduleId => $_permission) {
+            if (! array_key_exists((int) $moduleId, $moduleSync)) {
+                throw new \RuntimeException('Les permissions doivent correspondre aux modules sélectionnés.');
             }
         }
 
-        $tempPassword = $this->generatePassword();
-        $user = User::updateOrCreate(
-            ['email' => $data['email']],
-            [
-                'name' => $data['name'],
-                'password' => Hash::make($tempPassword),
-                'email_verified_at' => now(),
-                'must_change_password' => true,
-                'is_active' => true,
-            ]
+        $user = User::create([
+            'name' => $data['name'],
+            'email' => strtolower($data['email']),
+            'password' => Hash::make(Str::random(64)),
+            'email_verified_at' => null,
+            'must_change_password' => true,
+            'is_active' => true,
+            'first_login_otp_required' => true,
+        ]);
+
+        $pivotRole = $requestedRole === 'admin-company' ? 'admin' : $requestedRole;
+        $user->companies()->attach($company->id, [
+            'role' => $pivotRole,
+            'is_active' => true,
+        ]);
+
+        $role = Role::firstOrCreate(['name' => $requestedRole, 'guard_name' => 'web']);
+        $user->syncRoles([$role]);
+        $user->modules()->sync($moduleSync);
+
+        return [
+            'user' => $user,
+            'activation_token' => $this->activation->issue($user),
+        ];
+    }
+
+    public function sendInvitation(array $provisioned, string $invitedBy): bool
+    {
+        return $this->activation->send(
+            $provisioned['user'],
+            $provisioned['activation_token'],
+            $invitedBy,
         );
-
-        if ($companyId > 0) {
-            $user->companies()->syncWithoutDetaching([$companyId => ['role' => $requestedRole, 'is_active' => true]]);
-        }
-
-        $user->assignModules($modules);
-
-        if (!empty($modulePermissions) && is_array($modulePermissions)) {
-            $syncData = [];
-            foreach ($modulePermissions as $permission) {
-                $moduleId = (int) ($permission['module_id'] ?? 0);
-                if ($moduleId <= 0) {
-                    continue;
-                }
-
-                $syncData[$moduleId] = [
-                    'can_view' => (bool) ($permission['can_view'] ?? true),
-                    'can_create' => (bool) ($permission['can_create'] ?? false),
-                    'can_edit' => (bool) ($permission['can_edit'] ?? false),
-                    'can_delete' => (bool) ($permission['can_delete'] ?? false),
-                ];
-            }
-
-            if (!empty($syncData)) {
-                $user->modules()->sync($syncData);
-            }
-        }
-
-        if (method_exists($user, 'syncRoles')) {
-            $role = Role::firstOrCreate(['name' => $requestedRole, 'guard_name' => 'web']);
-            $user->syncRoles([$role]);
-        }
-
-        $emailSent = false;
-        try {
-            Mail::to($user->email)->send(new UserInvitationMail($user, $tempPassword, $invitedBy->name));
-            $emailSent = true;
-        } catch (\Exception $e) {
-            Log::error('Email échoué: '.$e->getMessage());
-        }
-
-        return ['user' => $user, 'temp_password' => $tempPassword, 'email_sent' => $emailSent];
     }
 
-    private function isCompanyAdmin(User $user): bool
+    public function resendInvitation(User $user, string $invitedBy): bool
     {
-        return ! $user->isSuperAdmin() && $user->companies()->wherePivot('role', 'admin')->exists();
+        $token = $this->activation->issue($user);
+
+        return $this->activation->send($user, $token, $invitedBy);
     }
 
-    private function isSystemAdminRole(string $role): bool
+    private function isCompanyAdminFor(User $user, Company $company): bool
     {
-        return in_array($role, ['super-admin', 'admin-company', 'admin'], true);
-    }
-
-    private function generatePassword(): string
-    {
-        $chars = 'ABCDEFGHJKMNPQRSTUVWXYZabcdefghjkmnpqrstuvwxyz23456789@#%&';
-        $pwd = 'Fa' . random_int(10, 99);
-        for ($i = 0; $i < 8; $i++) {
-            $pwd .= $chars[random_int(0, strlen($chars) - 1)];
-        }
-
-        return str_shuffle($pwd);
+        return $user->companies()
+            ->where('companies.id', $company->id)
+            ->where('companies.is_active', true)
+            ->wherePivot('is_active', true)
+            ->wherePivotIn('role', ['admin', 'admin-company'])
+            ->exists();
     }
 }

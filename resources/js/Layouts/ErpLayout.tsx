@@ -2,20 +2,23 @@ import { useState, useEffect, PropsWithChildren } from 'react';
 import { Link, router, usePage } from '@inertiajs/react';
 import Dropdown from '@/Components/Dropdown';
 import SystemFeedback from '@/Components/SystemFeedback';
+import InstallAppButton from '@/Components/InstallAppButton';
 import { PageProps } from '@/types';
 import {
     LayoutDashboard, BookOpen, Users, Wallet, Landmark, BarChart3, User, Building2,
-    LogOut, Menu, X, ChevronDown, ShoppingCart, ShoppingBag, Package, Boxes, Banknote, Coins,
+    LogOut, Menu, X, ChevronDown, ShoppingCart, ShoppingBag, Package, Boxes, Banknote,
     Bell, Upload, Search, Check, Settings, FileText
 } from 'lucide-react';
 
 interface Company { id: number; name: string; role: string; }
 type ErpPageProps = PageProps & {
     currentCompany?: { id: number; name: string } | null;
+    supportSession?: { companyName: string | null; expiresAt: string | null } | null;
 };
 
 export default function ErpLayout({ children }: PropsWithChildren) {
-    const { auth, currentCompany } = usePage<ErpPageProps>().props;
+    const page = usePage<ErpPageProps>();
+    const { auth, currentCompany, supportSession } = page.props;
     const [showingNavigationDropdown, setShowingNavigationDropdown] = useState(false);
     const [companies, setCompanies] = useState<Company[]>([]);
     const [notifCount, setNotifCount] = useState(0);
@@ -27,6 +30,15 @@ export default function ErpLayout({ children }: PropsWithChildren) {
         fetch(route('notifications.index'), { headers: { Accept: 'application/json' } })
             .then(r => r.json()).then(d => setNotifCount(d?.high_count || 0)).catch(() => {});
     }, []);
+
+    useEffect(() => {
+        if (!showingNavigationDropdown) return;
+        const handleEscape = (event: KeyboardEvent) => {
+            if (event.key === 'Escape') setShowingNavigationDropdown(false);
+        };
+        window.addEventListener('keydown', handleEscape);
+        return () => window.removeEventListener('keydown', handleEscape);
+    }, [showingNavigationDropdown]);
 
     const menuItems = [
         { name: 'Tableau de bord', href: route('dashboard'), icon: LayoutDashboard },
@@ -44,15 +56,25 @@ export default function ErpLayout({ children }: PropsWithChildren) {
         { name: 'Paramétrage', href: route('settings.index'), icon: Settings },
     ];
 
+    const menuLinkClass = (isActive: boolean) =>
+        `group flex items-center gap-3 rounded-xl px-3 py-2.5 text-sm font-medium transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-gray-400 ${
+            isActive
+                ? 'bg-gray-100 text-brand-navy dark:bg-gray-700 dark:text-gray-100'
+                : 'text-gray-600 hover:bg-gray-50 hover:text-gray-900 dark:text-gray-300 dark:hover:bg-gray-700/60 dark:hover:text-gray-100'
+        }`;
+    const menuIconContainerClass = (isActive: boolean) =>
+        `flex h-9 w-9 shrink-0 items-center justify-center rounded-lg transition-colors ${
+            isActive
+                ? 'bg-white text-brand-navy shadow-sm dark:bg-gray-600 dark:text-gray-100'
+                : 'text-gray-400 group-hover:bg-white group-hover:text-gray-700 dark:text-gray-400 dark:group-hover:bg-gray-600 dark:group-hover:text-gray-100'
+        }`;
+
     return (
-        <div className="min-h-screen bg-gray-100 dark:bg-gray-900 flex">
+        <div className="erp-shell flex h-[100dvh] min-h-0 overflow-hidden bg-gray-100 dark:bg-gray-900">
             <SystemFeedback />
             {/* Sidebar */}
-            <aside className="hidden md:flex md:flex-col w-72 bg-white dark:bg-gray-800 border-r border-gray-200 dark:border-gray-700">
-                <div className="flex items-center justify-center h-24 px-4 border-b border-gray-200 dark:border-gray-700 bg-white dark:bg-gray-800">
-                    <img src="/images/logo.png" alt="FIDUCIA AFRIC" className="h-20 w-auto object-contain" />
-                </div>
-                <nav className="flex-1 px-4 py-6 space-y-2 overflow-y-auto">
+            <aside className="hidden min-h-0 w-72 shrink-0 flex-col border-r border-gray-200 bg-white dark:border-gray-700 dark:bg-gray-800 lg:flex">
+                <nav className="erp-sidebar-nav flex-1 space-y-1 overflow-y-auto px-3 py-5">
                     {menuItems.map((item) => {
                         const itemPath = new URL(item.href, window.location.origin).pathname;
                         const isActive = itemPath === '/dashboard'
@@ -61,39 +83,107 @@ export default function ErpLayout({ children }: PropsWithChildren) {
                         const Icon = item.icon;
                         return (
                             <Link key={item.name} href={item.href} aria-current={isActive ? 'page' : undefined}
-                                className={`flex items-center px-5 py-3 text-base font-medium rounded-lg transition ${
-                                    isActive
-                                    ? 'bg-brand-navy-light text-brand-navy dark:bg-brand-navy/40 dark:text-brand-gold-light border-l-4 border-brand-navy dark:border-brand-gold'
-                                    : 'text-gray-700 dark:text-gray-200 hover:bg-gray-100 dark:hover:bg-gray-700'
-                                }`}>
-                                <Icon className="mr-4 h-6 w-6" />
-                                {item.name}
+                                className={menuLinkClass(isActive)}>
+                                <span className={menuIconContainerClass(isActive)}>
+                                    <Icon aria-hidden="true" className="h-5 w-5" />
+                                </span>
+                                <span className="truncate">{item.name}</span>
                             </Link>
                         );
                     })}
                 </nav>
-                <div className="p-4 border-t border-gray-200 dark:border-gray-700">
-                    <div className="text-sm text-gray-500 dark:text-gray-400 mb-2">Entreprise active</div>
-                    <div className="text-base font-semibold text-gray-800 dark:text-gray-100 truncate flex items-center">
-                        <Building2 className="mr-3 h-5 w-5 text-brand-gold" />
-                        {currentCompany?.name || 'FIDUCIA AFRICA'}
-                    </div>
-                </div>
             </aside>
 
             {/* Main */}
-            <div className="flex-1 flex flex-col min-w-0">
-                <header className="bg-white dark:bg-gray-800 shadow-sm border-b border-gray-200 dark:border-gray-700">
+            <div className="flex min-h-0 min-w-0 flex-1 flex-col">
+                <header className="sticky top-0 z-30 border-b border-gray-200 bg-white shadow-sm dark:border-gray-700 dark:bg-gray-800">
+                    {supportSession && (
+                        <div className="flex flex-wrap items-center justify-between gap-2 bg-amber-50 px-4 py-2 text-sm text-amber-950 dark:bg-amber-950 dark:text-amber-100 sm:px-6 lg:px-8">
+                            <span>
+                                Session de support · {supportSession.companyName}
+                                {supportSession.expiresAt && ` · expire à ${new Date(supportSession.expiresAt).toLocaleTimeString('fr-FR')}`}
+                            </span>
+                            <button type="button" onClick={() => router.post('/support/end')} className="font-semibold underline">
+                                Terminer la session
+                            </button>
+                        </div>
+                    )}
                     <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-                        <div className="flex justify-between h-16">
-                            <div className="flex items-center md:hidden">
-                                <button onClick={() => setShowingNavigationDropdown(!showingNavigationDropdown)}
+                        <div className="flex h-16 items-center justify-between gap-2 sm:gap-4">
+                            <div className="flex items-center lg:hidden">
+                                <button
+                                    type="button"
+                                    aria-label={showingNavigationDropdown ? 'Fermer le menu' : 'Ouvrir le menu'}
+                                    aria-expanded={showingNavigationDropdown}
+                                    aria-controls="mobile-navigation"
+                                    onClick={() => setShowingNavigationDropdown(!showingNavigationDropdown)}
                                     className="inline-flex items-center justify-center p-2 rounded-md text-gray-400 hover:text-gray-500 hover:bg-gray-100 dark:hover:bg-gray-700">
                                     {showingNavigationDropdown ? <X className="h-6 w-6" /> : <Menu className="h-6 w-6" />}
                                 </button>
                             </div>
 
-                            <div className="flex-1 flex items-center justify-end gap-1">
+                            <Link
+                                href={route('dashboard')}
+                                aria-label="FIDUCIA AFRICA — Accueil"
+                                title="Accueil"
+                                className="flex shrink-0 items-center rounded-md focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-navy"
+                            >
+                                <img
+                                    src="/images/logo.png"
+                                    alt=""
+                                    className="h-10 w-10 object-contain sm:h-12 sm:w-12 lg:h-14 lg:w-14"
+                                />
+                            </Link>
+
+                            <div className="flex min-w-0 flex-1 items-center justify-between gap-2 sm:gap-4">
+                                {companies.length > 0 ? (
+                                    <Dropdown>
+                                        <Dropdown.Trigger>
+                                            <button
+                                                type="button"
+                                                title={currentCompany ? `Entreprise active : ${currentCompany.name}` : "Changer d'entreprise"}
+                                                className="flex min-w-0 max-w-[30vw] items-center gap-2 rounded-lg px-2 py-1.5 text-left hover:bg-gray-100 dark:hover:bg-gray-700 sm:max-w-[260px] sm:gap-3 sm:px-3 sm:py-2"
+                                            >
+                                                <Building2 className="h-5 w-5 shrink-0 text-brand-gold" />
+                                                <span className="min-w-0">
+                                                    <span className="block text-[11px] leading-4 text-gray-500 dark:text-gray-400">Entreprise active</span>
+                                                    <span className="block truncate text-sm font-semibold text-gray-800 dark:text-gray-100">
+                                                        {currentCompany?.name || 'FIDUCIA AFRICA'}
+                                                    </span>
+                                                </span>
+                                                <ChevronDown className="h-3 w-3 shrink-0 text-gray-500" />
+                                            </button>
+                                        </Dropdown.Trigger>
+                                        <Dropdown.Content>
+                                            <div className="px-3 py-2">
+                                                <div className="mb-2 text-xs font-semibold uppercase text-gray-500 dark:text-gray-400">Changer d'entreprise</div>
+                                                <div className="max-h-48 space-y-1 overflow-y-auto">
+                                                    {companies.map((c) => (
+                                                        <button
+                                                            key={c.id}
+                                                            type="button"
+                                                            onClick={() => router.post(route('companies.switch', c.id))}
+                                                            className={'flex w-full items-center justify-between rounded-md px-3 py-2 text-left text-sm ' + (currentCompany?.id === c.id ? 'bg-brand-navy-light text-brand-navy dark:bg-brand-navy/40 dark:text-brand-gold-light' : 'text-gray-700 hover:bg-gray-100 dark:text-gray-200 dark:hover:bg-gray-700')}
+                                                        >
+                                                            <span className="truncate">{c.name}</span>
+                                                            {currentCompany?.id === c.id && <Check className="ml-2 h-4 w-4 shrink-0" />}
+                                                        </button>
+                                                    ))}
+                                                </div>
+                                            </div>
+                                        </Dropdown.Content>
+                                    </Dropdown>
+                                ) : (
+                                    <div className="flex min-w-0 items-center gap-2 px-2 py-1.5">
+                                        <Building2 className="h-5 w-5 shrink-0 text-brand-gold" />
+                                        <span className="min-w-0">
+                                            <span className="block text-[11px] leading-4 text-gray-500 dark:text-gray-400">Entreprise active</span>
+                                            <span className="block truncate text-sm font-semibold text-gray-800 dark:text-gray-100">{currentCompany?.name || 'FIDUCIA AFRICA'}</span>
+                                        </span>
+                                    </div>
+                                )}
+
+                                <div className="flex shrink-0 items-center gap-1 sm:gap-2 lg:gap-3">
                                 {/* Recherche */}
                                 <Link href={route('search')} title="Recherche globale (Ctrl+K)"
                                     className="p-2 rounded-full text-gray-500 hover:text-gray-700 hover:bg-gray-100 dark:text-gray-400 dark:hover:text-gray-200 dark:hover:bg-gray-700">
@@ -109,41 +199,8 @@ export default function ErpLayout({ children }: PropsWithChildren) {
                                         </span>
                                     )}
                                 </Link>
-
-                                {/* ===== SELECTEUR ENTREPRISE HEADER ===== */}
-                                {companies.length > 0 && (
-                                    <Dropdown>
-                                        <Dropdown.Trigger>
-                                            <button
-                                                type="button"
-                                                title={currentCompany ? "Entreprise active : " + currentCompany.name : "Changer d'entreprise"}
-                                                className="flex items-center gap-1 px-2 py-1.5 rounded-full text-gray-500 hover:text-gray-700 hover:bg-gray-100 dark:text-gray-400 dark:hover:text-gray-200 dark:hover:bg-gray-700"
-                                            >
-                                                <Building2 className="h-5 w-5" />
-                                                <span className="hidden lg:inline text-sm max-w-[160px] truncate">{currentCompany ? currentCompany.name : ''}</span>
-                                                <ChevronDown className="h-3 w-3" />
-                                            </button>
-                                        </Dropdown.Trigger>
-                                        <Dropdown.Content>
-                                            <div className="px-3 py-2">
-                                                <div className="text-xs font-semibold text-gray-500 dark:text-gray-400 uppercase mb-2">Changer d'entreprise</div>
-                                                <div className="space-y-1 max-h-48 overflow-y-auto">
-                                                    {companies.map((c) => (
-                                                        <button
-                                                            key={c.id}
-                                                            type="button"
-                                                            onClick={() => router.post(route('companies.switch', c.id))}
-                                                            className={'w-full text-left px-3 py-2 rounded-md text-sm flex items-center justify-between ' + (currentCompany?.id === c.id ? 'bg-brand-navy-light text-brand-navy dark:bg-brand-navy/40 dark:text-brand-gold-light' : 'text-gray-700 dark:text-gray-200 hover:bg-gray-100 dark:hover:bg-gray-700')}
-                                                        >
-                                                            <span className="truncate">{c.name}</span>
-                                                            {currentCompany?.id === c.id && <Check className="h-4 w-4 ml-2 shrink-0" />}
-                                                        </button>
-                                                    ))}
-                                                </div>
-                                            </div>
-                                        </Dropdown.Content>
-                                    </Dropdown>
-                                )}                                {/* Dropdown utilisateur */}
+                                <InstallAppButton compact />
+                                {/* Dropdown utilisateur */}
                                 <Dropdown>
                                     <Dropdown.Trigger>
                                         <span className="inline-flex rounded-md">
@@ -174,44 +231,85 @@ export default function ErpLayout({ children }: PropsWithChildren) {
                                         </Dropdown.Link>
                                     </Dropdown.Content>
                                 </Dropdown>
+                                </div>
                             </div>
                         </div>
                     </div>
 
                     {/* Mobile nav */}
                     {showingNavigationDropdown && (
-                        <div className="md:hidden border-t border-gray-200 dark:border-gray-700">
-                            <div className="flex items-center gap-2 px-5 py-3 border-b border-gray-100 dark:border-gray-700">
-                                <Building2 className="h-5 w-5 text-brand-gold shrink-0" />
-                                <span className="text-sm font-semibold text-gray-800 dark:text-gray-100 truncate">
-                                    {currentCompany?.name || 'FIDUCIA AFRICA'}
-                                </span>
-                            </div>
-                            <nav className="px-4 py-4 space-y-2">
-                                {menuItems.map((item) => {
-                                    const Icon = item.icon;
-                                    const itemPath = new URL(item.href, window.location.origin).pathname;
-                                    const isActive = itemPath === '/dashboard'
-                                        ? window.location.pathname === itemPath
-                                        : window.location.pathname === itemPath || window.location.pathname.startsWith(itemPath + '/');
-                                    return (
-                                        <Link key={item.name} href={item.href} aria-current={isActive ? 'page' : undefined}
-                                            className={`flex items-center px-5 py-3 text-base font-medium rounded-lg ${
-                                                isActive
-                                                ? 'bg-brand-navy-light text-brand-navy dark:bg-brand-navy/40 dark:text-brand-gold-light'
-                                                : 'text-gray-700 dark:text-gray-200 hover:bg-gray-100 dark:hover:bg-gray-700'
-                                            }`}>
-                                            <Icon className="mr-4 h-6 w-6" />
-                                            {item.name}
-                                        </Link>
-                                    );
-                                })}
-                            </nav>
+                        <div className="fixed inset-0 z-50 lg:hidden">
+                            <button
+                                type="button"
+                                aria-label="Fermer le menu"
+                                onClick={() => setShowingNavigationDropdown(false)}
+                                className="absolute inset-0 h-full w-full bg-gray-950/40"
+                            />
+                            <aside
+                                id="mobile-navigation"
+                                role="dialog"
+                                aria-modal="true"
+                                aria-label="Menu de navigation"
+                                style={{
+                                    paddingTop: 'max(1rem, env(safe-area-inset-top))',
+                                    paddingBottom: 'max(1rem, env(safe-area-inset-bottom))',
+                                }}
+                                className="absolute inset-y-0 left-0 flex w-[min(20rem,85vw)] flex-col overflow-y-auto bg-white shadow-xl dark:bg-gray-800"
+                            >
+                                <div className="flex items-center justify-end border-b border-gray-200 px-4 pb-4 dark:border-gray-700">
+                                    <button
+                                        type="button"
+                                        aria-label="Fermer le menu"
+                                        onClick={() => setShowingNavigationDropdown(false)}
+                                        className="rounded-lg p-2 text-gray-500 hover:bg-gray-100 dark:text-gray-300 dark:hover:bg-gray-700"
+                                    >
+                                        <X aria-hidden="true" className="h-5 w-5" />
+                                    </button>
+                                </div>
+                                <div className="flex items-center gap-2 border-b border-gray-100 px-5 py-3 dark:border-gray-700">
+                                    <Building2 className="h-5 w-5 shrink-0 text-brand-gold" />
+                                    <span className="truncate text-sm font-semibold text-gray-800 dark:text-gray-100">
+                                        {currentCompany?.name || 'FIDUCIA AFRICA'}
+                                    </span>
+                                </div>
+                                <nav aria-label="Navigation principale" className="erp-sidebar-nav flex-1 space-y-1 overflow-y-auto px-3 py-4">
+                                    {menuItems.map((item) => {
+                                        const Icon = item.icon;
+                                        const itemPath = new URL(item.href, window.location.origin).pathname;
+                                        const isActive = itemPath === '/dashboard'
+                                            ? window.location.pathname === itemPath
+                                            : window.location.pathname === itemPath || window.location.pathname.startsWith(itemPath + '/');
+                                        return (
+                                            <Link
+                                                key={item.name}
+                                                href={item.href}
+                                                aria-current={isActive ? 'page' : undefined}
+                                                onClick={() => setShowingNavigationDropdown(false)}
+                                                className={menuLinkClass(isActive)}
+                                            >
+                                                <span className={menuIconContainerClass(isActive)}>
+                                                    <Icon aria-hidden="true" className="h-5 w-5" />
+                                                </span>
+                                                <span className="truncate">{item.name}</span>
+                                            </Link>
+                                        );
+                                    })}
+                                </nav>
+                                <div className="border-t border-gray-200 px-4 pt-4 dark:border-gray-700">
+                                    <div className="mb-2 text-sm text-gray-500 dark:text-gray-400">Entreprise active</div>
+                                    <div className="flex items-center truncate text-base font-semibold text-gray-800 dark:text-gray-100">
+                                        <Building2 className="mr-3 h-5 w-5 shrink-0 text-brand-gold" />
+                                        {currentCompany?.name || 'FIDUCIA AFRICA'}
+                                    </div>
+                                </div>
+                            </aside>
                         </div>
                     )}
                 </header>
 
-                <main className="flex-1 overflow-y-auto p-4 sm:p-6 lg:p-8">{children}</main>
+                <main scroll-region className="erp-main min-h-0 min-w-0 flex-1 overflow-y-auto overscroll-y-contain p-2 sm:p-4 lg:p-6">
+                    <div key={page.url} className="erp-page-transition">{children}</div>
+                </main>
             </div>
         </div>
     );

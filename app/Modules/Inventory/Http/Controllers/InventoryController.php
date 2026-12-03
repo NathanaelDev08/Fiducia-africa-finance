@@ -19,7 +19,7 @@ class InventoryController extends Controller
 
     protected function company(Request $request): Company
     {
-        return $request->attributes->get('company') ?? Company::first();
+        return $this->currentCompany($request);
     }
 
     public function index(Request $request)
@@ -123,7 +123,7 @@ class InventoryController extends Controller
         $company = $this->company($request);
 
         $d = $request->validate([
-            'stock_item_id' => 'required|exists:stock_items,id',
+            'stock_item_id' => ['required', Rule::exists('stock_items', 'id')->where('company_id', $company->id)],
             'type' => 'required|in:in,out,adjustment',
             'quantity' => 'required|numeric|min:0.01',
             'unit_cost' => 'nullable|numeric|min:0',

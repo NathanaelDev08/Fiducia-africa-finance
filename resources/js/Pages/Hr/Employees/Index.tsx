@@ -3,6 +3,8 @@ import { Head, Link, router } from '@inertiajs/react';
 import { useState } from 'react';
 import ViewSwitcher, { ViewMode } from '@/Components/ViewSwitcher';
 import KanbanBoard from '@/Components/KanbanBoard';
+import { Users, UserRoundCheck, UserRoundX } from 'lucide-react';
+import SummaryCard from '@/Components/SummaryCard';
 
 interface Employee {
     id: number;
@@ -63,7 +65,7 @@ export default function Index({ employees, departments, stats, filters }: Props)
                 <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 space-y-6">
                     <div className="flex justify-between items-center">
                         <div>
-                            <h1 className="text-2xl font-bold text-gray-900">👥 Gestion des Employés</h1>
+                            <h1 className="text-2xl font-bold text-gray-900"> Gestion des Employés</h1>
                             <p className="text-sm text-gray-500 mt-1">CRUD complet : Créer, Consulter, Modifier, Supprimer</p>
                         </div>
                         <div className="flex items-center gap-3">
@@ -76,19 +78,10 @@ export default function Index({ employees, departments, stats, filters }: Props)
 
 
                     {/* STATS */}
-                    <div className="grid grid-cols-3 gap-4">
-                        <div className="bg-white rounded-lg shadow-sm p-4 border-l-4 border-indigo-500">
-                            <p className="text-xs text-gray-500 uppercase">Total employés</p>
-                            <p className="text-2xl font-bold text-gray-900 mt-1">{stats.total}</p>
-                        </div>
-                        <div className="bg-white rounded-lg shadow-sm p-4 border-l-4 border-green-500">
-                            <p className="text-xs text-gray-500 uppercase">Actifs</p>
-                            <p className="text-2xl font-bold text-green-700 mt-1">{stats.active}</p>
-                        </div>
-                        <div className="bg-white rounded-lg shadow-sm p-4 border-l-4 border-gray-400">
-                            <p className="text-xs text-gray-500 uppercase">Inactifs</p>
-                            <p className="text-2xl font-bold text-gray-600 mt-1">{stats.inactive}</p>
-                        </div>
+                    <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
+                        <SummaryCard label="Total employés" value={stats.total} icon={Users} />
+                        <SummaryCard label="Actifs" value={stats.active} icon={UserRoundCheck} valueClassName="text-emerald-700 dark:text-emerald-400" />
+                        <SummaryCard label="Inactifs" value={stats.inactive} icon={UserRoundX} valueClassName="text-gray-600 dark:text-gray-300" />
                     </div>
 
                     {/* FILTRES */}
@@ -136,7 +129,7 @@ export default function Index({ employees, departments, stats, filters }: Props)
                                     <tbody className="divide-y divide-gray-100">
                                         {employees.length === 0 ? (
                                             <tr><td colSpan={8} className="p-8 text-center text-gray-500">
-                                                Aucun employé. <button onClick={() => setShowCreateModal(true)} className="text-indigo-600 font-medium hover:underline">Créer le premier →</button>
+                                                Aucun employé. <button onClick={() => setShowCreateModal(true)} className="crud-action-button">Créer le premier →</button>
                                             </td></tr>
                                         ) : employees.map((e) => {
                                             const cfg = STATUS_CONFIG[e.status] || STATUS_CONFIG.inactive;
@@ -145,7 +138,7 @@ export default function Index({ employees, departments, stats, filters }: Props)
                                                     <td className="p-3 font-mono text-xs text-gray-700">{e.matricule}</td>
                                                     <td className="p-3">
                                                         <div className="font-medium text-gray-900">{e.full_name}</div>
-                                                        <div className="text-xs text-gray-500">{e.sex === 'M' ? '♂ Homme' : e.sex === 'F' ? '♀ Femme' : '—'}</div>
+                                                        <div className="text-xs text-gray-500">{e.sex === 'M' ? 'Homme' : e.sex === 'F' ? 'Femme' : '—'}</div>
                                                     </td>
                                                     <td className="p-3 text-xs text-gray-600">
                                                         {e.email && <div>{e.email}</div>}
@@ -270,13 +263,13 @@ function EmployeeModal({ mode, employee, departments, onClose }: {
                 <form onSubmit={submit}>
                     <div className="p-6 border-b sticky top-0 bg-white z-10">
                         <h2 className="text-xl font-bold text-gray-900">
-                            {mode === 'create' ? '➕ Nouvel employé' : '✏️ Modifier l\'employé'}
+                            {mode === 'create' ? ' Nouvel employé' : ' Modifier l\'employé'}
                         </h2>
                     </div>
                     <div className="p-6 space-y-6">
                         {/* IDENTITÉ */}
                         <div>
-                            <h3 className="font-bold text-gray-800 mb-3 border-b pb-2">👤 Identité</h3>
+                            <h3 className="font-bold text-gray-800 mb-3 border-b pb-2"> Identité</h3>
                             <div className="grid grid-cols-2 gap-4">
                                 <Field label="Prénom *" error={errors.first_name}>
                                     <input type="text" value={form.first_name} onChange={(e) => set('first_name', e.target.value)} className="w-full rounded-md border-gray-300 text-sm" required />
@@ -311,7 +304,7 @@ function EmployeeModal({ mode, employee, departments, onClose }: {
 
                         {/* CONTACT */}
                         <div>
-                            <h3 className="font-bold text-gray-800 mb-3 border-b pb-2">📞 Contact</h3>
+                            <h3 className="font-bold text-gray-800 mb-3 border-b pb-2"> Contact</h3>
                             <div className="grid grid-cols-2 gap-4">
                                 <Field label="Email" error={errors.email}>
                                     <input type="email" value={form.email} onChange={(e) => set('email', e.target.value)} className="w-full rounded-md border-gray-300 text-sm" />
@@ -341,7 +334,7 @@ function EmployeeModal({ mode, employee, departments, onClose }: {
 
                         {/* POSTE */}
                         <div>
-                            <h3 className="font-bold text-gray-800 mb-3 border-b pb-2">💼 Poste & Embauche</h3>
+                            <h3 className="font-bold text-gray-800 mb-3 border-b pb-2"> Poste & Embauche</h3>
                             <div className="grid grid-cols-2 gap-4">
                                 <Field label="Date d'embauche *" error={errors.hire_date}>
                                     <input type="date" value={form.hire_date} onChange={(e) => set('hire_date', e.target.value)} className="w-full rounded-md border-gray-300 text-sm" required />
@@ -357,7 +350,7 @@ function EmployeeModal({ mode, employee, departments, onClose }: {
 
                         {/* PAIEMENT */}
                         <div>
-                            <h3 className="font-bold text-gray-800 mb-3 border-b pb-2">💳 Paiement</h3>
+                            <h3 className="font-bold text-gray-800 mb-3 border-b pb-2"> Paiement</h3>
                             <div className="grid grid-cols-2 gap-4">
                                 <Field label="Mode de paiement">
                                     <select value={form.payment_method} onChange={(e) => set('payment_method', e.target.value)} className="w-full rounded-md border-gray-300 text-sm">

@@ -13,7 +13,7 @@ export default forwardRef<HTMLSelectElement, SelectInputProps>(function SelectIn
         <select
             {...props}
             className={
-                'border-gray-300 dark:border-gray-700 dark:bg-gray-900 dark:text-gray-300 focus:border-indigo-500 dark:focus:border-indigo-600 focus:ring-indigo-500 dark:focus:ring-indigo-600 rounded-md shadow-sm ' +
+                'min-h-[2.75rem] cursor-pointer rounded-lg border-gray-300 bg-white px-3.5 py-2.5 text-sm text-gray-900 shadow-sm transition focus:border-brand-navy focus:ring-2 focus:ring-brand-navy/15 disabled:cursor-not-allowed disabled:bg-gray-50 dark:border-gray-700 dark:bg-gray-900 dark:text-gray-100 dark:focus:border-brand-gold ' +
                 className
             }
             ref={ref}

@@ -7,6 +7,7 @@ use App\Modules\Accounting\Models\AccountingEntry;
 use App\Modules\Accounting\Services\EntryService;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
+use Illuminate\Validation\Rule;
 
 class AccountingEntryController extends Controller
 {
@@ -17,7 +18,7 @@ class AccountingEntryController extends Controller
 
     public function index(Request $request): JsonResponse
     {
-        $company = app('current_company');
+        $company = $this->currentCompany($request);
 
         $entries = AccountingEntry::where('company_id', $company->id)
             ->with(['journal', 'period', 'lines.account', 'validatedBy'])
@@ -30,20 +31,20 @@ class AccountingEntryController extends Controller
 
     public function store(Request $request): JsonResponse
     {
+        $company = $this->currentCompany($request);
         $data = $request->validate([
-            'journal_id' => 'required|exists:journals,id',
-            'period_id' => 'required|exists:periods,id',
+            'journal_id' => ['required', Rule::exists('journals', 'id')->where('company_id', $company->id)],
+            'period_id' => ['required', Rule::exists('periods', 'id')->where('company_id', $company->id)],
             'reference' => 'nullable|string|max:100',
             'entry_date' => 'required|date',
             'description' => 'required|string|max:500',
             'lines' => 'required|array|min:2',
-            'lines.*.account_id' => 'required|exists:accounts,id',
+            'lines.*.account_id' => ['required', Rule::exists('accounts', 'id')->where('company_id', $company->id)],
             'lines.*.description' => 'nullable|string|max:255',
             'lines.*.debit' => 'required|numeric|min:0',
             'lines.*.credit' => 'required|numeric|min:0',
         ]);
 
-        $company = app('current_company');
         $entry = $this->entryService->createDraft($company, $data, $data['lines']);
 
         return response()->json($entry->load('lines.account'), 201);
@@ -51,7 +52,7 @@ class AccountingEntryController extends Controller
 
     public function validate_entry(Request $request, AccountingEntry $entry): JsonResponse
     {
-        $this->authorizeCompany($entry);
+        $this->authorizeCompany($request, $entry);
 
         $validated = $this->entryService->validate($entry, $request->user());
 
@@ -60,7 +61,7 @@ class AccountingEntryController extends Controller
 
     public function reverse(Request $request, AccountingEntry $entry): JsonResponse
     {
-        $this->authorizeCompany($entry);
+        $this->authorizeCompany($request, $entry);
 
         $data = $request->validate([
             'reason' => 'required|string|max:500',
@@ -74,9 +75,9 @@ class AccountingEntryController extends Controller
         ]);
     }
 
-    protected function authorizeCompany(AccountingEntry $entry): void
+    protected function authorizeCompany(Request $request, AccountingEntry $entry): void
     {
-        $company = app('current_company');
+        $company = $this->currentCompany($request);
 
         if ($entry->company_id !== $company->id) {
             abort(403, 'Cette écriture n\'appartient pas à l\'entreprise active.');

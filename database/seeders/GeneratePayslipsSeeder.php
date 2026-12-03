@@ -22,7 +22,7 @@ class GeneratePayslipsSeeder extends Seeder
             app(PayrollEngine::class)->calculatePayRun($payRun);
 
             $count = $payRun->payslips()->count();
-            $this->command->info("✅ {$count} bulletin(s) généré(s).");
+            $this->command->info("[OK] {$count} bulletin(s) généré(s).");
         } catch (\Exception $e) {
             $this->command->error('Erreur : ' . $e->getMessage());
         }

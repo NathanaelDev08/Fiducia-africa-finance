@@ -1,6 +1,9 @@
 import ErpLayout from '@/Layouts/ErpLayout';
 import { Head, Link, router } from '@inertiajs/react';
 import { useState, useEffect, Fragment } from 'react';
+import { Users, UserRoundCheck, UserRoundX } from 'lucide-react';
+import SummaryCard from '@/Components/SummaryCard';
+import TabBar from '@/Components/TabBar';
 
 interface Employee { id:number; matricule:string; full_name:string; email:string|null; phone:string|null; sex:string|null; hire_date:string; status:string; department:{id:number;name:string}|null; position:{id:number;name:string}|null; }
 interface Department { id:number; code:string; name:string; is_active:boolean; positions_count:number; employees_count:number; }
@@ -26,27 +29,21 @@ export default function Index(p:Props){
   const [tab,setTab]=useState<TabKey>((p.initialTab as TabKey)||'employes');
   useEffect(()=>{const u=new URL(window.location.href);u.searchParams.set('tab',tab);window.history.replaceState({},'',u.toString());},[tab]);
   const tabs=[
-    {key:'employes' as TabKey,label:'Employés',icon:'👥'},
-    {key:'contrats' as TabKey,label:'Contrats',icon:'📝'},
-    {key:'conges' as TabKey,label:'Congés',icon:'🏖️'},
-    {key:'documents' as TabKey,label:'Documents',icon:'📎'},
-    {key:'departements' as TabKey,label:'Départements',icon:'🏢'},
-    {key:'postes' as TabKey,label:'Postes',icon:'💼'},
-    {key:'types' as TabKey,label:'Types',icon:'📋'},
+    {key:'employes' as TabKey,label:'Employés'},
+    {key:'contrats' as TabKey,label:'Contrats'},
+    {key:'conges' as TabKey,label:'Congés'},
+    {key:'documents' as TabKey,label:'Documents'},
+    {key:'departements' as TabKey,label:'Départements'},
+    {key:'postes' as TabKey,label:'Postes'},
+    {key:'types' as TabKey,label:'Types'},
   ];
   return (
     <ErpLayout>
       <Head title="Ressources Humaines"/>
       <div className="py-6"><div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-        <div className="mb-6"><h1 className="text-2xl font-bold text-gray-900">👥 Ressources Humaines</h1>
+        <div className="mb-6"><h1 className="text-2xl font-bold text-gray-900"> Ressources Humaines</h1>
         <p className="text-sm text-gray-500 mt-1">CRUD complet : Employés, Contrats, Congés, Documents, Référentiels</p></div>
-        <div className="bg-white rounded-t-lg shadow-sm border-b"><nav className="flex overflow-x-auto">
-          {tabs.map(t=>{const a=tab===t.key;return(
-            <button key={t.key} onClick={()=>setTab(t.key)} className={'relative whitespace-nowrap flex-1 py-4 px-3 text-center text-sm font-medium hover:bg-gray-50 '+(a?'text-gray-900 font-semibold':'text-gray-500')}>
-              <span className="mr-1">{t.icon}</span>{t.label}
-              <span className={'absolute inset-x-0 bottom-0 h-0.5 '+(a?'bg-indigo-600':'bg-transparent')}/>
-            </button>);})}
-        </nav></div>
+        <TabBar tabs={tabs} activeKey={tab} onChange={setTab} ariaLabel="Navigation des ressources humaines" />
         <div className="bg-white rounded-b-lg shadow-sm p-6">
           {tab==='employes'&&<EmployesTab {...p}/>}
           {tab==='contrats'&&<ContratsTab contracts={contracts} allEmployees={p.allEmployees} contractTypes={p.contractTypes} cnpsEmployeeRate={p.cnpsEmployeeRate}/>}
@@ -68,10 +65,10 @@ function EmployesTab({employees,stats,allDepartments}:any){
   const [del,setDel]=useState<Employee|null>(null);
   const filtered=employees.filter((e:Employee)=>(!search||e.full_name.toLowerCase().includes(search.toLowerCase())||e.matricule.toLowerCase().includes(search.toLowerCase()))&&(!status||e.status===status));
   return (<div>
-    <div className="grid grid-cols-3 gap-4 mb-4">
-      <div className="p-3 rounded-lg bg-indigo-50 border-l-4 border-indigo-500"><p className="text-xs text-gray-500 uppercase">Total</p><p className="text-xl font-bold">{stats.total}</p></div>
-      <div className="p-3 rounded-lg bg-green-50 border-l-4 border-green-500"><p className="text-xs text-gray-500 uppercase">Actifs</p><p className="text-xl font-bold text-green-700">{stats.active}</p></div>
-      <div className="p-3 rounded-lg bg-gray-50 border-l-4 border-gray-400"><p className="text-xs text-gray-500 uppercase">Inactifs</p><p className="text-xl font-bold text-gray-600">{stats.inactive}</p></div>
+    <div className="grid grid-cols-1 gap-4 mb-4 sm:grid-cols-3">
+      <SummaryCard label="Total" value={stats.total} icon={Users} />
+      <SummaryCard label="Actifs" value={stats.active} icon={UserRoundCheck} valueClassName="text-emerald-700 dark:text-emerald-400" />
+      <SummaryCard label="Inactifs" value={stats.inactive} icon={UserRoundX} valueClassName="text-gray-600 dark:text-gray-300" />
     </div>
     <div className="flex flex-wrap gap-3 mb-4 items-center">
       <input type="text" placeholder="Rechercher..." value={search} onChange={e=>setSearch(e.target.value)} className="rounded-md border-gray-300 text-sm max-w-xs"/>
@@ -90,8 +87,8 @@ function EmployesTab({employees,stats,allDepartments}:any){
           <td className="p-3 text-center"><span className={'px-2 py-1 rounded-full text-xs font-semibold '+c.color}>{c.label}</span></td>
           <td className="p-3 text-right">
             <Link href={route('hr.employees.show',e.id)} className="text-indigo-600 hover:underline text-xs mr-2">Voir</Link>
-            <button onClick={()=>setModal({mode:'edit',item:e})} className="text-blue-600 hover:underline text-xs mr-2">✏️</button>
-            <button onClick={()=>setDel(e)} className="text-red-600 hover:underline text-xs">🗑</button>
+            <button onClick={()=>setModal({mode:'edit',item:e})} className="text-blue-600 hover:underline text-xs mr-2">Modifier</button>
+            <button onClick={()=>setDel(e)} className="text-red-600 hover:underline text-xs">Supprimer</button>
           </td></tr>);})}
       </tbody></table></div>
     {modal&&<EmployeeModal mode={modal.mode} item={modal.mode==='edit'?modal.item:undefined} departments={allDepartments} onClose={()=>setModal(null)}/>}
@@ -131,8 +128,8 @@ function ContratsTab({contracts = [],allEmployees,contractTypes,cnpsEmployeeRate
             </div>
           </td>
           <td className="p-3 text-center"><span className={'px-2 py-1 rounded-full text-xs font-semibold '+(c.status==='active'?'bg-green-100 text-green-800':'bg-gray-100 text-gray-700')}>{c.status}</span></td>
-          <td className="p-3 text-right"><button onClick={()=>setModal({mode:'edit',item:c})} className="text-blue-600 hover:underline text-xs mr-3">✏️</button>
-          <button onClick={()=>setDel(c)} className="text-red-600 hover:underline text-xs">🗑</button></td>
+          <td className="p-3 text-right"><button onClick={()=>setModal({mode:'edit',item:c})} className="text-blue-600 hover:underline text-xs mr-3">Modifier</button>
+          <button onClick={()=>setDel(c)} className="text-red-600 hover:underline text-xs">Supprimer</button></td>
         </tr>))}</tbody></table></div>
     {modal&&<ContractModal mode={modal.mode} item={modal.mode==='edit'?modal.item:undefined} allEmployees={allEmployees} contractTypes={contractTypes} cnpsEmployeeRate={cnpsEmployeeRate} onClose={()=>setModal(null)}/>}
     {del&&<ConfirmDelete label={'contrat '+del.employee.full_name} onClose={()=>setDel(null)} onConfirm={()=>router.delete(route('hr.contracts.destroy',del.id))}/>}
@@ -171,7 +168,7 @@ function ContractModal({mode,item,allEmployees,contractTypes,cnpsEmployeeRate,on
       base_salary:salary,salaire_categoriel:categoriel||null,sursalaire:String(sursalaire),has_cmu:hasCmu,has_cnps:hasCnps};
     if(mode==='create')router.post(route('hr.contracts.store'),payload,{onSuccess:onClose});
     else router.put(route('hr.contracts.update',item!.id),{...payload,employee_id:undefined},{onSuccess:onClose});};
-  return (<ModalShell title={mode==='create'?'➕ Contrat':'✏️ Contrat'} onClose={onClose}><form onSubmit={submit} className="space-y-3">
+  return (<ModalShell title={mode==='create'?' Contrat':' Contrat'} onClose={onClose}><form onSubmit={submit} className="space-y-3">
     {mode==='create'&&<div><label className="block text-sm font-medium text-gray-700 mb-1">Employé *</label>
       <select value={employeeId} onChange={e=>setEmployeeId(e.target.value)} className="w-full rounded-md border-gray-300 text-sm" required>
         <option value="">—</option>{allEmployees.map((e)=><option key={e.id} value={e.id}>{e.matricule} - {e.full_name}</option>)}</select></div>}
@@ -188,7 +185,7 @@ function ContractModal({mode,item,allEmployees,contractTypes,cnpsEmployeeRate,on
     <div>
       <label className="block text-sm font-medium text-gray-700 mb-1">Sursalaire (calculé)</label>
       <input type="text" readOnly value={formatMoney(sursalaire)} className="w-full rounded-md border-gray-200 bg-gray-50 text-sm text-gray-600"/>
-      {sursalaireIsNegative&&<p className="text-xs text-yellow-600 mt-1">⚠️ Le catégoriel dépasse le salaire de base : sursalaire ramené à 0.</p>}
+      {sursalaireIsNegative&&<p className="text-xs text-yellow-600 mt-1">Attention : le catégoriel dépasse le salaire de base; le sursalaire est ramené à 0.</p>}
     </div>
     <div className="border-t pt-3 space-y-2">
       <label className="flex items-center gap-2 text-sm text-gray-700">
@@ -215,7 +212,7 @@ function CongesTab({leaves = [],allEmployees,leaveBalances = []}:{leaves?:Leave[
   const [del,setDel]=useState<Leave|null>(null);
   return (<div>
     {leaveBalances.length>0&&<div className="mb-6">
-      <h3 className="text-sm font-semibold text-gray-700 mb-2">🗓️ Solde de congés acquis (cumul par employé)</h3>
+      <h3 className="text-sm font-semibold text-gray-700 mb-2"> Solde de congés acquis (cumul par employé)</h3>
       <div className="overflow-x-auto border rounded-md"><table className="w-full text-sm">
         <thead className="bg-gray-50 border-b"><tr>
           <th className="p-3 text-left text-xs text-gray-600 uppercase">Employé</th>
@@ -227,7 +224,7 @@ function CongesTab({leaves = [],allEmployees,leaveBalances = []}:{leaves?:Leave[
             <td className="p-3 text-center font-mono">{b.balance.toLocaleString('fr-FR',{maximumFractionDigits:1})} j</td>
             <td className="p-3 text-center">
               {b.threshold_reached
-                ? <span className="px-2 py-1 rounded-full text-xs font-semibold bg-green-100 text-green-800">✅ ≥ 30 j — à planifier</span>
+                ? <span className="px-2 py-1 rounded-full text-xs font-semibold bg-green-100 text-green-800"> ≥ 30 j — à planifier</span>
                 : <span className="px-2 py-1 rounded-full text-xs font-semibold bg-gray-100 text-gray-600">Normal</span>}
             </td>
           </tr>))}</tbody></table></div>
@@ -247,10 +244,10 @@ function CongesTab({leaves = [],allEmployees,leaveBalances = []}:{leaves?:Leave[
           <td className="p-3 text-center"><span className={'px-2 py-1 rounded-full text-xs font-semibold '+(l.status==='approved'?'bg-green-100 text-green-800':l.status==='rejected'?'bg-red-100 text-red-800':'bg-yellow-100 text-yellow-800')}>{l.status==='approved'?'Approuvé':l.status==='rejected'?'Rejeté':'En attente'}</span></td>
           <td className="p-3 text-right">
             {l.status==='pending'&&<>
-              <button onClick={()=>router.post(route('hr.leaves.approve',l.id))} className="text-green-600 hover:underline text-xs mr-2">✅</button>
-              <button onClick={()=>router.post(route('hr.leaves.reject',l.id))} className="text-red-600 hover:underline text-xs mr-2">❌</button>
+              <button onClick={()=>router.post(route('hr.leaves.approve',l.id))} className="text-green-600 hover:underline text-xs mr-2">Valider</button>
+              <button onClick={()=>router.post(route('hr.leaves.reject',l.id))} className="text-red-600 hover:underline text-xs mr-2">Refuser</button>
             </>}
-            <button onClick={()=>setDel(l)} className="text-red-600 hover:underline text-xs">🗑</button>
+            <button onClick={()=>setDel(l)} className="text-red-600 hover:underline text-xs">Supprimer</button>
           </td></tr>))}</tbody></table></div>
     {modal&&<LeaveModal allEmployees={allEmployees} onClose={()=>setModal(false)}/>}
     {del&&<ConfirmDelete label={'congé '+del.employee.full_name} onClose={()=>setDel(null)} onConfirm={()=>router.delete(route('hr.leaves.destroy',del.id))}/>}
@@ -265,7 +262,7 @@ function LeaveModal({allEmployees,onClose}:{allEmployees:any[];onClose:()=>void}
   const [reason,setReason]=useState('');
   const submit=(e:React.FormEvent)=>{e.preventDefault();
     router.post(route('hr.leaves.store'),{employee_id:employeeId,leave_type:type,start_date:start,end_date:end,reason},{onSuccess:onClose});};
-  return (<ModalShell title="➕ Demande de congé" onClose={onClose}><form onSubmit={submit} className="space-y-3">
+  return (<ModalShell title=" Demande de congé" onClose={onClose}><form onSubmit={submit} className="space-y-3">
     <div><label className="block text-sm font-medium text-gray-700 mb-1">Employé *</label>
       <select value={employeeId} onChange={e=>setEmployeeId(e.target.value)} className="w-full rounded-md border-gray-300 text-sm" required>
         <option value="">—</option>{allEmployees.map((e:any)=><option key={e.id} value={e.id}>{e.matricule} - {e.full_name}</option>)}</select></div>
@@ -285,7 +282,7 @@ function DocumentsTab({documents = [],allEmployees}:{documents?:Doc[];allEmploye
   const [modal,setModal]=useState(false);
   const [del,setDel]=useState<Doc|null>(null);
   return (<div>
-    <div className="flex justify-end mb-4"><button onClick={()=>setModal(true)} className="bg-indigo-600 hover:bg-indigo-700 text-white text-sm py-2 px-4 rounded-md">📤 Ajouter document</button></div>
+    <div className="flex justify-end mb-4"><button onClick={()=>setModal(true)} className="bg-indigo-600 hover:bg-indigo-700 text-white text-sm py-2 px-4 rounded-md"> Ajouter document</button></div>
     <div className="overflow-x-auto"><table className="w-full text-sm">
       <thead className="bg-gray-50 border-b"><tr>
         <th className="p-3 text-left text-xs text-gray-600 uppercase">Employé</th><th className="p-3 text-left text-xs text-gray-600 uppercase">Type</th>
@@ -295,8 +292,8 @@ function DocumentsTab({documents = [],allEmployees}:{documents?:Doc[];allEmploye
         <tr key={d.id} className="hover:bg-gray-50">
           <td className="p-3 font-medium">{d.employee.full_name}</td><td className="p-3 text-xs">{d.document_type}</td>
           <td className="p-3">{d.name}</td><td className="p-3 text-xs">{d.expires_at?new Date(d.expires_at).toLocaleDateString('fr-FR'):'—'}</td>
-          <td className="p-3 text-center">{d.file_url?<a href={d.file_url} target="_blank" rel="noopener noreferrer" className="text-indigo-600 hover:underline text-xs">⬇ Télécharger</a>:<span className="text-xs text-gray-400">—</span>}</td>
-          <td className="p-3 text-right"><button onClick={()=>setDel(d)} className="text-red-600 hover:underline text-xs">🗑</button></td>
+          <td className="p-3 text-center">{d.file_url?<a href={d.file_url} target="_blank" rel="noopener noreferrer" className="text-indigo-600 hover:underline text-xs"> Télécharger</a>:<span className="text-xs text-gray-400">—</span>}</td>
+          <td className="p-3 text-right"><button onClick={()=>setDel(d)} className="text-red-600 hover:underline text-xs">Supprimer</button></td>
         </tr>))}</tbody></table></div>
     {modal&&<DocumentModal allEmployees={allEmployees} onClose={()=>setModal(false)}/>}
     {del&&<ConfirmDelete label={del.name} onClose={()=>setDel(null)} onConfirm={()=>router.delete(route('hr.documents.destroy',del.id))}/>}
@@ -315,7 +312,7 @@ function DocumentModal({allEmployees,onClose}:{allEmployees:any[];onClose:()=>vo
     if(expires)fd.append('expires_at',expires);
     if(file)fd.append('file',file);
     router.post(route('hr.documents.store'),fd,{onSuccess:onClose});};
-  return (<ModalShell title="📤 Ajouter un document" onClose={onClose}><form onSubmit={submit} className="space-y-3">
+  return (<ModalShell title=" Ajouter un document" onClose={onClose}><form onSubmit={submit} className="space-y-3">
     <div><label className="block text-sm font-medium text-gray-700 mb-1">Employé *</label>
       <select value={employeeId} onChange={e=>setEmployeeId(e.target.value)} className="w-full rounded-md border-gray-300 text-sm" required>
         <option value="">—</option>{allEmployees.map((e:any)=><option key={e.id} value={e.id}>{e.matricule} - {e.full_name}</option>)}</select></div>
@@ -341,8 +338,8 @@ function DepartementsTab({data}:{data:Department[]}){
       <tbody className="divide-y">{data.map(d=>(<tr key={d.id} className="hover:bg-gray-50">
         <td className="p-3 font-mono text-xs">{d.code}</td><td className="p-3 font-medium">{d.name}</td>
         <td className="p-3 text-center">{d.positions_count}</td><td className="p-3 text-center">{d.employees_count}</td>
-        <td className="p-3 text-right"><button onClick={()=>setModal({mode:'edit',item:d})} className="text-blue-600 hover:underline text-xs mr-3">✏️</button>
-        <button onClick={()=>setDel(d)} className="text-red-600 hover:underline text-xs">🗑</button></td></tr>))}</tbody></table>
+        <td className="p-3 text-right"><button onClick={()=>setModal({mode:'edit',item:d})} className="text-blue-600 hover:underline text-xs mr-3">Modifier</button>
+        <button onClick={()=>setDel(d)} className="text-red-600 hover:underline text-xs">Supprimer</button></td></tr>))}</tbody></table>
     {modal&&<DeptModal mode={modal.mode} item={modal.mode==='edit'?modal.item:undefined} onClose={()=>setModal(null)}/>}
     {del&&<ConfirmDelete label={del.name} onClose={()=>setDel(null)} onConfirm={()=>router.delete(route('hr.referentials.departments.destroy',del.id))}/>}
   </div>);
@@ -366,8 +363,8 @@ function PostesTab({data,allDepartments}:{data:Position[];allDepartments:any[]})
               {p.employees_count} {p.employees_count>0&&(expanded===p.id?'▲':'▼')}
             </button>
           </td>
-          <td className="p-3 text-right"><button onClick={()=>setModal({mode:'edit',item:p})} className="text-blue-600 hover:underline text-xs mr-3">✏️</button>
-          <button onClick={()=>setDel(p)} className="text-red-600 hover:underline text-xs">🗑</button></td></tr>
+          <td className="p-3 text-right"><button onClick={()=>setModal({mode:'edit',item:p})} className="text-blue-600 hover:underline text-xs mr-3">Modifier</button>
+          <button onClick={()=>setDel(p)} className="text-red-600 hover:underline text-xs">Supprimer</button></td></tr>
         {expanded===p.id&&p.employees_count>0&&(<tr key={p.id+'-detail'} className="bg-gray-50">
           <td colSpan={5} className="p-3">
             <ul className="flex flex-wrap gap-x-6 gap-y-1">
@@ -392,8 +389,8 @@ function TypesTab({data}:{data:ContractType[]}){
       <th className="p-3 text-right text-xs text-gray-600 uppercase">Actions</th></tr></thead>
       <tbody className="divide-y">{data.map(c=>(<tr key={c.id} className="hover:bg-gray-50">
         <td className="p-3 font-mono text-xs">{c.code}</td><td className="p-3 font-medium">{c.name}</td>
-        <td className="p-3 text-right"><button onClick={()=>setModal({mode:'edit',item:c})} className="text-blue-600 hover:underline text-xs mr-3">✏️</button>
-        <button onClick={()=>setDel(c)} className="text-red-600 hover:underline text-xs">🗑</button></td></tr>))}</tbody></table>
+        <td className="p-3 text-right"><button onClick={()=>setModal({mode:'edit',item:c})} className="text-blue-600 hover:underline text-xs mr-3">Modifier</button>
+        <button onClick={()=>setDel(c)} className="text-red-600 hover:underline text-xs">Supprimer</button></td></tr>))}</tbody></table>
     {modal&&<TypeModal mode={modal.mode} item={modal.mode==='edit'?modal.item:undefined} onClose={()=>setModal(null)}/>}
     {del&&<ConfirmDelete label={del.name} onClose={()=>setDel(null)} onConfirm={()=>router.delete(route('hr.referentials.contract-types.destroy',del.id))}/>}
   </div>);
@@ -405,7 +402,7 @@ function DeptModal({mode,item,onClose}:{mode:'create'|'edit';item?:Department;on
   const submit=(e:React.FormEvent)=>{e.preventDefault();const p={code,name};
     if(mode==='create')router.post(route('hr.referentials.departments.store'),p,{onSuccess:onClose});
     else router.put(route('hr.referentials.departments.update',item!.id),p,{onSuccess:onClose});};
-  return (<ModalShell title={mode==='create'?'➕ Département':'✏️ Département'} onClose={onClose}><form onSubmit={submit} className="space-y-3">
+  return (<ModalShell title={mode==='create'?' Département':' Département'} onClose={onClose}><form onSubmit={submit} className="space-y-3">
     <Input label="Code *" value={code} onChange={setCode} required/><Input label="Nom *" value={name} onChange={setName} required/><ModalFooter onClose={onClose}/></form></ModalShell>);
 }
 function PosteModal({mode,item,allDepartments,onClose}:{mode:'create'|'edit';item?:Position;allDepartments:any[];onClose:()=>void}){
@@ -413,7 +410,7 @@ function PosteModal({mode,item,allDepartments,onClose}:{mode:'create'|'edit';ite
   const submit=(e:React.FormEvent)=>{e.preventDefault();const p={code,name,department_id:dept||null};
     if(mode==='create')router.post(route('hr.referentials.positions.store'),p,{onSuccess:onClose});
     else router.put(route('hr.referentials.positions.update',item!.id),p,{onSuccess:onClose});};
-  return (<ModalShell title={mode==='create'?'➕ Poste':'️ Poste'} onClose={onClose}><form onSubmit={submit} className="space-y-3">
+  return (<ModalShell title={mode==='create'?' Poste':' Poste'} onClose={onClose}><form onSubmit={submit} className="space-y-3">
     <Input label="Code *" value={code} onChange={setCode} required/><Input label="Nom *" value={name} onChange={setName} required/>
     <div><label className="block text-sm font-medium text-gray-700 mb-1">Département</label><select value={dept} onChange={e=>setDept(e.target.value)} className="w-full rounded-md border-gray-300 text-sm"><option value="">—</option>{allDepartments.map((d:any)=><option key={d.id} value={d.id}>{d.name}</option>)}</select></div>
     <ModalFooter onClose={onClose}/></form></ModalShell>);
@@ -423,7 +420,7 @@ function TypeModal({mode,item,onClose}:{mode:'create'|'edit';item?:ContractType;
   const submit=(e:React.FormEvent)=>{e.preventDefault();const p={code,name};
     if(mode==='create')router.post(route('hr.referentials.contract-types.store'),p,{onSuccess:onClose});
     else router.put(route('hr.referentials.contract-types.update',item!.id),p,{onSuccess:onClose});};
-  return (<ModalShell title={mode==='create'?'➕ Type':'✏️ Type'} onClose={onClose}><form onSubmit={submit} className="space-y-3">
+  return (<ModalShell title={mode==='create'?' Type':' Type'} onClose={onClose}><form onSubmit={submit} className="space-y-3">
     <Input label="Code *" value={code} onChange={setCode} required/><Input label="Nom *" value={name} onChange={setName} required/><ModalFooter onClose={onClose}/></form></ModalShell>);
 }
 function EmployeeModal({mode,item,departments,onClose}:{mode:'create'|'edit';item?:Employee;departments:any[];onClose:()=>void}){
@@ -432,7 +429,7 @@ function EmployeeModal({mode,item,departments,onClose}:{mode:'create'|'edit';ite
     if(mode==='create')router.post(route('hr.employees.store'),form,{onSuccess:onClose});
     else router.put(route('hr.employees.update',item!.id),form,{onSuccess:onClose});};
   const set=(k:string,v:any)=>setForm(f=>({...f,[k]:v}));
-  return (<ModalShell title={mode==='create'?'➕ Employé':'✏️ Employé'} onClose={onClose}><form onSubmit={submit} className="space-y-3">
+  return (<ModalShell title="Employé" onClose={onClose}><form onSubmit={submit} className="space-y-4">
     <Input label="Prénom *" value={form.first_name} onChange={v=>set('first_name',v)} required/>
     <Input label="Nom *" value={form.last_name} onChange={v=>set('last_name',v)} required/>
     <Input label="Email" value={form.email} onChange={v=>set('email',v)}/>
@@ -444,10 +441,10 @@ function EmployeeModal({mode,item,departments,onClose}:{mode:'create'|'edit';ite
 
 /* ===== GÉNÉRIQUES ===== */
 function ModalShell({title,children,onClose}:{title:string;children:React.ReactNode;onClose:()=>void}){
-  return (<div className="fixed inset-0 bg-black/50 flex items-center justify-center z-50 p-4" onClick={onClose}>
-    <div className="bg-white rounded-lg shadow-2xl max-w-md w-full max-h-[90vh] overflow-y-auto" onClick={e=>e.stopPropagation()}>
-      <div className="p-5 border-b"><h2 className="text-lg font-bold text-gray-900">{title}</h2></div>
-      <div className="p-5">{children}</div></div></div>);
+  return (<div className="fixed inset-0 z-50 flex items-center justify-center bg-gray-950/60 p-4 backdrop-blur-sm" onClick={onClose}>
+    <div role="dialog" aria-modal="true" aria-label={title} className="max-h-[90vh] w-full max-w-md overflow-y-auto rounded-2xl border border-gray-200 bg-white shadow-2xl dark:border-gray-700 dark:bg-gray-800" onClick={e=>e.stopPropagation()}>
+      <div className="sticky top-0 z-10 border-b border-gray-200 bg-white px-6 py-5 dark:border-gray-700 dark:bg-gray-800"><h2 className="text-lg font-semibold text-gray-900 dark:text-gray-100">{title}</h2></div>
+      <div className="p-6">{children}</div></div></div>);
 }
 function Input({label,value,onChange,required}:{label:string;value:string;onChange:(v:string)=>void;required?:boolean}){
   return (<div><label className="block text-sm font-medium text-gray-700 mb-1">{label}</label>
@@ -455,13 +452,13 @@ function Input({label,value,onChange,required}:{label:string;value:string;onChan
 }
 function ModalFooter({onClose}:{onClose:()=>void}){
   return (<div className="flex justify-end gap-3 pt-2">
-    <button type="button" onClick={onClose} className="px-4 py-2 text-sm bg-white border border-gray-300 rounded-md">Annuler</button>
-    <button type="submit" className="px-4 py-2 text-sm text-white bg-indigo-600 rounded-md hover:bg-indigo-700">Enregistrer</button></div>);
+    <button type="button" onClick={onClose} className="min-h-[2.75rem] rounded-lg border border-gray-300 bg-white px-4 py-2.5 text-sm font-medium text-gray-700 transition hover:bg-gray-50 dark:border-gray-600 dark:bg-gray-800 dark:text-gray-200 dark:hover:bg-gray-700">Annuler</button>
+    <button type="submit" className="min-h-[2.75rem] rounded-lg bg-brand-navy px-4 py-2.5 text-sm font-semibold text-white transition hover:bg-brand-navy-dark">Enregistrer</button></div>);
 }
 function ConfirmDelete({label,onClose,onConfirm}:{label:string;onClose:()=>void;onConfirm:()=>void}){
   return (<div className="fixed inset-0 bg-black/50 flex items-center justify-center z-50 p-4">
     <div className="bg-white rounded-lg shadow-2xl max-w-md w-full">
-      <div className="p-6"><h2 className="text-lg font-bold text-red-700">🗑 Supprimer ?</h2>
+      <div className="p-6"><h2 className="text-lg font-bold text-red-700"> Supprimer ?</h2>
       <p className="mt-2 text-sm text-gray-600">Confirmer la suppression de <strong>{label}</strong> ?</p></div>
       <div className="p-5 border-t bg-gray-50 flex justify-end gap-3 rounded-b-lg">
         <button onClick={onClose} className="px-4 py-2 text-sm bg-white border border-gray-300 rounded-md">Annuler</button>

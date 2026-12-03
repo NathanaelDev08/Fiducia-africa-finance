@@ -6,9 +6,9 @@ import KanbanBoard from '@/Components/KanbanBoard';
 
 interface Pivot { role?: string; is_active?: boolean; }
 interface Company { id: number; name: string; pivot?: Pivot; }
-interface ModuleRow { id: number; code: string; name: string; icon?: string; }
+interface ModuleRow { id: number; code: string; name: string; }
 interface UserRow {
-    id: number; name: string; email: string; is_active: boolean;
+    id: number; name: string; email: string; account_is_active: boolean; email_verified_at?: string | null;
     companies: Company[]; modules: ModuleRow[];
 }
 
@@ -16,13 +16,17 @@ export default function Index({ users, roles }: { users: UserRow[]; companies: a
     const [view, setView] = useState<ViewMode>('list');
 
     const resetPassword = (u: UserRow) => {
-        if (confirm(`Réinitialiser le mot de passe de ${u.name} et lui renvoyer un email ?`)) {
+        if (confirm(`Envoyer un lien de réinitialisation du mot de passe à ${u.name} ?`)) {
             router.post(`/super-admin/users/${u.id}/reset-password`);
         }
     };
 
+    const resendActivation = (u: UserRow) => {
+        router.post(`/super-admin/users/${u.id}/resend-activation`);
+    };
+
     const toggle = (u: UserRow) => {
-        if (confirm(u.is_active ? `Désactiver le compte de ${u.name} ?` : `Réactiver le compte de ${u.name} ?`)) {
+        if (confirm(u.account_is_active ? `Désactiver le compte de ${u.name} ?` : `Réactiver le compte de ${u.name} ?`)) {
             router.post(`/super-admin/users/${u.id}/toggle`);
         }
     };
@@ -32,7 +36,7 @@ export default function Index({ users, roles }: { users: UserRow[]; companies: a
             <Head title="Utilisateurs - Super Admin" />
             <div className="py-8 px-6">
                 <div className="mb-6 flex items-center justify-between">
-                    <h1 className="text-2xl font-bold">👤 Gestion des Utilisateurs</h1>
+                    <h1 className="text-2xl font-bold"> Gestion des Utilisateurs</h1>
                     <div className="flex items-center gap-3">
                         <ViewSwitcher value={view} onChange={setView} />
                         <Link href="/super-admin/users/create" className="rounded bg-blue-600 px-4 py-2 text-white hover:bg-blue-700">
@@ -65,19 +69,21 @@ export default function Index({ users, roles }: { users: UserRow[]; companies: a
                                         <td className="px-4 py-3">
                                             <div className="flex flex-wrap gap-1">
                                                 {u.modules.length ? u.modules.map((m) => (
-                                                    <span key={m.id} className="rounded bg-gray-100 px-1.5 py-0.5 text-xs">{m.icon} {m.name}</span>
+                                                    <span key={m.id} className="rounded bg-gray-100 px-1.5 py-0.5 text-xs">{m.name}</span>
                                                 )) : <span className="text-gray-400">aucun</span>}
                                             </div>
                                         </td>
                                         <td className="px-4 py-3">
-                                            <span className={`rounded px-2 py-1 text-xs ${u.is_active ? 'bg-green-100 text-green-800' : 'bg-red-100 text-red-800'}`}>
-                                                {u.is_active ? 'Actif' : 'Désactivé'}
+                                            <span className={`rounded px-2 py-1 text-xs ${u.account_is_active ? 'bg-green-100 text-green-800' : 'bg-red-100 text-red-800'}`}>
+                                                {u.account_is_active ? 'Actif' : 'Désactivé'}
                                             </span>
                                         </td>
                                         <td className="px-4 py-3 space-x-2 whitespace-nowrap">
-                                            <button onClick={() => resetPassword(u)} className="text-blue-600 hover:underline">Réinitialiser MDP</button>
-                                            <button onClick={() => toggle(u)} className={u.is_active ? 'text-orange-600 hover:underline' : 'text-green-600 hover:underline'}>
-                                                {u.is_active ? 'Désactiver' : 'Réactiver'}
+                                            {u.email_verified_at
+                                                ? <button onClick={() => resetPassword(u)} className="text-blue-600 hover:underline">Réinitialiser MDP</button>
+                                                : <button onClick={() => resendActivation(u)} className="text-blue-600 hover:underline">Renvoyer l’invitation</button>}
+                                            <button onClick={() => toggle(u)} className={u.account_is_active ? 'text-orange-600 hover:underline' : 'text-green-600 hover:underline'}>
+                                                {u.account_is_active ? 'Désactiver' : 'Réactiver'}
                                             </button>
                                         </td>
                                     </tr>
@@ -89,7 +95,7 @@ export default function Index({ users, roles }: { users: UserRow[]; companies: a
                     <KanbanBoard
                         data={users}
                         rowKey={(u) => u.id}
-                        groupBy={(u) => (u.is_active ? 'active' : 'inactive')}
+                        groupBy={(u) => (u.account_is_active ? 'active' : 'inactive')}
                         columns={[
                             { key: 'active', label: '● Actifs', colorClass: 'bg-green-100 text-green-800' },
                             { key: 'inactive', label: '● Désactivés', colorClass: 'bg-red-100 text-red-800' },
@@ -104,13 +110,15 @@ export default function Index({ users, roles }: { users: UserRow[]; companies: a
                                 </div>
                                 <div className="mt-2 flex flex-wrap gap-1">
                                     {u.modules.length ? u.modules.map((m) => (
-                                        <span key={m.id} className="rounded bg-gray-100 px-1.5 py-0.5 text-xs">{m.icon} {m.name}</span>
+                                        <span key={m.id} className="rounded bg-gray-100 px-1.5 py-0.5 text-xs">{m.name}</span>
                                     )) : <span className="text-xs text-gray-400">aucun</span>}
                                 </div>
                                 <div className="mt-3 flex gap-3 border-t border-gray-100 pt-2 text-xs">
-                                    <button onClick={() => resetPassword(u)} className="text-blue-600 hover:underline">Réinitialiser MDP</button>
-                                    <button onClick={() => toggle(u)} className={u.is_active ? 'text-orange-600 hover:underline' : 'text-green-600 hover:underline'}>
-                                        {u.is_active ? 'Désactiver' : 'Réactiver'}
+                                    {u.email_verified_at
+                                        ? <button onClick={() => resetPassword(u)} className="text-blue-600 hover:underline">Réinitialiser MDP</button>
+                                        : <button onClick={() => resendActivation(u)} className="text-blue-600 hover:underline">Renvoyer l’invitation</button>}
+                                    <button onClick={() => toggle(u)} className={u.account_is_active ? 'text-orange-600 hover:underline' : 'text-green-600 hover:underline'}>
+                                        {u.account_is_active ? 'Désactiver' : 'Réactiver'}
                                     </button>
                                 </div>
                             </div>

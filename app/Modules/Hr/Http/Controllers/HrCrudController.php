@@ -19,13 +19,14 @@ class HrCrudController extends Controller
     }
 
     protected function company(Request $request): Company
-    { return $request->attributes->get('company') ?? Company::first(); }
+    { return $this->currentCompany($request); }
 
     /* ===== CONTRATS ===== */
     public function storeContract(Request $request)
     {
+        $company = $this->company($request);
         $data = $request->validate([
-            'employee_id' => 'required|exists:employees,id',
+            'employee_id' => ['required', \Illuminate\Validation\Rule::exists('employees', 'id')->where('company_id', $company->id)],
             'contract_type_id' => 'nullable|exists:contract_types,id',
             'contract_number' => 'nullable|string|max:50',
             'start_date' => 'required|date',
@@ -39,7 +40,7 @@ class HrCrudController extends Controller
         $data['has_cmu'] = $request->boolean('has_cmu');
         $data['has_cnps'] = $request->has('has_cnps') ? $request->boolean('has_cnps') : true;
         EmployeeContract::create(array_merge($data, [
-            'company_id' => $this->company($request)->id,
+            'company_id' => $company->id,
             'status' => 'active',
         ]));
         return back()->with('success', 'Contrat créé.');
@@ -75,8 +76,9 @@ class HrCrudController extends Controller
     /* ===== CONGÉS ===== */
     public function storeLeave(Request $request)
     {
+        $company = $this->company($request);
         $data = $request->validate([
-            'employee_id' => 'required|exists:employees,id',
+            'employee_id' => ['required', \Illuminate\Validation\Rule::exists('employees', 'id')->where('company_id', $company->id)],
             'leave_type' => 'required|in:annual,sick,maternity,unpaid',
             'start_date' => 'required|date',
             'end_date' => 'required|date|after_or_equal:start_date',
@@ -84,7 +86,7 @@ class HrCrudController extends Controller
         ]);
         $days = \Carbon\Carbon::parse($data['start_date'])->diffInDays(\Carbon\Carbon::parse($data['end_date'])) + 1;
         Leave::create(array_merge($data, [
-            'company_id' => $this->company($request)->id,
+            'company_id' => $company->id,
             'days_count' => $days,
             'status' => 'pending',
         ]));

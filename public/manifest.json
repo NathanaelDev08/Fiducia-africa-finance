@@ -1,0 +1,27 @@
+{
+    "id": "/",
+    "name": "FIDUCIA AFRIC — Gestion financière",
+    "short_name": "FIDUCIA",
+    "description": "Plateforme de gestion financière et administrative FIDUCIA AFRIC.",
+    "start_url": "/dashboard",
+    "scope": "/",
+    "display": "standalone",
+    "orientation": "any",
+    "background_color": "#f3f4f6",
+    "theme_color": "#1a3a6a",
+    "categories": ["business", "finance"],
+    "icons": [
+        {
+            "src": "/icons/icon-192.png",
+            "sizes": "192x192",
+            "type": "image/png",
+            "purpose": "any"
+        },
+        {
+            "src": "/icons/icon-512.png",
+            "sizes": "512x512",
+            "type": "image/png",
+            "purpose": "any"
+        }
+    ]
+}

@@ -27,7 +27,7 @@ class CreateUser extends Command
         // Nom
         $name = $this->option('name') ?? $this->ask('Nom complet');
         if (empty($name)) {
-            $this->error('✗ Nom requis');
+            $this->error('[ÉCHEC] Nom requis');
             return 1;
         }
 
@@ -40,7 +40,7 @@ class CreateUser extends Command
         // Vérifier si l'email existe déjà
         $existing = User::where('email', $email)->first();
         if ($existing) {
-            $this->warn("⚠ L'email '$email' existe déjà (ID: {$existing->id})");
+            $this->warn("[AVERTISSEMENT] L'email '$email' existe déjà (ID: {$existing->id})");
             if (!$this->confirm('Voulez-vous le réutiliser ?', true)) {
                 return 1;
             }
@@ -51,12 +51,12 @@ class CreateUser extends Command
         if (!$password) {
             $password = $this->secret('Mot de passe (min 8 caractères)');
             if (strlen($password) < 8) {
-                $this->error('✗ Mot de passe trop court (min 8 caractères)');
+                $this->error('[ÉCHEC] Mot de passe trop court (min 8 caractères)');
                 return 1;
             }
             $confirm = $this->secret('Confirmer le mot de passe');
             if ($password !== $confirm) {
-                $this->error('✗ Les mots de passe ne correspondent pas');
+                $this->error('[ÉCHEC] Les mots de passe ne correspondent pas');
                 return 1;
             }
         }
@@ -65,7 +65,7 @@ class CreateUser extends Command
         $role = $this->option('role') ?? 'employee';
         $validRoles = ['admin', 'employee', 'accountant', 'hr', 'manager', 'super-admin'];
         if (!in_array($role, $validRoles)) {
-            $this->warn("⚠ Rôle '$role' invalide. Utilisation de 'employee'");
+            $this->warn("[AVERTISSEMENT] Rôle '$role' invalide. Utilisation de 'employee'");
             $role = 'employee';
         }
 
@@ -74,17 +74,17 @@ class CreateUser extends Command
         $companies = Company::all();
 
         if ($companies->isEmpty()) {
-            $this->warn('⚠ Aucune entreprise en base. Création automatique...');
+            $this->warn('[AVERTISSEMENT] Aucune entreprise en base. Création automatique...');
             $company = Company::create([
                 'name' => 'Entreprise ' . now()->format('YmdHis'),
                 'slug' => 'entreprise-' . now()->format('ymdhis'),
                 'currency' => 'XOF',
                 'timezone' => 'Africa/Abidjan',
             ]);
-            $this->info("✓ Entreprise créée : {$company->name}");
+            $this->info("[OK] Entreprise créée : {$company->name}");
         } elseif ($companies->count() === 1) {
             $company = $companies->first();
-            $this->info("✓ Entreprise : {$company->name}");
+            $this->info("[OK] Entreprise : {$company->name}");
         } else {
             $this->info('Entreprises disponibles :');
             $companies->each(fn($c) => $this->line("  [{$c->id}] {$c->name}"));
@@ -112,7 +112,7 @@ class CreateUser extends Command
         // Afficher le résultat
         $this->newLine();
         $this->info('═══════════════════════════════════════');
-        $this->info('  ✅ COMPTE CRÉÉ AVEC SUCCÈS');
+        $this->info('  [OK] COMPTE CRÉÉ AVEC SUCCÈS');
         $this->info('═══════════════════════════════════════');
         $this->line("  Email    : <fg=cyan>$email</>");
         $this->line("  Nom      : $name");

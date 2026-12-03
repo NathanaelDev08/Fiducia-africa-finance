@@ -45,7 +45,7 @@ export default function ForcePasswordChange() {
 
                     <form onSubmit={submit} className="p-6 space-y-4">
                         <div className="bg-amber-50 border border-amber-200 rounded-lg p-3 text-sm text-amber-800">
-                            <strong>⚠️ Sécurité :</strong> Pour protéger votre compte, vous devez définir un nouveau mot de passe personnel.
+                            <strong>Sécurité :</strong> Pour protéger votre compte, vous devez définir un nouveau mot de passe personnel.
                         </div>
 
                         <div>
@@ -101,7 +101,7 @@ export default function ForcePasswordChange() {
                         </label>
 
                         <div className="bg-blue-50 border border-blue-200 rounded-lg p-3 text-xs text-blue-800">
-                            <strong>📋 Règles :</strong>
+                            <strong> Règles :</strong>
                             <ul className="mt-1 list-disc list-inside space-y-0.5">
                                 <li className={data.password.length >= 8 ? 'text-green-700' : ''}>Au moins 8 caractères</li>
                                 <li className={/[A-Z]/.test(data.password) && /[a-z]/.test(data.password) ? 'text-green-700' : ''}>Majuscules et minuscules</li>
@@ -115,7 +115,7 @@ export default function ForcePasswordChange() {
                             disabled={processing || strength < 3}
                             className="w-full bg-blue-600 text-white py-2.5 rounded-lg font-medium hover:bg-blue-700 disabled:opacity-50 disabled:cursor-not-allowed transition"
                         >
-                            {processing ? 'Modification...' : '✓ Valider et accéder à mon compte'}
+                            {processing ? 'Modification...' : 'Valider et accéder à mon compte'}
                         </button>
                     </form>
                 </div>

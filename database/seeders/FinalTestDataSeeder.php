@@ -49,7 +49,7 @@ class FinalTestDataSeeder extends Seeder
             if (in_array('updated_at', $cols)) $row['updated_at'] = now();
             return DB::table($table)->insertGetId($row);
         } catch (\Throwable $e) {
-            echo "  ✗ {$table} {$label} : " . substr($e->getMessage(), 0, 150) . "\n";
+            echo "  [ERREUR] {$table} {$label} : " . substr($e->getMessage(), 0, 150) . "\n";
             return null;
         }
     }
@@ -66,7 +66,7 @@ class FinalTestDataSeeder extends Seeder
     // ═══════════ 1. CONTRATS (salaire de chaque employé) ═══════════
     protected function seedContracts(): void
     {
-        if (!$this->hasTable('employee_contracts')) { echo "⚠ employee_contracts absente\n"; return; }
+        if (!$this->hasTable('employee_contracts')) { echo "[AVERTISSEMENT] employee_contracts absente\n"; return; }
 
         $contractTypeId = null;
         if ($this->hasTable('contract_types')) {
@@ -111,13 +111,13 @@ class FinalTestDataSeeder extends Seeder
 
             if ($this->ins('employee_contracts', $data, $emp->matricule ?? '')) $created++;
         }
-        echo "📝 Contrats : {$created} créés, {$updated} complétés\n";
+        echo " Contrats : {$created} créés, {$updated} complétés\n";
     }
 
     // ═══════════ 2. PAIE (période + bulletins + rubriques) ═══════════
     protected function seedPayroll(): void
     {
-        if (!$this->hasTable('pay_runs') || !$this->hasTable('payslips')) { echo "⚠ tables paie absentes\n"; return; }
+        if (!$this->hasTable('pay_runs') || !$this->hasTable('payslips')) { echo "[AVERTISSEMENT] tables paie absentes\n"; return; }
 
         $periodStart = now()->startOfMonth();
         $periodEnd = now()->endOfMonth();
@@ -138,7 +138,7 @@ class FinalTestDataSeeder extends Seeder
                 'status' => 'calculated',
                 'is_locked' => false,
             ]);
-            if (!$runId) { echo "⚠ Période de paie impossible\n"; return; }
+            if (!$runId) { echo "[AVERTISSEMENT] Période de paie impossible\n"; return; }
         } else {
             $runId = $run->id;
         }
@@ -216,13 +216,13 @@ class FinalTestDataSeeder extends Seeder
             $created++;
         }
 
-        echo "📅 Période : {$reference} | 📄 Bulletins : {$created}\n";
+        echo " Période : {$reference} |  Bulletins : {$created}\n";
     }
 
     // ═══════════ 3. CLIENTS ═══════════
     protected function seedClients(): void
     {
-        if (!$this->hasTable('clients')) { echo "⚠ clients absente\n"; return; }
+        if (!$this->hasTable('clients')) { echo "[AVERTISSEMENT] clients absente\n"; return; }
 
         $clients = [
             ['code' => 'CLI-001', 'name' => 'SOCIÉTÉ IVOIRIENNE DE DISTRIBUTION', 'contact_name' => 'K. Séka', 'email' => 'contact@sid-ci.com', 'phone' => '+225 27 20 21 22 23', 'tax_number' => 'CI-2019-A-1234', 'account_number' => '411100', 'payment_terms' => 30],
@@ -238,17 +238,17 @@ class FinalTestDataSeeder extends Seeder
             } catch (\Throwable $e) {}
             if ($this->ins('clients', array_merge($cl, ['is_active' => true]))) $created++;
         }
-        echo "🤝 Clients : {$created}\n";
+        echo " Clients : {$created}\n";
     }
 
     // ═══════════ 4. FACTURES DE VENTE ═══════════
     protected function seedSalesInvoices(): void
     {
-        if (!$this->hasTable('sales_invoices')) { echo "⚠ sales_invoices absente\n"; return; }
+        if (!$this->hasTable('sales_invoices')) { echo "[AVERTISSEMENT] sales_invoices absente\n"; return; }
 
         $clients = collect();
         try { $clients = DB::table('clients')->where('company_id', $this->company->id)->get(); } catch (\Throwable $e) {}
-        if ($clients->isEmpty()) { echo "⚠ Aucun client\n"; return; }
+        if ($clients->isEmpty()) { echo "[AVERTISSEMENT] Aucun client\n"; return; }
 
         $year = now()->format('Y');
         $invoices = [
@@ -283,13 +283,13 @@ class FinalTestDataSeeder extends Seeder
             ], $inv['reference']);
             if ($id) $created++;
         }
-        echo "🧾 Factures de vente : {$created}\n";
+        echo " Factures de vente : {$created}\n";
     }
 
     // ═══════════ 5. FOURNISSEURS ═══════════
     protected function seedSuppliers(): void
     {
-        if (!$this->hasTable('suppliers')) { echo "⚠ suppliers absente\n"; return; }
+        if (!$this->hasTable('suppliers')) { echo "[AVERTISSEMENT] suppliers absente\n"; return; }
 
         $suppliers = [
             ['code' => 'SUP-001', 'name' => 'FOURNITURES BUREAU PLUS', 'contact_name' => 'S. Brou', 'email' => 'contact@fbplus.ci', 'phone' => '+225 27 22 44 55 66', 'tax_number' => 'CI-2016-E-7890', 'account_number' => '401100'],
@@ -304,17 +304,17 @@ class FinalTestDataSeeder extends Seeder
             } catch (\Throwable $e) {}
             if ($this->ins('suppliers', $s)) $created++;
         }
-        echo "🏭 Fournisseurs : {$created}\n";
+        echo " Fournisseurs : {$created}\n";
     }
 
     // ═══════════ 6. FACTURES D'ACHAT ═══════════
     protected function seedPurchaseInvoices(): void
     {
-        if (!$this->hasTable('purchase_invoices')) { echo "⚠ purchase_invoices absente\n"; return; }
+        if (!$this->hasTable('purchase_invoices')) { echo "[AVERTISSEMENT] purchase_invoices absente\n"; return; }
 
         $suppliers = collect();
         try { $suppliers = DB::table('suppliers')->where('company_id', $this->company->id)->get(); } catch (\Throwable $e) {}
-        if ($suppliers->isEmpty()) { echo "⚠ Aucun fournisseur\n"; return; }
+        if ($suppliers->isEmpty()) { echo "[AVERTISSEMENT] Aucun fournisseur\n"; return; }
 
         $year = now()->format('Y');
         $invoices = [
@@ -349,13 +349,13 @@ class FinalTestDataSeeder extends Seeder
             ], $inv['reference']);
             if ($id) $created++;
         }
-        echo "📥 Factures d'achat : {$created}\n";
+        echo " Factures d'achat : {$created}\n";
     }
 
     // ═══════════ RÉCAPITULATIF ═══════════
     protected function summary(): void
     {
-        echo "📊 RÉCAPITULATIF FINAL :\n\n";
+        echo " RÉCAPITULATIF FINAL :\n\n";
         foreach (['employee_contracts', 'pay_runs', 'payslips', 'payslip_items', 'clients', 'sales_invoices', 'suppliers', 'purchase_invoices'] as $t) {
             if ($this->hasTable($t)) {
                 try {
@@ -364,6 +364,6 @@ class FinalTestDataSeeder extends Seeder
                 } catch (\Throwable $e) {}
             }
         }
-        echo "\n✅ TERMINÉ !\n";
+        echo "\n[OK] TERMINÉ !\n";
     }
 }

@@ -1,5 +1,6 @@
 import ErpLayout from '@/Layouts/ErpLayout';
 import { Head, Link, router, useForm, usePage } from '@inertiajs/react';
+import SummaryCard from '@/Components/SummaryCard';
 
 interface Plan { id: number; name: string; slug: string; max_users: number; max_employees: number; price: number; trial_days: number; }
 interface Subscription { id: number; plan_id: number; status: string; starts_at: string; ends_at: string | null; trial_ends_at: string | null; plan: Plan; }
@@ -37,7 +38,7 @@ export default function Show({ company, stats, subscription, plans }: { company:
                 <div className="mb-6 flex items-start justify-between gap-4 flex-wrap">
                     <div>
                         <h1 className="text-2xl font-bold flex items-center gap-3">
-                            🏢 {company.name}
+                             {company.name}
                             <span className={`rounded-full px-3 py-1 text-xs font-semibold ${company.is_active ? 'bg-green-100 text-green-800' : 'bg-red-100 text-red-800'}`}>
                                 {company.is_active ? 'Active' : 'Suspendue'}
                             </span>
@@ -45,8 +46,8 @@ export default function Show({ company, stats, subscription, plans }: { company:
                         <p className="text-sm text-gray-500 mt-1">{company.short_name || company.slug}</p>
                     </div>
                     <div className="flex gap-2">
-                        <Link href={`/super-admin/companies/${company.id}/edit`} className="rounded border border-gray-300 bg-white px-4 py-2 text-sm hover:bg-gray-50">
-                            ✏️ Éditer
+                        <Link href={`/super-admin/companies/${company.id}/edit`} className="crud-action-button">
+                             Éditer
                         </Link>
                         <button onClick={toggleActive} className={`rounded px-4 py-2 text-sm text-white ${company.is_active ? 'bg-orange-600 hover:bg-orange-700' : 'bg-green-600 hover:bg-green-700'}`}>
                             {company.is_active ? 'Suspendre' : 'Réactiver'}
@@ -54,14 +55,14 @@ export default function Show({ company, stats, subscription, plans }: { company:
                     </div>
                 </div>
 
-                {flash?.success && <div className="mb-6 p-3 rounded bg-green-50 border border-green-200 text-green-800 text-sm">✓ {flash.success}</div>}
-                {flash?.error && <div className="mb-6 p-3 rounded bg-red-50 border border-red-200 text-red-800 text-sm">✗ {flash.error}</div>}
+                {flash?.success && <div className="mb-6 p-3 rounded bg-green-50 border border-green-200 text-green-800 text-sm">{flash.success}</div>}
+                {flash?.error && <div className="mb-6 p-3 rounded bg-red-50 border border-red-200 text-red-800 text-sm">{flash.error}</div>}
 
                 <div className="grid grid-cols-2 md:grid-cols-4 gap-4 mb-6">
-                    <StatCard label="Employés" value={stats.employees} />
-                    <StatCard label="Bulletins de paie" value={stats.payslips} />
-                    <StatCard label="Clients" value={stats.clients} />
-                    <StatCard label="Factures" value={stats.invoices} />
+                    <SummaryCard label="Employés" value={stats.employees} />
+                    <SummaryCard label="Bulletins de paie" value={stats.payslips} />
+                    <SummaryCard label="Clients" value={stats.clients} />
+                    <SummaryCard label="Factures" value={stats.invoices} />
                 </div>
 
                 <div className="grid md:grid-cols-2 gap-6 mb-6">
@@ -109,15 +110,6 @@ export default function Show({ company, stats, subscription, plans }: { company:
                 </div>
             </div>
         </ErpLayout>
-    );
-}
-
-function StatCard({ label, value }: { label: string; value: number }) {
-    return (
-        <div className="bg-white rounded-lg shadow-sm border p-4">
-            <p className="text-xs text-gray-500 uppercase">{label}</p>
-            <p className="text-2xl font-bold text-gray-900">{value}</p>
-        </div>
     );
 }
 

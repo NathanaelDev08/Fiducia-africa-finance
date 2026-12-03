@@ -47,18 +47,18 @@ return new class extends Migration
 
         if (DB::table('system_modules')->count() === 0) {
             $mods = [
-                ['code' => 'dashboard', 'name' => 'Tableau de bord', 'icon' => '🏠', 'route' => '/dashboard', 'is_base_module' => true, 'display_order' => 1],
-                ['code' => 'accounting', 'name' => 'Comptabilité', 'icon' => '📒', 'route' => '/accounting', 'display_order' => 10],
-                ['code' => 'hr', 'name' => 'Ressources Humaines', 'icon' => '👥', 'route' => '/hr/employees', 'display_order' => 20],
-                ['code' => 'payroll', 'name' => 'Paie', 'icon' => '💰', 'route' => '/payroll', 'display_order' => 30],
-                ['code' => 'tax', 'name' => 'Fiscalité', 'icon' => '📋', 'route' => '/tax', 'display_order' => 40],
-                ['code' => 'reporting', 'name' => 'Rapports', 'icon' => '📈', 'route' => '/reporting', 'display_order' => 50],
-                ['code' => 'purchasing', 'name' => 'Achats', 'icon' => '🛒', 'route' => '/purchasing', 'display_order' => 60],
-                ['code' => 'sales', 'name' => 'Ventes', 'icon' => '🛍️', 'route' => '/sales', 'display_order' => 70],
-                ['code' => 'assets', 'name' => 'Immobilisations', 'icon' => '📦', 'route' => '/assets', 'display_order' => 80],
-                ['code' => 'treasury', 'name' => 'Trésorerie', 'icon' => '🏦', 'route' => '/treasury', 'display_order' => 90],
-                ['code' => 'cash', 'name' => 'Caisse', 'icon' => '💰', 'route' => '/caisse', 'display_order' => 95],
-                ['code' => 'settings', 'name' => 'Paramétrage', 'icon' => '⚙️', 'route' => '/parametrage', 'display_order' => 100],
+                ['code' => 'dashboard', 'name' => 'Tableau de bord', 'icon' => null, 'route' => '/dashboard', 'is_base_module' => true, 'display_order' => 1],
+                ['code' => 'accounting', 'name' => 'Comptabilité', 'icon' => null, 'route' => '/accounting', 'display_order' => 10],
+                ['code' => 'hr', 'name' => 'Ressources Humaines', 'icon' => null, 'route' => '/hr/employees', 'display_order' => 20],
+                ['code' => 'payroll', 'name' => 'Paie', 'icon' => null, 'route' => '/payroll', 'display_order' => 30],
+                ['code' => 'tax', 'name' => 'Fiscalité', 'icon' => null, 'route' => '/tax', 'display_order' => 40],
+                ['code' => 'reporting', 'name' => 'Rapports', 'icon' => null, 'route' => '/reporting', 'display_order' => 50],
+                ['code' => 'purchasing', 'name' => 'Achats', 'icon' => null, 'route' => '/purchasing', 'display_order' => 60],
+                ['code' => 'sales', 'name' => 'Ventes', 'icon' => null, 'route' => '/sales', 'display_order' => 70],
+                ['code' => 'assets', 'name' => 'Immobilisations', 'icon' => null, 'route' => '/assets', 'display_order' => 80],
+                ['code' => 'treasury', 'name' => 'Trésorerie', 'icon' => null, 'route' => '/treasury', 'display_order' => 90],
+                ['code' => 'cash', 'name' => 'Caisse', 'icon' => null, 'route' => '/caisse', 'display_order' => 95],
+                ['code' => 'settings', 'name' => 'Paramétrage', 'icon' => null, 'route' => '/parametrage', 'display_order' => 100],
             ];
             foreach ($mods as $m) {
                 DB::table('system_modules')->insert(array_merge($m, ['created_at' => now(), 'updated_at' => now()]));

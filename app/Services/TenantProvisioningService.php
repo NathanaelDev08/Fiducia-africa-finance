@@ -3,9 +3,7 @@
 namespace App\Services;
 
 use App\Models\Company;
-use App\Models\User;
 use Illuminate\Support\Facades\DB;
-use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Str;
 
 class TenantProvisioningService
@@ -35,62 +33,6 @@ class TenantProvisioningService
             $this->setupDefaults($company);
 
             return $company;
-        });
-    }
-
-    /**
-     * Créer un utilisateur et l'attacher à une entreprise
-     */
-    public function createUser(array $data): User
-    {
-        return DB::transaction(function () use ($data) {
-            $user = User::updateOrCreate(
-                ['email' => $data['email']],
-                [
-                    'name' => $data['name'],
-                    'password' => Hash::make($data['password']),
-                    'email_verified_at' => now(),
-                    'must_change_password' => true,
-                    'is_active' => true,
-                ]
-            );
-
-            if (!empty($data['company_id'])) {
-                $user->companies()->syncWithoutDetaching([
-                    $data['company_id'] => [
-                        'role' => $data['role'] ?? 'employee',
-                        'is_active' => true,
-                    ]
-                ]);
-            }
-
-            // Assigner le rôle Spatie
-            $roleName = $data['role'] ?? 'employee';
-            if (class_exists(\Spatie\Permission\Models\Role::class)) {
-                $role = \Spatie\Permission\Models\Role::firstOrCreate([
-                    'name' => $roleName,
-                    'guard_name' => 'web',
-                ]);
-                $user->syncRoles([$role]);
-            }
-
-            // Modules accessibles, d'après le gabarit du rôle (sinon l'utilisateur
-            // reste bloqué par CheckModuleAccess malgré son rôle Spatie).
-            $templates = DB::table('role_module_templates')->where('role_name', $roleName)->get();
-            $sync = [];
-            foreach ($templates as $t) {
-                $sync[$t->system_module_id] = [
-                    'can_view' => (bool) $t->can_view,
-                    'can_create' => (bool) $t->can_create,
-                    'can_edit' => (bool) $t->can_edit,
-                    'can_delete' => (bool) $t->can_delete,
-                ];
-            }
-            if (!empty($sync)) {
-                $user->modules()->sync($sync);
-            }
-
-            return $user;
         });
     }
 

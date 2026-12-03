@@ -22,7 +22,7 @@ export default function Edit({ mustVerifyEmail, status }: PageProps<{ mustVerify
                             <h1 className="text-2xl font-bold text-gray-900 dark:text-gray-100">Mon Profil</h1>
                         </div>
                         <p className="text-sm text-gray-500 dark:text-gray-400">
-                            Gérez vos informations personnelles, votre mot de passe et vos préférences.
+                            Modifiez vos coordonnées et le mot de passe de votre compte.
                         </p>
                     </div>
 

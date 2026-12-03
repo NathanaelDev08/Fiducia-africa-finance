@@ -14,21 +14,18 @@ interface TabsProps {
 
 export default function Tabs({ tabs }: TabsProps) {
     return (
-        <div className="mb-6 border-b border-gray-200 dark:border-gray-700">
-            <nav className="-mb-px flex space-x-8 overflow-x-auto">
+        <div className="subtab-bar mb-6">
+            <nav className="subtab-nav" aria-label="Navigation secondaire">
                 {tabs.map((tab, index) => {
                     const Icon = tab.icon;
                     return (
                         <Link
                             key={index}
                             href={tab.href}
-                            className={`flex items-center whitespace-nowrap border-b-2 py-4 px-1 text-sm font-medium transition ${
-                                tab.active
-                                    ? 'border-indigo-500 text-indigo-600 dark:border-indigo-400 dark:text-indigo-400'
-                                    : 'border-transparent text-gray-500 hover:border-gray-300 hover:text-gray-700 dark:text-gray-400 dark:hover:border-gray-600 dark:hover:text-gray-300'
-                            }`}
+                            aria-current={tab.active ? 'page' : undefined}
+                            className={`subtab ${tab.active ? 'subtab-active' : 'subtab-inactive'}`}
                         >
-                            {Icon && <Icon className="mr-2 h-4 w-4" />}
+                            {Icon && <Icon aria-hidden="true" className="mr-2 h-4 w-4" />}
                             {tab.label}
                         </Link>
                     );

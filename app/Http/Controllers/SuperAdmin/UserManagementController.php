@@ -8,12 +8,15 @@ use App\Models\SystemModule;
 use App\Models\User;
 use App\Services\UserProvisioningService;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Password;
+use Illuminate\Validation\Rule;
 use Inertia\Inertia;
 
 class UserManagementController extends Controller
 {
     public const ROLES = [
-        'admin-company' => 'Administrateur d\'entreprise',
+        'admin-company' => 'Administrateur d’entreprise',
         'accountant' => 'Comptable',
         'hr-manager' => 'Responsable RH',
         'payroll-manager' => 'Gestionnaire de Paie',
@@ -24,15 +27,27 @@ class UserManagementController extends Controller
         'employee' => 'Employé',
     ];
 
-    public function __construct(private UserProvisioningService $service)
-    {
-        // L'autorisation est gérée par le middleware 'super.admin' sur les routes
-    }
+    private const COMPANY_ROLES = [
+        'accountant',
+        'hr-manager',
+        'payroll-manager',
+        'tax-manager',
+        'commercial',
+        'auditor',
+        'manager',
+        'employee',
+    ];
+
+    public function __construct(private UserProvisioningService $service) {}
 
     public function index()
     {
         return Inertia::render('SuperAdmin/Users/Index', [
-            'users' => User::with(['companies', 'modules'])->latest()->get(),
+            'users' => User::query()
+                ->select('users.*', 'users.is_active as account_is_active')
+                ->with(['companies', 'modules'])
+                ->latest()
+                ->get(),
             'companies' => Company::where('is_active', true)->get(['id', 'name']),
             'modules' => SystemModule::where('is_active', true)->orderBy('display_order')->get(),
             'roles' => self::ROLES,
@@ -50,51 +65,162 @@ class UserManagementController extends Controller
 
     public function store(Request $request)
     {
-        $v = $request->validate([
-            'name' => 'required|string|max:255',
-            'email' => 'required|email|unique:users,email',
-            'company_id' => 'required|exists:companies,id',
-            'role' => 'required|string',
-            'modules' => 'required|array|min:1',
-            'module_permissions' => 'sometimes|array',
-            'module_permissions.*.module_id' => 'required_with:module_permissions|integer',
-            'module_permissions.*.can_view' => 'sometimes|boolean',
-            'module_permissions.*.can_create' => 'sometimes|boolean',
-            'module_permissions.*.can_edit' => 'sometimes|boolean',
-            'module_permissions.*.can_delete' => 'sometimes|boolean',
-        ]);
+        $validated = $request->validate($this->userRules(true));
+        $result = $this->service->createUser($validated, $request->user());
 
-        $user = $request->user();
-        if (! $user->isSuperAdmin() && in_array($v['role'], ['super-admin', 'admin-company', 'admin'], true)) {
-            abort(403, 'Seul le super-admin principal peut créer un compte administrateur système.');
-        }
+        return back()->with(
+            $result['email_sent'] ? 'success' : 'error',
+            $result['email_sent']
+                ? "Utilisateur créé. Le lien d’activation a été envoyé à {$result['user']->email}."
+                : "Utilisateur créé, mais le lien d’activation n’a pas pu être envoyé à {$result['user']->email}. Renvoyez l’invitation après avoir vérifié la configuration e-mail.",
+        );
+    }
 
-        $r = $this->service->createUser($v, $user);
+    public function storeForCompany(Request $request)
+    {
+        $company = $this->activeCompany($request);
+        $this->authorizeCompanyAdmin($request->user(), $company);
+        $validated = $request->validate($this->userRules(false));
+        $validated['company_id'] = $company->id;
 
-        $msg = $r['email_sent']
-            ? "Utilisateur créé. Email envoyé à {$r['user']->email}."
-            : "Email non envoyé. MDP temporaire : {$r['temp_password']}";
+        $result = $this->service->createUser($validated, $request->user());
 
-        return redirect()->back()->with('success', $msg);
+        return back()->with(
+            $result['email_sent'] ? 'success' : 'error',
+            $result['email_sent']
+                ? "Utilisateur créé. Le lien d’activation a été envoyé à {$result['user']->email}."
+                : "Utilisateur créé, mais le lien d’activation n’a pas pu être envoyé. Vérifiez la configuration e-mail puis renvoyez l’invitation.",
+        );
+    }
+
+    public function resendActivation(User $user)
+    {
+        abort_if($user->email_verified_at, 409, 'Ce compte est déjà activé.');
+
+        $sent = $this->service->resendInvitation($user, request()->user()->name);
+
+        return back()->with(
+            $sent ? 'success' : 'error',
+            $sent ? "Invitation renvoyée à {$user->email}." : 'L’invitation n’a pas pu être envoyée. Vérifiez la configuration e-mail.',
+        );
+    }
+
+    public function resendActivationForCompany(Request $request, User $user)
+    {
+        $company = $this->activeCompany($request);
+        $this->authorizeCompanyAdmin($request->user(), $company);
+        $this->assertCompanyMember($user, $company);
+        abort_if($user->email_verified_at, 409, 'Ce compte est déjà activé.');
+
+        $sent = $this->service->resendInvitation($user, $request->user()->name);
+
+        return back()->with(
+            $sent ? 'success' : 'error',
+            $sent ? "Invitation renvoyée à {$user->email}." : 'L’invitation n’a pas pu être envoyée. Vérifiez la configuration e-mail.',
+        );
     }
 
     public function resetPassword(User $user)
     {
-        $r = $this->service->createUser([
-            'name' => $user->name,
-            'email' => $user->email,
-            'company_id' => $user->companies->first()?->id,
-            'role' => $user->getRoleNames()->first() ?? 'employee',
-            'modules' => $user->modules->pluck('id')->toArray(),
-        ], request()->user());
+        return $this->sendPasswordReset($user);
+    }
 
-        return redirect()->back()->with('success',
-            $r['email_sent'] ? 'MDP réinitialisé et envoyé.' : "MDP temporaire : {$r['temp_password']}");
+    public function resetPasswordForCompany(Request $request, User $user)
+    {
+        $company = $this->activeCompany($request);
+        $this->authorizeCompanyAdmin($request->user(), $company);
+        $this->assertCompanyMember($user, $company);
+
+        return $this->sendPasswordReset($user);
     }
 
     public function toggle(User $user)
     {
-        $user->update(['is_active' => !$user->is_active]);
-        return redirect()->back()->with('success', 'Statut mis à jour.');
+        $user->update(['is_active' => ! $user->is_active]);
+
+        return back()->with('success', 'Statut du compte mis à jour.');
+    }
+
+    public function toggleForCompany(Request $request, User $user)
+    {
+        $company = $this->activeCompany($request);
+        $this->authorizeCompanyAdmin($request->user(), $company);
+        $this->assertCompanyMember($user, $company);
+
+        $membership = DB::table('company_user')
+            ->where('company_id', $company->id)
+            ->where('user_id', $user->id)
+            ->first();
+
+        abort_unless($membership, 404);
+        $active = ! (bool) $membership->is_active;
+
+        DB::table('company_user')
+            ->where('company_id', $company->id)
+            ->where('user_id', $user->id)
+            ->update(['is_active' => $active, 'updated_at' => now()]);
+
+        return back()->with('success', $active ? 'Accès réactivé pour cette entreprise.' : 'Accès suspendu pour cette entreprise.');
+    }
+
+    private function userRules(bool $includeCompany): array
+    {
+        return [
+            'name' => ['required', 'string', 'max:255'],
+            'email' => ['required', 'email', 'max:255', 'unique:users,email'],
+            'company_id' => $includeCompany ? ['required', 'exists:companies,id'] : ['prohibited'],
+            'role' => ['required', 'string', Rule::in($includeCompany ? array_keys(self::ROLES) : self::COMPANY_ROLES)],
+            'modules' => ['required', 'array', 'min:1'],
+            'modules.*' => ['required', 'integer', 'distinct', 'exists:system_modules,id'],
+            'module_permissions' => ['sometimes', 'array'],
+            'module_permissions.*.module_id' => ['required_with:module_permissions', 'integer', 'distinct', 'exists:system_modules,id'],
+            'module_permissions.*.can_view' => ['sometimes', 'boolean'],
+            'module_permissions.*.can_create' => ['sometimes', 'boolean'],
+            'module_permissions.*.can_edit' => ['sometimes', 'boolean'],
+            'module_permissions.*.can_delete' => ['sometimes', 'boolean'],
+        ];
+    }
+
+    private function activeCompany(Request $request): Company
+    {
+        $company = $request->attributes->get('company');
+        abort_unless($company instanceof Company, 409, 'Aucune entreprise active n’est sélectionnée.');
+
+        return $company;
+    }
+
+    private function authorizeCompanyAdmin(User $actor, Company $company): void
+    {
+        if ($actor->isSuperAdmin()) {
+            return;
+        }
+
+        $isAdmin = $actor->companies()
+            ->where('companies.id', $company->id)
+            ->wherePivot('is_active', true)
+            ->wherePivotIn('role', ['admin', 'admin-company'])
+            ->exists();
+
+        abort_unless($isAdmin, 403, 'Action réservée à l’administrateur de cette entreprise.');
+    }
+
+    private function assertCompanyMember(User $user, Company $company): void
+    {
+        abort_unless(
+            $user->companies()->where('companies.id', $company->id)->exists(),
+            404,
+        );
+    }
+
+    private function sendPasswordReset(User $user)
+    {
+        $status = Password::sendResetLink(['email' => $user->email]);
+
+        return back()->with(
+            $status === Password::RESET_LINK_SENT ? 'success' : 'error',
+            $status === Password::RESET_LINK_SENT
+                ? "Un lien de réinitialisation a été envoyé à {$user->email}."
+                : 'Le lien de réinitialisation n’a pas pu être envoyé. Vérifiez la configuration e-mail.',
+        );
     }
 }

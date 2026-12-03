@@ -20,6 +20,9 @@ class CompanyController extends Controller
     {
         $companies = $request->user()
             ->companies()
+            ->wherePivot('is_active', true)
+            ->where('companies.is_active', true)
+            ->where('companies.is_blocked', false)
             ->orderBy('companies.name')
             ->get();
 
@@ -33,13 +36,15 @@ class CompanyController extends Controller
         $user = $request->user();
 
         abort_unless(
-            $user->companies()->where('companies.id', $company->id)->exists(),
+            $company->is_active
+                && ! $company->is_blocked
+                && $user->companies()
+                    ->wherePivot('is_active', true)
+                    ->where('companies.is_active', true)
+                    ->where('companies.id', $company->id)
+                    ->exists(),
             403
         );
-
-        if (! $company->is_active) {
-            abort(403, 'Cette entreprise est inactive.');
-        }
 
         session(['active_company_id' => $company->id]);
 

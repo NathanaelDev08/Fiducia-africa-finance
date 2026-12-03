@@ -14,12 +14,14 @@ return Application::configure(basePath: dirname(__DIR__))
         $middleware->append(\App\Http\Middleware\SecurityHeaders::class);
 
         $middleware->web(append: [
+            \App\Http\Middleware\EnsureSupportSession::class,
             \App\Http\Middleware\HandleInertiaRequests::class,
             \App\Http\Middleware\EnsurePasswordChanged::class,
             \App\Http\Middleware\SetActiveCompany::class,
             \App\Http\Middleware\EnforceCompanyBlock::class,
             \App\Http\Middleware\TrackActivity::class,
             \App\Http\Middleware\TrackSession::class,
+            \App\Http\Middleware\EnsureFirstLoginOtp::class,
         ]);
 
         $middleware->alias([
@@ -28,6 +30,7 @@ return Application::configure(basePath: dirname(__DIR__))
             'set_active_company' => \App\Http\Middleware\SetActiveCompany::class,
             'company.required' => \App\Http\Middleware\EnsureCompanyActive::class,
             'role' => \App\Http\Middleware\CheckRole::class,
+            'support.account' => \App\Http\Middleware\EnsureSupportAccount::class,
         ]);
     })
     ->withExceptions(function (Exceptions $exceptions) {

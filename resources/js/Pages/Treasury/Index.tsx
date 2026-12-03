@@ -3,6 +3,7 @@ import { Head, router } from '@inertiajs/react';
 import { useState, useEffect } from 'react';
 import ViewSwitcher, { ViewMode } from '@/Components/ViewSwitcher';
 import KanbanBoard from '@/Components/KanbanBoard';
+import TabBar from '@/Components/TabBar';
 
 interface Statement { id:number; account:string; period_start:string; period_end:string; opening_balance:number; closing_balance:number; status:string; lines_count:number; matched_count:number; }
 interface Line { id:number; transaction_date:string; reference:string|null; description:string|null; debit:number; credit:number; net:number; status:string; is_matched:boolean; }
@@ -23,15 +24,14 @@ export default function Index(p: Readonly<Props>){
     <ErpLayout>
       <Head title="Trésorerie"/>
       <div className="py-6"><div className="px-4 mx-auto max-w-7xl sm:px-6 lg:px-8">
-        <div className="mb-6"><h1 className="text-2xl font-bold text-gray-900">🏦 Trésorerie</h1>
+        <div className="mb-6"><h1 className="text-2xl font-bold text-gray-900"> Trésorerie</h1>
         <p className="mt-1 text-sm text-gray-500">Rapprochement bancaire : relevé ↔ écritures 521</p></div>
-        <div className="bg-white border-b rounded-t-lg shadow-sm"><nav className="flex">
-          {([{key:'statements',label:'Relevés',icon:'🏦'},{key:'reconciliation',label:'Rapprochement',icon:'🔗'},{key:'cash',label:'Caisse',icon:'💰'}] as {key:TabKey;label:string;icon:string}[]).map(t=>{const a=tab===t.key;return(
-            <button type="button" key={t.key} onClick={()=>setTab(t.key)} className={'relative flex-1 py-4 px-3 text-center text-sm font-medium hover:bg-gray-50 '+(a?'text-gray-900 font-semibold':'text-gray-500')}>
-              <span className="mr-1">{t.icon}</span>{t.label}
-              <span className={'absolute inset-x-0 bottom-0 h-0.5 '+(a?'bg-indigo-600':'bg-transparent')}/>
-            </button>);})}
-        </nav></div>
+        <TabBar
+          tabs={[{key:'statements',label:'Relevés'},{key:'reconciliation',label:'Rapprochement'},{key:'cash',label:'Caisse'}]}
+          activeKey={tab}
+          onChange={setTab}
+          ariaLabel="Navigation de la trésorerie"
+        />
         <div className="p-6 bg-white rounded-b-lg shadow-sm">
           {tab==='statements'&&<StatementsTab statements={p.statements} bankAccounts={p.bankAccounts}/>}
           {tab==='reconciliation'&&<ReconciliationTab selected={p.selected} lines={p.lines} unmatchedItems={p.unmatchedItems} statements={p.statements}/>}
@@ -66,8 +66,8 @@ function StatementsTab({statements,bankAccounts}: Readonly<{statements:Statement
           <td className="p-2 font-semibold text-center text-green-700">{s.matched_count}</td>
           <td className="p-2 text-center">{s.status==='reconciled'?<span className="px-2 py-1 text-xs font-semibold text-green-800 bg-green-100 rounded-full">Rapproché</span>:<span className="px-2 py-1 text-xs font-semibold text-yellow-800 bg-yellow-100 rounded-full">Brouillon</span>}</td>
           <td className="p-2 text-right">
-            <a href={route('treasury.index',{tab:'reconciliation',statement:s.id})} className="mr-3 text-xs text-indigo-600 hover:underline">🔗 Rapprocher</a>
-            <button type="button" onClick={()=>setDel(s)} className="text-xs text-red-600 hover:underline">🗑</button></td>
+            <a href={route('treasury.index',{tab:'reconciliation',statement:s.id})} className="mr-3 text-xs text-indigo-600 hover:underline"> Rapprocher</a>
+            <button type="button" onClick={()=>setDel(s)} className="text-xs text-red-600 hover:underline">Supprimer</button></td>
         </tr>))}</tbody></table></div>
     {modal&&<StatementModal bankAccounts={bankAccounts} onClose={()=>setModal(false)}/>}
     {del&&<ConfirmDelete label={'relevé '+del.account} onClose={()=>setDel(null)} onConfirm={()=>router.delete(route('treasury.destroy',del.id))}/>}
@@ -79,7 +79,7 @@ function StatementModal({bankAccounts,onClose}: Readonly<{bankAccounts:any[];onC
   const [end,setEnd]=useState(new Date().toISOString().slice(0,10));
   const [opening,setOpening]=useState(0);const [closing,setClosing]=useState(0);
   const submit=(e:React.FormEvent)=>{e.preventDefault();router.post(route('treasury.store'),{account_id:accountId||null,period_start:start,period_end:end,opening_balance:opening,closing_balance:closing},{onSuccess:onClose});};
-  return (<ModalShell title="➕ Relevé bancaire" onClose={onClose}><form onSubmit={submit} className="space-y-3">
+  return (<ModalShell title=" Relevé bancaire" onClose={onClose}><form onSubmit={submit} className="space-y-3">
     <div><label htmlFor="statement-account" className="block mb-1 text-sm font-medium text-gray-700">Compte banque</label>
       <select id="statement-account" value={accountId} onChange={e=>setAccountId(e.target.value)} className="w-full text-sm border-gray-300 rounded-md"><option value="">—</option>{bankAccounts.map((a:any)=><option key={a.id} value={a.id}>{a.number} - {a.name}</option>)}</select></div>
     <div className="grid grid-cols-2 gap-3">
@@ -108,7 +108,7 @@ function ReconciliationTab({selected,lines,unmatchedItems,statements}: Readonly<
         {statements.map(s=><option key={s.id} value={s.id}>{s.account} · {new Date(s.period_start).toLocaleDateString('fr-FR')} → {new Date(s.period_end).toLocaleDateString('fr-FR')}</option>)}
       </select>
       <button type="button" onClick={()=>setLineModal(true)} className="px-4 py-2 text-sm text-white bg-indigo-600 rounded-md hover:bg-indigo-700">+ Ligne</button>
-      <button type="button" onClick={()=>router.post(route('treasury.reconcile',selected.id))} disabled={unmatched>0} className="px-4 py-2 text-sm text-white bg-green-600 rounded-md hover:bg-green-700 disabled:opacity-50">✅ Rapprocher le relevé</button>
+      <button type="button" onClick={()=>router.post(route('treasury.reconcile',selected.id))} disabled={unmatched>0} className="px-4 py-2 text-sm text-white bg-green-600 rounded-md hover:bg-green-700 disabled:opacity-50"> Rapprocher le relevé</button>
       <div className="ml-auto text-sm text-gray-600">Débit {formatMoney(totalDebit)} · Crédit {formatMoney(totalCredit)} · <span className={unmatched>0?'text-yellow-700 font-semibold':'text-green-700 font-semibold'}>{unmatched} non rapprochée(s)</span></div>
     </div>
     {view==='list'?(
@@ -124,12 +124,12 @@ function ReconciliationTab({selected,lines,unmatchedItems,statements}: Readonly<
           <td className="p-2 font-mono text-xs">{l.reference||'—'}</td><td className="p-2 text-xs">{l.description||'—'}</td>
           <td className="p-2 font-mono text-right">{l.debit>0?formatMoney(l.debit):'—'}</td>
           <td className="p-2 font-mono text-right">{l.credit>0?formatMoney(l.credit):'—'}</td>
-          <td className="p-2 text-center">{l.is_matched?<span className="px-2 py-1 text-xs font-semibold text-green-800 bg-green-100 rounded-full">🔗 Rapprochée</span>:<span className="px-2 py-1 text-xs font-semibold text-yellow-800 bg-yellow-100 rounded-full">À rapprocher</span>}</td>
+          <td className="p-2 text-center">{l.is_matched?<span className="px-2 py-1 text-xs font-semibold text-green-800 bg-green-100 rounded-full"> Rapprochée</span>:<span className="px-2 py-1 text-xs font-semibold text-yellow-800 bg-yellow-100 rounded-full">À rapprocher</span>}</td>
           <td className="p-2 text-right">
             {l.is_matched
               ?<button type="button" onClick={()=>router.post(route('treasury.lines.unmatch',l.id))} className="mr-2 text-xs text-gray-600 hover:underline">Délier</button>
-              :<button type="button" onClick={()=>setMatchFor(l)} className="mr-2 text-xs text-indigo-600 hover:underline">🔗 Rapprocher</button>}
-            <button type="button" onClick={()=>router.delete(route('treasury.lines.destroy',l.id))} className="text-xs text-red-600 hover:underline">🗑</button>
+              :<button type="button" onClick={()=>setMatchFor(l)} className="mr-2 text-xs text-indigo-600 hover:underline"> Rapprocher</button>}
+            <button type="button" onClick={()=>router.delete(route('treasury.lines.destroy',l.id))} className="text-xs text-red-600 hover:underline">Supprimer</button>
           </td>
         </tr>))}</tbody></table></div>
     ):(
@@ -146,7 +146,7 @@ function ReconciliationTab({selected,lines,unmatchedItems,statements}: Readonly<
         <div className="rounded-lg border border-gray-200 bg-white p-3 shadow-sm">
           <div className="flex items-center justify-between">
             <span className="text-xs text-gray-500">{new Date(l.transaction_date).toLocaleDateString('fr-FR')}</span>
-            {l.is_matched?<span className="px-2 py-1 text-xs font-semibold text-green-800 bg-green-100 rounded-full">🔗 Rapprochée</span>:<span className="px-2 py-1 text-xs font-semibold text-yellow-800 bg-yellow-100 rounded-full">À rapprocher</span>}
+            {l.is_matched?<span className="px-2 py-1 text-xs font-semibold text-green-800 bg-green-100 rounded-full"> Rapprochée</span>:<span className="px-2 py-1 text-xs font-semibold text-yellow-800 bg-yellow-100 rounded-full">À rapprocher</span>}
           </div>
           {l.reference&&<div className="mt-1 font-mono text-xs">{l.reference}</div>}
           <div className="mt-1 text-sm text-gray-700">{l.description||'—'}</div>
@@ -157,8 +157,8 @@ function ReconciliationTab({selected,lines,unmatchedItems,statements}: Readonly<
           <div className="mt-3 flex gap-3 border-t border-gray-100 pt-2 text-xs">
             {l.is_matched
               ?<button type="button" onClick={()=>router.post(route('treasury.lines.unmatch',l.id))} className="text-gray-600 hover:underline">Délier</button>
-              :<button type="button" onClick={()=>setMatchFor(l)} className="text-indigo-600 hover:underline">🔗 Rapprocher</button>}
-            <button type="button" onClick={()=>router.delete(route('treasury.lines.destroy',l.id))} className="text-red-600 hover:underline">🗑 Supprimer</button>
+              :<button type="button" onClick={()=>setMatchFor(l)} className="text-indigo-600 hover:underline"> Rapprocher</button>}
+            <button type="button" onClick={()=>router.delete(route('treasury.lines.destroy',l.id))} className="text-red-600 hover:underline"> Supprimer</button>
           </div>
         </div>
       )}
@@ -277,7 +277,7 @@ function CashRegisterModal({ onClose, onSuccess }: Readonly<{ onClose: () => voi
   };
 
   return (
-    <ModalShell title="➕ Session de caisse" onClose={onClose}>
+    <ModalShell title=" Session de caisse" onClose={onClose}>
       <form onSubmit={submit} className="space-y-3">
         <div className="grid grid-cols-2 gap-3">
           <div>
@@ -327,7 +327,7 @@ function CashTransactionModal({ registerId, onClose, onSuccess }: Readonly<{ reg
   };
 
   return (
-    <ModalShell title="➕ Transaction de caisse" onClose={onClose}>
+    <ModalShell title=" Transaction de caisse" onClose={onClose}>
       <form onSubmit={submit} className="space-y-3">
         <div>
           <label htmlFor="cash-date" className="block mb-1 text-sm font-medium text-gray-700">Date *</label>
@@ -387,7 +387,7 @@ function LineModal({statementId,onClose}: Readonly<{statementId:number;onClose:(
   const [reference,setReference]=useState('');const [description,setDescription]=useState('');
   const [debit,setDebit]=useState(0);const [credit,setCredit]=useState(0);
   const submit=(e:React.FormEvent)=>{e.preventDefault();router.post(route('treasury.lines.store'),{bank_statement_id:statementId,transaction_date:date,reference,description,debit,credit},{onSuccess:onClose});};
-  return (<ModalShell title="➕ Ligne de relevé" onClose={onClose}><form onSubmit={submit} className="space-y-3">
+  return (<ModalShell title=" Ligne de relevé" onClose={onClose}><form onSubmit={submit} className="space-y-3">
     <div><label htmlFor="line-date" className="block mb-1 text-sm font-medium text-gray-700">Date *</label><input id="line-date" type="date" value={date} onChange={e=>setDate(e.target.value)} className="w-full text-sm border-gray-300 rounded-md" required/></div>
     <div className="grid grid-cols-2 gap-3"><Field label="Référence" htmlFor="line-reference"><input id="line-reference" value={reference} onChange={e=>setReference(e.target.value)} className="w-full text-sm border-gray-300 rounded-md"/></Field>
     <Field label="Description" htmlFor="line-description"><input id="line-description" value={description} onChange={e=>setDescription(e.target.value)} className="w-full text-sm border-gray-300 rounded-md"/></Field></div>
@@ -397,7 +397,7 @@ function LineModal({statementId,onClose}: Readonly<{statementId:number;onClose:(
 }
 function MatchModal({line,items,onClose}: Readonly<{line:Line;items:BankItem[];onClose:()=>void}>){
   const sorted=[...items].sort((a,b)=>Math.abs(Math.abs(a.net)-Math.abs(line.net))-Math.abs(Math.abs(b.net)-Math.abs(line.net)));
-  return (<ModalShell title={'🔗 Rapprocher la ligne du '+new Date(line.transaction_date).toLocaleDateString('fr-FR')} onClose={onClose}>
+  return (<ModalShell title={' Rapprocher la ligne du '+new Date(line.transaction_date).toLocaleDateString('fr-FR')} onClose={onClose}>
     <div className="space-y-2 overflow-y-auto max-h-96">
       {sorted.length===0&&<p className="text-sm text-gray-500">Aucune écriture 521 non rapprochée.</p>}
       {sorted.map(i=>{const match=Math.abs(Math.abs(i.net)-Math.abs(line.net))<0.01;return(
@@ -431,7 +431,7 @@ function ModalFooter({onClose}: Readonly<{onClose:()=>void}>){
 function ConfirmDelete({label,onClose,onConfirm}: Readonly<{label:string;onClose:()=>void;onConfirm:()=>void}>){
   return (<div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/50">
     <div className="w-full max-w-md bg-white rounded-lg shadow-2xl">
-      <div className="p-6"><h2 className="text-lg font-bold text-red-700">🗑 Supprimer ?</h2>
+      <div className="p-6"><h2 className="text-lg font-bold text-red-700"> Supprimer ?</h2>
       <p className="mt-2 text-sm text-gray-600">Confirmer la suppression de <strong>{label}</strong> ?</p></div>
       <div className="flex justify-end gap-3 p-5 border-t rounded-b-lg bg-gray-50">
         <button type="button" onClick={onClose} className="px-4 py-2 text-sm bg-white border border-gray-300 rounded-md">Annuler</button>

@@ -20,6 +20,9 @@ class EnsurePasswordChanged
             'profile.edit',
             'logout',
             'password.confirm',
+            'otp.challenge',
+            'otp.verify',
+            'otp.resend',
         ];
 
         $routeName = $request->route()?->getName();
@@ -35,7 +38,8 @@ class EnsurePasswordChanged
         }
 
         // Enregistrer first_login_at si premier accès
-        if (is_null($user->first_login_at)) {
+        if (is_null($user->first_login_at)
+            && (! $user->first_login_otp_required || $user->first_login_otp_verified_at)) {
             $user->update(['first_login_at' => now()]);
         }
 

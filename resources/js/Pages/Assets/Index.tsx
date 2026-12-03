@@ -3,6 +3,9 @@ import { Head, router } from '@inertiajs/react';
 import { useState, useEffect } from 'react';
 import ViewSwitcher, { ViewMode } from '@/Components/ViewSwitcher';
 import KanbanBoard from '@/Components/KanbanBoard';
+import { Building2, Landmark, TrendingDown, Wallet } from 'lucide-react';
+import SummaryCard from '@/Components/SummaryCard';
+import TabBar from '@/Components/TabBar';
 
 interface Asset { id:number; code:string; name:string; acquisition_date:string; acquisition_cost:number; residual_value:number; useful_life_months:number; monthly:number; status:string; accumulated:number; net_book_value:number; }
 interface Dep { id:number; asset:{code:string;name:string}; period:string; amount:number; accumulated:number; net_book_value:number; status:string; is_posted:boolean; }
@@ -17,21 +20,20 @@ export default function Index(p:Props){
     <ErpLayout>
       <Head title="Immobilisations"/>
       <div className="py-6"><div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-        <div className="mb-6"><h1 className="text-2xl font-bold text-gray-900">🏗️ Immobilisations</h1>
+        <div className="mb-6"><h1 className="text-2xl font-bold text-gray-900"> Immobilisations</h1>
         <p className="text-sm text-gray-500 mt-1">Actifs fixes + amortissements automatiques (681 / 281)</p></div>
         <div className="grid grid-cols-2 md:grid-cols-4 gap-4 mb-6">
-          <div className="p-3 rounded-lg bg-white shadow-sm border-l-4 border-indigo-500"><p className="text-xs text-gray-500 uppercase">Actifs</p><p className="text-xl font-bold">{p.stats.assets_count}</p></div>
-          <div className="p-3 rounded-lg bg-white shadow-sm border-l-4 border-blue-500"><p className="text-xs text-gray-500 uppercase">Valeur brute</p><p className="text-lg font-bold">{formatMoney(p.stats.gross_value)}</p></div>
-          <div className="p-3 rounded-lg bg-white shadow-sm border-l-4 border-red-500"><p className="text-xs text-gray-500 uppercase">Amortissements</p><p className="text-lg font-bold text-red-700">{formatMoney(p.stats.accumulated)}</p></div>
-          <div className="p-3 rounded-lg bg-white shadow-sm border-l-4 border-green-500"><p className="text-xs text-gray-500 uppercase">Valeur nette</p><p className="text-lg font-bold text-green-700">{formatMoney(p.stats.net_value)}</p></div>
+          <SummaryCard label="Actifs" value={p.stats.assets_count} icon={Building2} />
+          <SummaryCard label="Valeur brute" value={formatMoney(p.stats.gross_value)} icon={Landmark} />
+          <SummaryCard label="Amortissements" value={formatMoney(p.stats.accumulated)} icon={TrendingDown} valueClassName="text-rose-700 dark:text-rose-400" />
+          <SummaryCard label="Valeur nette" value={formatMoney(p.stats.net_value)} icon={Wallet} valueClassName="text-emerald-700 dark:text-emerald-400" />
         </div>
-        <div className="bg-white rounded-t-lg shadow-sm border-b"><nav className="flex">
-          {([{key:'assets',label:'Actifs',icon:'🏗️'},{key:'depreciations',label:'Amortissements',icon:'📉'}] as {key:TabKey;label:string;icon:string}[]).map(t=>{const a=tab===t.key;return(
-            <button key={t.key} onClick={()=>setTab(t.key)} className={'relative flex-1 py-4 px-3 text-center text-sm font-medium hover:bg-gray-50 '+(a?'text-gray-900 font-semibold':'text-gray-500')}>
-              <span className="mr-1">{t.icon}</span>{t.label}
-              <span className={'absolute inset-x-0 bottom-0 h-0.5 '+(a?'bg-indigo-600':'bg-transparent')}/>
-            </button>);})}
-        </nav></div>
+        <TabBar
+          tabs={[{key:'assets',label:'Actifs'},{key:'depreciations',label:'Amortissements'}]}
+          activeKey={tab}
+          onChange={setTab}
+          ariaLabel="Navigation des immobilisations"
+        />
         <div className="bg-white rounded-b-lg shadow-sm p-6">
           {tab==='assets'&&<AssetsTab assets={p.assets}/>}
           {tab==='depreciations'&&<DepTab depreciations={p.depreciations} currentPeriod={p.currentPeriod}/>}
@@ -62,8 +64,8 @@ function AssetsTab({assets}:{assets:Asset[]}){
           <td className="p-2 text-right font-mono">{formatMoney(a.monthly)}</td>
           <td className="p-2 text-right font-mono text-red-700">{formatMoney(a.accumulated)}</td>
           <td className="p-2 text-right font-mono font-semibold text-green-700">{formatMoney(a.net_book_value)}</td>
-          <td className="p-2 text-right"><button onClick={()=>setModal({mode:'edit',item:a})} aria-label={`Modifier l'immobilisation ${a.name}`} className="text-blue-600 hover:underline text-xs mr-3">✏️</button>
-          <button onClick={()=>setDel(a)} aria-label={`Supprimer l'immobilisation ${a.name}`} className="text-red-600 hover:underline text-xs">🗑</button></td>
+          <td className="p-2 text-right"><button onClick={()=>setModal({mode:'edit',item:a})} aria-label={`Modifier l'immobilisation ${a.name}`} className="text-blue-600 hover:underline text-xs mr-3">Modifier</button>
+          <button onClick={()=>setDel(a)} aria-label={`Supprimer l'immobilisation ${a.name}`} className="text-red-600 hover:underline text-xs">Supprimer</button></td>
         </tr>))}</tbody></table></div>
     {modal&&<AssetModal mode={modal.mode} item={modal.mode==='edit'?modal.item:undefined} onClose={()=>setModal(null)}/>}
     {del&&<ConfirmDelete label={del.name} onClose={()=>setDel(null)} onConfirm={()=>router.delete(route('assets.destroy',del.id))}/>}
@@ -76,7 +78,7 @@ function AssetModal({mode,item,onClose}:{mode:'create'|'edit';item?:Asset;onClos
   const submit=(e:React.FormEvent)=>{e.preventDefault();const o={onError:(er:any)=>setErrors(er),onSuccess:onClose};
     if(mode==='create')router.post(route('assets.store'),form,o);else router.put(route('assets.update',item!.id),form,o);};
   const set=(k:string,v:any)=>setForm(f=>({...f,[k]:v}));
-  return (<ModalShell title={mode==='create'?'➕ Immobilisation':'✏️ Immobilisation'} onClose={onClose}><form onSubmit={submit} className="space-y-3">
+  return (<ModalShell title={mode==='create'?' Immobilisation':' Immobilisation'} onClose={onClose}><form onSubmit={submit} className="space-y-3">
     <div className="grid grid-cols-2 gap-3"><Field label="Code *" error={errors.code}><input value={form.code} onChange={e=>set('code',e.target.value)} className="w-full rounded-md border-gray-300 text-sm" required/></Field>
     <Field label="Désignation *" error={errors.name}><input value={form.name} onChange={e=>set('name',e.target.value)} className="w-full rounded-md border-gray-300 text-sm" required/></Field></div>
     <div className="grid grid-cols-2 gap-3"><Field label="Date acquisition *" error={errors.acquisition_date}><input type="date" value={form.acquisition_date} onChange={e=>set('acquisition_date',e.target.value)} className="w-full rounded-md border-gray-300 text-sm" required/></Field>
@@ -96,7 +98,7 @@ function DepTab({depreciations,currentPeriod}:{depreciations:Dep[];currentPeriod
   return (<div>
     <div className="flex gap-3 items-center mb-4">
       <input type="month" value={period} onChange={e=>setPeriod(e.target.value)} className="rounded-md border-gray-300 text-sm"/>
-      <button onClick={()=>router.post(route('assets.generate'),{period})} className="bg-indigo-600 hover:bg-indigo-700 text-white text-sm py-2 px-4 rounded-md">⚙️ Générer les dotations</button>
+      <button onClick={()=>router.post(route('assets.generate'),{period})} className="bg-indigo-600 hover:bg-indigo-700 text-white text-sm py-2 px-4 rounded-md"> Générer les dotations</button>
       <div className="ml-auto"><ViewSwitcher value={view} onChange={setView}/></div>
     </div>
     {view==='list'?(
@@ -112,8 +114,8 @@ function DepTab({depreciations,currentPeriod}:{depreciations:Dep[];currentPeriod
           <td className="p-2 text-right font-mono">{formatMoney(d.amount)}</td>
           <td className="p-2 text-right font-mono text-red-700">{formatMoney(d.accumulated)}</td>
           <td className="p-2 text-right font-mono text-green-700">{formatMoney(d.net_book_value)}</td>
-          <td className="p-2 text-center">{d.is_posted?<span className="px-2 py-1 rounded-full text-xs font-semibold bg-purple-100 text-purple-800">📊 Comptabilisé</span>:<span className="px-2 py-1 rounded-full text-xs font-semibold bg-yellow-100 text-yellow-800">Brouillon</span>}</td>
-          <td className="p-2 text-right">{!d.is_posted&&<button onClick={()=>router.post(route('assets.post',d.id))} className="text-purple-600 hover:underline text-xs">📊 Comptabiliser</button>}</td>
+          <td className="p-2 text-center">{d.is_posted?<span className="px-2 py-1 rounded-full text-xs font-semibold bg-purple-100 text-purple-800"> Comptabilisé</span>:<span className="px-2 py-1 rounded-full text-xs font-semibold bg-yellow-100 text-yellow-800">Brouillon</span>}</td>
+          <td className="p-2 text-right">{!d.is_posted&&<button onClick={()=>router.post(route('assets.post',d.id))} className="text-purple-600 hover:underline text-xs"> Comptabiliser</button>}</td>
         </tr>))}</tbody></table></div>
     ):(
     <KanbanBoard
@@ -129,7 +131,7 @@ function DepTab({depreciations,currentPeriod}:{depreciations:Dep[];currentPeriod
         <div className="rounded-lg border border-gray-200 bg-white p-3 shadow-sm">
           <div className="flex items-center justify-between">
             <span className="font-mono text-xs font-semibold">{d.period}</span>
-            {d.is_posted?<span className="px-2 py-1 rounded-full text-xs font-semibold bg-purple-100 text-purple-800">📊 Comptabilisé</span>:<span className="px-2 py-1 rounded-full text-xs font-semibold bg-yellow-100 text-yellow-800">Brouillon</span>}
+            {d.is_posted?<span className="px-2 py-1 rounded-full text-xs font-semibold bg-purple-100 text-purple-800"> Comptabilisé</span>:<span className="px-2 py-1 rounded-full text-xs font-semibold bg-yellow-100 text-yellow-800">Brouillon</span>}
           </div>
           <div className="mt-1 font-medium text-gray-900">{d.asset.name}</div>
           <div className="mt-2 text-xs">Dotation <span className="font-mono font-semibold">{formatMoney(d.amount)}</span></div>
@@ -138,7 +140,7 @@ function DepTab({depreciations,currentPeriod}:{depreciations:Dep[];currentPeriod
             <span className="font-semibold text-green-700">VNC {formatMoney(d.net_book_value)}</span>
           </div>
           {!d.is_posted&&<div className="mt-3 flex border-t border-gray-100 pt-2 text-xs">
-            <button onClick={()=>router.post(route('assets.post',d.id))} className="text-purple-600 hover:underline">📊 Comptabiliser</button>
+            <button onClick={()=>router.post(route('assets.post',d.id))} className="text-purple-600 hover:underline"> Comptabiliser</button>
           </div>}
         </div>
       )}
@@ -164,7 +166,7 @@ function ModalFooter({onClose}:{onClose:()=>void}){
 function ConfirmDelete({label,onClose,onConfirm}:{label:string;onClose:()=>void;onConfirm:()=>void}){
   return (<div className="fixed inset-0 bg-black/50 flex items-center justify-center z-50 p-4">
     <div className="bg-white rounded-lg shadow-2xl max-w-md w-full">
-      <div className="p-6"><h2 className="text-lg font-bold text-red-700">🗑 Supprimer ?</h2>
+      <div className="p-6"><h2 className="text-lg font-bold text-red-700"> Supprimer ?</h2>
       <p className="mt-2 text-sm text-gray-600">Confirmer la suppression de <strong>{label}</strong> ?</p></div>
       <div className="p-5 border-t bg-gray-50 flex justify-end gap-3 rounded-b-lg">
         <button onClick={onClose} className="px-4 py-2 text-sm bg-white border border-gray-300 rounded-md">Annuler</button>

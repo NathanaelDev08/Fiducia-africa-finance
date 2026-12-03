@@ -3,6 +3,9 @@ import { Head, Link, router } from '@inertiajs/react';
 import { useState } from 'react';
 import ViewSwitcher, { ViewMode } from '@/Components/ViewSwitcher';
 import KanbanBoard from '@/Components/KanbanBoard';
+import TabBar from '@/Components/TabBar';
+import { CalendarDays, Users } from 'lucide-react';
+import SummaryCard from '@/Components/SummaryCard';
 
 interface PayRun { id: number; name: string; reference: string; period_start: string; period_end: string; status: string; payslips_count: number; total_net: number; total_gross: number; total_employer: number; accounting_entry: { id: number; reference: string } | null; }
 interface Payslip { id: number; employee: { full_name: string; matricule: string }; pay_run: { name: string }; gross_salary: number; total_deductions: number; net_salary: number; }
@@ -18,12 +21,12 @@ interface Props {
     stats?: { total_runs: number; total_employees_active: number };
 }
 
-const STATUS_CONFIG: Record<string, { label: string; color: string; icon: string }> = {
-    draft: { label: 'Brouillon', color: 'bg-gray-100 text-gray-800', icon: '📝' },
-    calculated: { label: 'Calculée', color: 'bg-blue-100 text-blue-800', icon: '🔢' },
-    validated: { label: 'Validée', color: 'bg-green-100 text-green-800', icon: '✓' },
-    posted: { label: 'Comptabilisée', color: 'bg-purple-100 text-purple-800', icon: '📊' },
-    locked: { label: 'Verrouillée', color: 'bg-red-100 text-red-800', icon: '🔒' },
+const STATUS_CONFIG: Record<string, { label: string; color: string }> = {
+    draft: { label: 'Brouillon', color: 'bg-gray-100 text-gray-800' },
+    calculated: { label: 'Calculée', color: 'bg-blue-100 text-blue-800' },
+    validated: { label: 'Validée', color: 'bg-green-100 text-green-800' },
+    posted: { label: 'Comptabilisée', color: 'bg-purple-100 text-purple-800' },
+    locked: { label: 'Verrouillée', color: 'bg-red-100 text-red-800' },
 };
 
 const formatMoney = (v: number) => (v || 0).toLocaleString('fr-FR') + ' FCFA';
@@ -32,10 +35,10 @@ export default function Index({ activeTab, payRuns = [], payslips = [], payItems
     const [showCreateModal, setShowCreateModal] = useState(false);
 
     const tabs = [
-        { key: 'periodes', label: 'Périodes de paie', icon: '📅', href: route('payroll.index') },
-        { key: 'bulletins', label: 'Bulletins', icon: '📄', href: route('payroll.bulletins') },
-        { key: 'calculs', label: 'Calculs & Paramètres', icon: '🔢', href: route('payroll.calculs') },
-        { key: 'integration', label: 'Intégration comptable', icon: '📊', href: route('payroll.integration') },
+        { key: 'periodes', label: 'Périodes de paie', href: route('payroll.index') },
+        { key: 'bulletins', label: 'Bulletins', href: route('payroll.bulletins') },
+        { key: 'calculs', label: 'Calculs & Paramètres', href: route('payroll.calculs') },
+        { key: 'integration', label: 'Intégration comptable', href: route('payroll.integration') },
     ];
 
     return (
@@ -45,7 +48,7 @@ export default function Index({ activeTab, payRuns = [], payslips = [], payItems
                 <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
                     <div className="mb-6 flex justify-between items-center">
                         <div>
-                            <h1 className="text-2xl font-bold text-gray-900">💰 Gestion de la Paie</h1>
+                            <h1 className="text-2xl font-bold text-gray-900"> Gestion de la Paie</h1>
                             <p className="text-sm text-gray-500 mt-1">Périodes, bulletins, calculs et intégration comptable</p>
                         </div>
                         {activeTab === 'periodes' && (
@@ -58,33 +61,13 @@ export default function Index({ activeTab, payRuns = [], payslips = [], payItems
                     {/* Stats uniquement sur l'onglet Périodes */}
                     {activeTab === 'periodes' && stats && (
                         <div className="grid grid-cols-2 gap-4 mb-6">
-                            <div className="bg-white rounded-lg shadow-sm p-4 border-l-4 border-indigo-500">
-                                <p className="text-xs text-gray-500 uppercase">Périodes créées</p>
-                                <p className="text-2xl font-bold text-gray-900 mt-1">{stats.total_runs}</p>
-                            </div>
-                            <div className="bg-white rounded-lg shadow-sm p-4 border-l-4 border-blue-500">
-                                <p className="text-xs text-gray-500 uppercase">Employés actifs</p>
-                                <p className="text-2xl font-bold text-gray-900 mt-1">{stats.total_employees_active}</p>
-                            </div>
+                            <SummaryCard label="Périodes créées" value={stats.total_runs} icon={CalendarDays} />
+                            <SummaryCard label="Employés actifs" value={stats.total_employees_active} icon={Users} />
                         </div>
                     )}
 
                     {/* BARRE D'ONGLETS = LIENS SERVEUR */}
-                    <div className="bg-white rounded-t-lg shadow-sm border-b border-gray-200">
-                        <nav className="flex" aria-label="Tabs">
-                            {tabs.map((tab) => {
-                                const isActive = activeTab === tab.key;
-                                return (
-                                    <Link key={tab.key} href={tab.href}
-                                        className={'relative flex-1 py-4 px-4 text-center text-sm font-medium hover:bg-gray-50 transition ' + (isActive ? 'text-gray-900 font-semibold' : 'text-gray-500 hover:text-gray-700')}>
-                                        <span className="mr-2">{tab.icon}</span>
-                                        <span>{tab.label}</span>
-                                        <span aria-hidden="true" className={'absolute inset-x-0 bottom-0 h-0.5 ' + (isActive ? 'bg-indigo-600' : 'bg-transparent')} />
-                                    </Link>
-                                );
-                            })}
-                        </nav>
-                    </div>
+                    <TabBar tabs={tabs} activeKey={activeTab} ariaLabel="Navigation de la paie" />
 
                     <div className="bg-white rounded-b-lg shadow-sm p-6">
                         {activeTab === 'periodes' && <PeriodsTab payRuns={payRuns} />}
@@ -131,7 +114,7 @@ function PeriodsTab({ payRuns }: { payRuns: PayRun[] }) {
                                         <td className="p-3 text-center"><span className="inline-flex items-center justify-center w-8 h-8 rounded-full bg-indigo-50 text-indigo-700 font-bold text-xs">{pr.payslips_count}</span></td>
                                         <td className="p-3 text-right font-mono text-xs">{formatMoney(pr.total_gross)}</td>
                                         <td className="p-3 text-right font-mono text-xs font-semibold text-green-700">{formatMoney(pr.total_net)}</td>
-                                        <td className="p-3 text-center"><span className={'inline-flex items-center gap-1 px-2 py-1 rounded-full text-xs font-semibold ' + cfg.color}>{cfg.icon} {cfg.label}</span></td>
+                                        <td className="p-3 text-center"><span className={'inline-flex items-center gap-1 px-2 py-1 rounded-full text-xs font-semibold ' + cfg.color}>{cfg.label}</span></td>
                                         <td className="p-3 text-right"><Link href={route('payroll.show', pr.id)} className="inline-flex bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-medium px-3 py-1.5 rounded-md">Ouvrir →</Link></td>
                                     </tr>
                                 );
@@ -144,7 +127,7 @@ function PeriodsTab({ payRuns }: { payRuns: PayRun[] }) {
                     data={payRuns}
                     rowKey={(pr) => pr.id}
                     groupBy={(pr) => STATUS_CONFIG[pr.status] ? pr.status : 'draft'}
-                    columns={Object.entries(STATUS_CONFIG).map(([key, cfg]) => ({ key, label: `${cfg.icon} ${cfg.label}`, colorClass: cfg.color }))}
+                    columns={Object.entries(STATUS_CONFIG).map(([key, cfg]) => ({ key, label: cfg.label, colorClass: cfg.color }))}
                     emptyMessage="Aucune période. Créez-en une avec « + Nouvelle période »."
                     renderCard={(pr) => (
                         <div className="rounded-lg border border-gray-200 bg-white p-3 shadow-sm">
@@ -190,9 +173,9 @@ function PayslipsTab({ payslips }: { payslips: Payslip[] }) {
                                 <td className="p-3 text-right font-mono">{formatMoney(ps.gross_salary)}</td>
                                 <td className="p-3 text-right font-mono font-bold text-green-700">{formatMoney(ps.net_salary)}</td>
                                 <td className="p-3 text-center"><div className="flex items-center justify-center gap-1.5">
-<a href={route('payroll.payslip.view', ps.id)} target="_blank" rel="noopener noreferrer" title="Aperçu du bulletin" className="inline-flex items-center bg-blue-600 hover:bg-blue-700 text-white text-xs font-medium px-2 py-1.5 rounded-md">👁 Voir</a>
-<a href={route('payroll.payslip.pdf', ps.id)} title="Télécharger le PDF" className="inline-flex items-center bg-red-600 hover:bg-red-700 text-white text-xs font-medium px-2 py-1.5 rounded-md">📄 PDF</a>
-<button type="button" onClick={() => { if (window.confirm('Supprimer ce bulletin ?')) router.delete(route('payroll.payslip.destroy', ps.id)); }} title="Supprimer" className="inline-flex items-center bg-white border border-red-300 text-red-600 hover:bg-red-50 text-xs font-medium px-2 py-1.5 rounded-md">🗑</button>
+<a href={route('payroll.payslip.view', ps.id)} target="_blank" rel="noopener noreferrer" title="Aperçu du bulletin" className="inline-flex items-center bg-blue-600 hover:bg-blue-700 text-white text-xs font-medium px-2 py-1.5 rounded-md"> Voir</a>
+<a href={route('payroll.payslip.pdf', ps.id)} title="Télécharger le PDF" className="inline-flex items-center bg-red-600 hover:bg-red-700 text-white text-xs font-medium px-2 py-1.5 rounded-md"> PDF</a>
+<button type="button" onClick={() => { if (window.confirm('Supprimer ce bulletin ?')) router.delete(route('payroll.payslip.destroy', ps.id)); }} title="Supprimer" className="inline-flex items-center bg-white border border-red-300 text-red-600 hover:bg-red-50 text-xs font-medium px-2 py-1.5 rounded-md">Supprimer</button>
 </div></td>
                             </tr>
                         ))}
@@ -207,7 +190,7 @@ function CalculsTab({ payItems, contributions }: { payItems: PayItemRow[]; contr
     return (
         <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
             <div>
-                <h3 className="font-bold text-gray-800 mb-3">🔢 Rubriques de paie</h3>
+                <h3 className="font-bold text-gray-800 mb-3"> Rubriques de paie</h3>
                 <table className="w-full text-sm">
                     <thead className="bg-gray-50 border-b"><tr>
                         <th className="p-2 text-left text-xs text-gray-600 uppercase">Code</th>
@@ -229,7 +212,7 @@ function CalculsTab({ payItems, contributions }: { payItems: PayItemRow[]; contr
                 </table>
             </div>
             <div>
-                <h3 className="font-bold text-gray-800 mb-3">🏥 Cotisations sociales (CNPS)</h3>
+                <h3 className="font-bold text-gray-800 mb-3"> Cotisations sociales (CNPS)</h3>
                 <table className="w-full text-sm">
                     <thead className="bg-gray-50 border-b"><tr>
                         <th className="p-2 text-left text-xs text-gray-600 uppercase">Code</th>
@@ -277,10 +260,10 @@ function IntegrationTab({ payRuns }: { payRuns: PayRun[] }) {
                                 <td className="p-3"><div className="font-medium text-gray-900">{pr.name}</div><div className="text-xs text-gray-500 font-mono">{pr.reference}</div></td>
                                 <td className="p-3 text-right font-mono text-xs font-semibold text-green-700">{formatMoney(pr.total_net)}</td>
                                 <td className="p-3 text-right font-mono text-xs text-orange-700">{formatMoney(pr.total_employer)}</td>
-                                <td className="p-3 text-center"><span className={'inline-flex items-center gap-1 px-2 py-1 rounded-full text-xs font-semibold ' + cfg.color}>{cfg.icon} {cfg.label}</span></td>
+                                <td className="p-3 text-center"><span className={'inline-flex items-center gap-1 px-2 py-1 rounded-full text-xs font-semibold ' + cfg.color}>{cfg.label}</span></td>
                                 <td className="p-3 text-center">
                                     {pr.accounting_entry ? (
-                                        <span className="inline-flex items-center gap-1 px-2 py-1 rounded-full text-xs font-semibold bg-purple-100 text-purple-800">📊 OD #{pr.accounting_entry.id}</span>
+                                        <span className="inline-flex items-center gap-1 px-2 py-1 rounded-full text-xs font-semibold bg-purple-100 text-purple-800"> OD #{pr.accounting_entry.id}</span>
                                     ) : (
                                         <span className="inline-flex px-2 py-1 rounded-full text-xs font-semibold bg-gray-100 text-gray-500">Non comptabilisée</span>
                                     )}
@@ -329,7 +312,7 @@ function CreateModal({ onClose }: { onClose: () => void }) {
         <div className="fixed inset-0 bg-black/50 flex items-center justify-center z-50 p-4" onClick={onClose}>
             <div className="bg-white rounded-lg shadow-2xl max-w-lg w-full" onClick={(e) => e.stopPropagation()}>
                 <form onSubmit={submit}>
-                    <div className="p-6 border-b"><h2 className="text-xl font-bold text-gray-900">➕ Nouvelle période de paie</h2></div>
+                    <div className="p-6 border-b"><h2 className="text-xl font-bold text-gray-900"> Nouvelle période de paie</h2></div>
                     <div className="p-6 space-y-4">
                         <div className="grid grid-cols-2 gap-4">
                             <div><label className="block text-sm font-medium text-gray-700 mb-1">Début *</label><input type="date" value={periodStart} onChange={(e) => handlePeriodChange(e.target.value)} className="w-full rounded-md border-gray-300 text-sm" required /></div>

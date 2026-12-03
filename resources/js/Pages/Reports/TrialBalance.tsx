@@ -20,7 +20,7 @@ export default function TrialBalance({ data = [] }: { data?: Row[] }) {
                     <span className="font-medium">Total Débit : <strong>{totalDebit.toLocaleString()} FCFA</strong></span>
                     <span className="font-medium">Total Crédit : <strong>{totalCredit.toLocaleString()} FCFA</strong></span>
                     <span className={'font-bold ' + (Math.abs(totalDebit - totalCredit) < 0.01 ? 'text-green-600' : 'text-red-600')}>
-                        {Math.abs(totalDebit - totalCredit) < 0.01 ? '✓ Équilibrée' : '✗ Déséquilibrée'}
+                        {Math.abs(totalDebit - totalCredit) < 0.01 ? 'Équilibrée' : 'Déséquilibrée'}
                     </span>
                 </div>
                 <table className="w-full text-sm">

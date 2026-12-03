@@ -17,9 +17,9 @@ class SecurityAudit extends Command
         $ok = $warn = $fail = 0;
 
         $check = function (string $label, string $status, string $detail = '') use (&$ok, &$warn, &$fail) {
-            if ($status === 'PASS') { $ok++; $this->line("  ✅ $label" . ($detail !== '' ? " — $detail" : '')); }
-            elseif ($status === 'WARN') { $warn++; $this->line("  ⚠️  $label" . ($detail !== '' ? " — $detail" : '')); }
-            else { $fail++; $this->line("  ❌ $label" . ($detail !== '' ? " — $detail" : '')); }
+            if ($status === 'PASS') { $ok++; $this->line("  [OK] $label" . ($detail !== '' ? " — $detail" : '')); }
+            elseif ($status === 'WARN') { $warn++; $this->line("  [AVERTISSEMENT]  $label" . ($detail !== '' ? " — $detail" : '')); }
+            else { $fail++; $this->line("  [ÉCHEC] $label" . ($detail !== '' ? " — $detail" : '')); }
         };
 
         $isProd = config('app.env') === 'production';
@@ -94,7 +94,7 @@ class SecurityAudit extends Command
         $asp = (string) @file_get_contents(app_path('Providers/AppServiceProvider.php'));
         $hasLogin = str_contains($asp, "RateLimiter::for('login'");
         $hasSensitive = str_contains($asp, "RateLimiter::for('sensitive'");
-        $check('Rate limiting configuré', ($hasLogin && $hasSensitive) ? 'PASS' : 'WARN', 'login:' . ($hasLogin ? '✓' : '✗') . ' / sensitive:' . ($hasSensitive ? '✓' : '✗'));
+        $check('Rate limiting configuré', ($hasLogin && $hasSensitive) ? 'PASS' : 'WARN', 'login:' . ($hasLogin ? '[OK]' : '[ÉCHEC]') . ' / sensitive:' . ($hasSensitive ? '[OK]' : '[ÉCHEC]'));
 
         // 17. Fichiers sensibles exposés
         $exposed = [];
@@ -111,9 +111,9 @@ class SecurityAudit extends Command
         $total = $ok + $warn + $fail;
         $score = $total > 0 ? round(($ok / $total) * 100) : 0;
 
-        if ($fail === 0 && $warn === 0) $this->info("  🟢 RÉSULTAT : $score/100 — PRÊT POUR LA PRODUCTION");
-        elseif ($fail === 0) $this->info("  🟡 RÉSULTAT : $score/100 — ✅ $ok PASS · ⚠️  $warn WARN · ❌ $fail FAIL");
-        else $this->info("  🔴 RÉSULTAT : $score/100 — ✅ $ok PASS · ⚠️  $warn WARN · ❌ $fail FAIL");
+        if ($fail === 0 && $warn === 0) $this->info("  [OK] RÉSULTAT : $score/100 — PRÊT POUR LA PRODUCTION");
+        elseif ($fail === 0) $this->info("  [AVERTISSEMENT] RÉSULTAT : $score/100 — [OK] $ok PASS · [AVERTISSEMENT]  $warn WARN · [ÉCHEC] $fail FAIL");
+        else $this->info("  [ÉCHEC] RÉSULTAT : $score/100 — [OK] $ok PASS · [AVERTISSEMENT]  $warn WARN · [ÉCHEC] $fail FAIL");
 
         $this->info('═══════════════════════════════════════════');
 

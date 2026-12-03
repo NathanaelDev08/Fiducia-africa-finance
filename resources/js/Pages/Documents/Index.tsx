@@ -2,6 +2,8 @@ import ErpLayout from '@/Layouts/ErpLayout';
 import { Head } from '@inertiajs/react';
 import { useState } from 'react';
 import DataTable, { Column } from '@/Components/DataTable';
+import TabBar from '@/Components/TabBar';
+import { Eye, FileDown } from 'lucide-react';
 
 interface Doc {
     id: number; type: string; label: string; reference: string;
@@ -33,13 +35,13 @@ const STATUS: Record<string, { label: string; cls: string }> = {
 };
 
 const TABS = [
-    { key: 'all', label: '📚 Tous' },
-    { key: 'facture_vente', label: '🧾 Factures vente' },
-    { key: 'facture_achat', label: '📥 Factures achat' },
-    { key: 'devis', label: '📑 Devis' },
-    { key: 'commande', label: '🛒 Commandes' },
-    { key: 'recu_client', label: '💰 Reçus clients' },
-    { key: 'recu_fournisseur', label: '💸 Reçus fournisseurs' },
+    { key: 'all', label: 'Tous' },
+    { key: 'facture_vente', label: 'Factures de vente' },
+    { key: 'facture_achat', label: 'Factures d’achat' },
+    { key: 'devis', label: 'Devis' },
+    { key: 'commande', label: 'Commandes' },
+    { key: 'recu_client', label: 'Reçus clients' },
+    { key: 'recu_fournisseur', label: 'Reçus fournisseurs' },
 ];
 
 export default function Index({ documents, company }: Props) {
@@ -67,8 +69,12 @@ export default function Index({ documents, company }: Props) {
             key: 'id', label: 'Documents', align: 'center', sortable: false,
             render: (d) => (
                 <span className="whitespace-nowrap">
-                    <a href={route(d.view, d.id)} target="_blank" rel="noopener noreferrer" className="text-blue-600 hover:text-blue-800 text-sm mr-2" title="Aperçu dans le navigateur">👁</a>
-                    <a href={route(d.pdf, d.id)} className="text-red-600 hover:text-red-800 text-sm" title="Télécharger le PDF">📄</a>
+                    <a href={route(d.view, d.id)} target="_blank" rel="noopener noreferrer" className="text-blue-600 hover:text-blue-800 text-sm mr-2" title="Aperçu dans le navigateur" aria-label="Aperçu dans le navigateur">
+                        <Eye className="inline h-4 w-4" />
+                    </a>
+                    <a href={route(d.pdf, d.id)} className="text-red-600 hover:text-red-800 text-sm" title="Télécharger le PDF" aria-label="Télécharger le PDF">
+                        <FileDown className="inline h-4 w-4" />
+                    </a>
                 </span>
             ),
         },
@@ -80,34 +86,20 @@ export default function Index({ documents, company }: Props) {
             <div className="py-6">
                 <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
                     <div className="mb-6">
-                        <h1 className="text-2xl font-bold text-gray-900 dark:text-gray-100">📄 Centre des documents</h1>
+                        <h1 className="text-2xl font-bold text-gray-900 dark:text-gray-100">Documents</h1>
                         <p className="text-sm text-gray-500 dark:text-gray-400 mt-1">
-                            Factures, devis, commandes et reçus de {company?.name} — recherche, tri et pagination optimisés
+                            Factures, devis, commandes et reçus de {company?.name}. Filtrez par type ou recherchez une référence.
                         </p>
                     </div>
 
-                    <div className="flex flex-wrap gap-2 mb-5">
-                        {TABS.map((t) => (
-                            <button
-                                key={t.key}
-                                onClick={() => setTab(t.key)}
-                                className={`px-3 py-1.5 rounded-full text-xs font-semibold transition ${
-                                    tab === t.key
-                                        ? 'bg-[#1a3a6a] text-white shadow'
-                                        : 'bg-white dark:bg-gray-700 text-gray-600 dark:text-gray-300 border border-gray-200 dark:border-gray-600 hover:bg-gray-100'
-                                }`}
-                            >
-                                {t.label}
-                            </button>
-                        ))}
-                    </div>
+                    <TabBar tabs={TABS} activeKey={tab} onChange={setTab} ariaLabel="Types de documents" />
 
                     <DataTable
                         columns={columns}
                         data={filtered}
                         title="Liste des documents"
-                        searchPlaceholder="🔍 Rechercher (n°, tiers, type…)"
-                        emptyMessage="Aucun document trouvé — créez des factures, devis ou reçus pour les voir ici"
+                        searchPlaceholder="Rechercher par numéro, tiers ou type"
+                        emptyMessage="Aucun document ne correspond à ces critères."
                         initialPerPage={25}
                         defaultSort={{ key: 'date', dir: 'desc' }}
                         rowKey={(d) => d.type + '-' + d.id}

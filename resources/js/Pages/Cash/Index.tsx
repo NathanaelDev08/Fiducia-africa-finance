@@ -50,8 +50,8 @@ export default function Index(p: Readonly<Props>) {
       <div className="py-6">
         <div className="px-4 mx-auto max-w-7xl sm:px-6 lg:px-8">
           <div className="mb-6">
-            <h1 className="text-2xl font-bold text-gray-900">💰 Caisse</h1>
-            <p className="mt-1 text-sm text-gray-500">Gérez les sessions de caisse, les transactions et import/export de fichiers.</p>
+            <h1 className="text-2xl font-bold text-gray-900">Caisse</h1>
+            <p className="mt-1 text-sm text-gray-500">Consultez les sessions, enregistrez les transactions et importez ou exportez les données.</p>
           </div>
 
 
@@ -191,7 +191,7 @@ function CashRegisterModal({ onClose, onSuccess }: Readonly<{ onClose: () => voi
   };
 
   return (
-    <ModalShell title="➕ Session de caisse" onClose={onClose}>
+    <ModalShell title=" Session de caisse" onClose={onClose}>
       <form onSubmit={submit} className="space-y-3">
         <div className="grid grid-cols-2 gap-3">
           <div>
@@ -241,7 +241,7 @@ function CashTransactionModal({ registerId, onClose, onSuccess }: Readonly<{ reg
   };
 
   return (
-    <ModalShell title="➕ Transaction de caisse" onClose={onClose}>
+    <ModalShell title=" Transaction de caisse" onClose={onClose}>
       <form onSubmit={submit} className="space-y-3">
         <div>
           <label htmlFor="cash-date" className="block mb-1 text-sm font-medium text-gray-700">Date *</label>

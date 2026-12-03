@@ -28,7 +28,7 @@ export default function Edit({ company }: { company: Company }) {
         <ErpLayout>
             <Head title={`Éditer ${company.name}`} />
             <div className="mx-auto max-w-3xl py-8">
-                <h1 className="mb-6 text-2xl font-bold">✏️ Éditer {company.name}</h1>
+                <h1 className="mb-6 text-2xl font-bold"> Éditer {company.name}</h1>
 
                 <form onSubmit={submit} className="space-y-6 rounded-lg bg-white p-6 shadow">
                     <div className="grid grid-cols-2 gap-4">

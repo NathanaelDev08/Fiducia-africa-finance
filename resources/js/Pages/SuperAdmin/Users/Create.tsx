@@ -2,7 +2,7 @@ import ErpLayout from '@/Layouts/ErpLayout';
 import { Head, useForm } from '@inertiajs/react';
 
 interface Company { id: number; name: string; }
-interface Module { id: number; code: string; name: string; icon?: string; }
+interface Module { id: number; code: string; name: string; }
 
 export default function Create({ companies, modules, roles }: { companies: Company[]; modules: Module[]; roles: Record<string, string> }) {
     const { data, setData, post, processing, errors } = useForm({
@@ -26,10 +26,10 @@ export default function Create({ companies, modules, roles }: { companies: Compa
         <ErpLayout>
             <Head title="Nouvel utilisateur" />
             <div className="mx-auto max-w-2xl py-8 px-6">
-                <h1 className="mb-1 text-2xl font-bold">👤 Créer un utilisateur</h1>
+                <h1 className="mb-1 text-2xl font-bold"> Créer un utilisateur</h1>
                 <p className="mb-6 text-sm text-gray-500">
-                    Un mot de passe temporaire est généré automatiquement et envoyé par email.
-                    L'utilisateur devra le changer à sa première connexion.
+                    Un lien d’activation temporaire sera envoyé par e-mail pour définir son mot de passe.
+                    Un code e-mail sera demandé lors de sa première connexion.
                 </p>
 
                 <form onSubmit={submit} className="space-y-6 rounded-lg bg-white p-6 shadow">
@@ -67,7 +67,7 @@ export default function Create({ companies, modules, roles }: { companies: Compa
                             {modules.map((m) => (
                                 <label key={m.id} className="flex items-center gap-2 text-sm">
                                     <input type="checkbox" checked={data.modules.includes(m.id)} onChange={() => toggleModule(m.id)} />
-                                    {m.icon} {m.name}
+                                    {m.name}
                                 </label>
                             ))}
                         </div>
@@ -77,7 +77,7 @@ export default function Create({ companies, modules, roles }: { companies: Compa
                     <div className="flex justify-end space-x-2 border-t pt-4">
                         <a href="/super-admin/users" className="rounded border px-4 py-2">Annuler</a>
                         <button type="submit" disabled={processing} className="rounded bg-blue-600 px-4 py-2 text-white hover:bg-blue-700 disabled:opacity-50">
-                            Créer et envoyer les identifiants
+                            Créer et envoyer le lien d’activation
                         </button>
                     </div>
                 </form>

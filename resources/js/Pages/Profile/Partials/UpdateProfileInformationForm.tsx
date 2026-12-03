@@ -111,7 +111,7 @@ export default function UpdateProfileInformationForm({ mustVerifyEmail, status, 
                                 </svg>
                                 Téléversement...
                             </span>
-                        ) : '📸 Changer la photo'}
+                        ) : ' Changer la photo'}
                     </button>
                     <p className="text-xs text-gray-500 dark:text-gray-400 mt-2">
                         Formats acceptés : JPG, PNG, WEBP · Taille max : 2 Mo

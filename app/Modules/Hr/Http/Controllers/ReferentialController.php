@@ -9,6 +9,7 @@ use App\Modules\Hr\Models\Department;
 use App\Modules\Hr\Models\Employee;
 use App\Modules\Hr\Models\Position;
 use Illuminate\Http\Request;
+use Illuminate\Validation\Rule;
 use Inertia\Inertia;
 
 class ReferentialController extends Controller
@@ -20,7 +21,7 @@ class ReferentialController extends Controller
 
     protected function company(Request $request): Company
     {
-        return $request->attributes->get('company') ?? Company::first();
+        return $this->currentCompany($request);
     }
 
     public function index(Request $request)
@@ -83,20 +84,23 @@ class ReferentialController extends Controller
     /* ===== POSTES ===== */
     public function storePosition(Request $request)
     {
+        $company = $this->company($request);
         $data = $request->validate([
             'code' => 'required|string|max:20', 'name' => 'required|string|max:255',
-            'department_id' => 'nullable|exists:departments,id',
+            'department_id' => ['nullable', Rule::exists('departments', 'id')->where('company_id', $company->id)],
         ]);
-        Position::create(array_merge($data, ['company_id' => $this->company($request)->id, 'is_active' => true]));
+        Position::create(array_merge($data, ['company_id' => $company->id, 'is_active' => true]));
         return back()->with('success', 'Poste créé.');
     }
 
     public function updatePosition(Request $request, Position $position)
     {
-        if ($position->company_id !== $this->company($request)->id) abort(403);
+        $company = $this->company($request);
+        if ($position->company_id !== $company->id) abort(403);
         $data = $request->validate([
             'code' => 'required|string|max:20', 'name' => 'required|string|max:255',
-            'department_id' => 'nullable|exists:departments,id', 'is_active' => 'boolean',
+            'department_id' => ['nullable', Rule::exists('departments', 'id')->where('company_id', $company->id)],
+            'is_active' => 'boolean',
         ]);
         $position->update($data);
         return back()->with('success', 'Poste mis à jour.');

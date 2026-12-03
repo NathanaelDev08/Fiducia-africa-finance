@@ -28,7 +28,7 @@ class AssignCompaniesToAdminSeeder extends Seeder
             $make('FIDUCIA AFRICA CONSEIL & FINANCE', 'fiducia-africa', 'CI-2024-001');
             $make('FIDUCIA CONSULTING', 'fiducia-consulting', 'CI-2024-002');
 
-            $this->command->info('✓ 2 entreprises créées.');
+            $this->command->info('[OK] 2 entreprises créées.');
         }
 
         // 2. Associer TOUS les utilisateurs à leurs entreprises autorisées
@@ -42,7 +42,7 @@ class AssignCompaniesToAdminSeeder extends Seeder
                     $user->companies()->syncWithoutDetaching([$company->id]);
                 }
             }
-            $this->command->info("✓ {$user->name} ({$user->email}) → " . $user->companies()->count() . ' entreprise(s)');
+            $this->command->info("[OK] {$user->name} ({$user->email}) → " . $user->companies()->count() . ' entreprise(s)');
         }
     }
 }

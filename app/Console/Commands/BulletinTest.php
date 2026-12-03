@@ -30,7 +30,7 @@ class BulletinTest extends Command
         $file = storage_path('bulletin_BUL_CORRIGE.pdf');
         file_put_contents($file, $out);
 
-        $this->info("✅ PDF généré : storage/bulletin_BUL_CORRIGE.pdf");
+        $this->info("[OK] PDF généré : storage/bulletin_BUL_CORRIGE.pdf");
         $this->info("   Bulletin : " . ($p->slip_number ?? $p->id));
         $this->info("   Pages : $pages");
 

@@ -88,6 +88,6 @@ class FixPayslipItemsSeeder extends Seeder
             }
         }
 
-        echo "✓ {$fixed} bulletin(s) réparés (rubriques + totaux + numéros)\n";
+        echo "[OK] {$fixed} bulletin(s) réparés (rubriques + totaux + numéros)\n";
     }
 }

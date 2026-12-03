@@ -13,6 +13,31 @@ Route::get('/', function () {
         'phpVersion' => PHP_VERSION]);
 });
 
+Route::get('/activation/{user}/{token}', [\App\Http\Controllers\Auth\AccountActivationController::class, 'show'])
+    ->middleware('throttle:10,1')
+    ->name('activation.show');
+Route::post('/activation/{user}', [\App\Http\Controllers\Auth\AccountActivationController::class, 'store'])
+    ->middleware('throttle:5,1')
+    ->name('activation.store');
+
+Route::middleware(['auth'])->group(function () {
+    Route::get('/otp', [\App\Http\Controllers\Auth\FirstLoginOtpController::class, 'show'])->name('otp.challenge');
+    Route::post('/otp/verify', [\App\Http\Controllers\Auth\FirstLoginOtpController::class, 'verify'])
+        ->middleware('throttle:5,1')
+        ->name('otp.verify');
+    Route::post('/otp/resend', [\App\Http\Controllers\Auth\FirstLoginOtpController::class, 'resend'])
+        ->middleware('throttle:3,1')
+        ->name('otp.resend');
+});
+
+Route::middleware(['auth', 'support.account'])->prefix('support')->name('support.')->group(function () {
+    Route::get('/dashboard', [\App\Http\Controllers\Support\SupportController::class, 'dashboard'])->name('dashboard');
+    Route::post('/companies/{company}/requests', [\App\Http\Controllers\Support\SupportController::class, 'requestAccess'])->name('request');
+    Route::post('/requests/{supportRequest}/start', [\App\Http\Controllers\Support\SupportController::class, 'startSession'])->name('start');
+    Route::post('/requests/{supportRequest}/resume', [\App\Http\Controllers\Support\SupportController::class, 'resumeSession'])->name('resume');
+    Route::post('/end', [\App\Http\Controllers\Support\SupportController::class, 'endSession'])->name('end');
+});
+
 Route::middleware(['auth', 'verified'])->group(function () {
     Route::get('/dashboard', ErpDashboardController::class)->name('dashboard');
 
@@ -262,6 +287,13 @@ Route::middleware(['auth'])->patch('/profile/avatar', [\App\Http\Controllers\Pro
 // ===== Module Paramétrage (Settings) =====
 Route::middleware(['auth'])->prefix('parametrage')->name('settings.')->group(function () {
     Route::get('/', [\App\Modules\Settings\Http\Controllers\SettingsController::class, 'index'])->name('index');
+    Route::post('/support-requests/{supportRequest}/approve', [\App\Http\Controllers\Settings\SupportAccessRequestController::class, 'approve'])->name('support-requests.approve');
+    Route::post('/support-requests/{supportRequest}/deny', [\App\Http\Controllers\Settings\SupportAccessRequestController::class, 'deny'])->name('support-requests.deny');
+    Route::post('/support-requests/{supportRequest}/revoke', [\App\Http\Controllers\Settings\SupportAccessRequestController::class, 'revoke'])->name('support-requests.revoke');
+    Route::post('/users', [\App\Http\Controllers\SuperAdmin\UserManagementController::class, 'storeForCompany'])->name('users.store');
+    Route::post('/users/{user}/toggle', [\App\Http\Controllers\SuperAdmin\UserManagementController::class, 'toggleForCompany'])->name('users.toggle');
+    Route::post('/users/{user}/reset-password', [\App\Http\Controllers\SuperAdmin\UserManagementController::class, 'resetPasswordForCompany'])->name('users.reset');
+    Route::post('/users/{user}/resend-activation', [\App\Http\Controllers\SuperAdmin\UserManagementController::class, 'resendActivationForCompany'])->name('users.resend-activation');
     Route::post('/taxes', [\App\Modules\Settings\Http\Controllers\SettingsController::class, 'storeTax'])->name('taxes.store');
     Route::put('/taxes/{tax}', [\App\Modules\Settings\Http\Controllers\SettingsController::class, 'updateTax'])->name('taxes.update');
     Route::delete('/taxes/{tax}', [\App\Modules\Settings\Http\Controllers\SettingsController::class, 'destroyTax'])->name('taxes.destroy');
@@ -346,6 +378,7 @@ Route::middleware(['auth', 'super.admin'])->prefix('super-admin')->name('um.')->
     Route::get('/users/create', [\App\Http\Controllers\SuperAdmin\UserManagementController::class, 'create'])->name('users.create');
     Route::post('/users', [\App\Http\Controllers\SuperAdmin\UserManagementController::class, 'store'])->name('users.store');
     Route::post('/users/{user}/reset-password', [\App\Http\Controllers\SuperAdmin\UserManagementController::class, 'resetPassword'])->name('users.reset');
+    Route::post('/users/{user}/resend-activation', [\App\Http\Controllers\SuperAdmin\UserManagementController::class, 'resendActivation'])->name('users.resend-activation');
     Route::post('/users/{user}/toggle', [\App\Http\Controllers\SuperAdmin\UserManagementController::class, 'toggle'])->name('users.toggle');
 });
 

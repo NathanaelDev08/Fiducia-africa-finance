@@ -17,7 +17,7 @@ class AssetsController extends Controller
     }
 
     protected function company(Request $request): Company
-    { return $request->attributes->get('company') ?? Company::first(); }
+    { return $this->currentCompany($request); }
 
     public function index(Request $request)
     {

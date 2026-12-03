@@ -25,7 +25,7 @@ class PayrollController extends Controller
 
     protected function company(Request $request): Company
     {
-        return $request->attributes->get('company') ?? Company::first();
+        return $this->currentCompany($request);
     }
 
     /* ===== ONGLET 1 : PÉRIODES (liste globale) ===== */
@@ -262,7 +262,7 @@ class PayrollController extends Controller
 
     public function payslipPdf(Payslip $payslip)
     {
-        $company = request()->attributes->get('company') ?? \App\Models\Company::first();
+        $company = $this->company(request());
         if ($payslip->company_id !== $company->id) abort(403);
 
         $pdf = Pdf::loadView('payroll.payslip-pdf', $this->payslipViewData($payslip));
@@ -276,7 +276,7 @@ class PayrollController extends Controller
     /** Aperçu du bulletin dans le navigateur (sans téléchargement) */
     public function payslipView(\App\Modules\Payroll\Models\Payslip $payslip)
     {
-        $company = request()->attributes->get('company') ?? \App\Models\Company::first();
+        $company = $this->company(request());
         if ($payslip->company_id !== $company->id) abort(403);
 
         $pdf = \Barryvdh\DomPDF\Facade\Pdf::loadView('payroll.payslip-pdf', $this->payslipViewData($payslip));
@@ -395,7 +395,7 @@ class PayrollController extends Controller
     /** Suppression d'un bulletin */
     public function payslipDestroy(\App\Modules\Payroll\Models\Payslip $payslip)
     {
-        $company = request()->attributes->get('company') ?? \App\Models\Company::first();
+        $company = $this->company(request());
         if ($payslip->company_id !== $company->id) abort(403);
 
         \Illuminate\Support\Facades\DB::table('payslip_items')->where('payslip_id', $payslip->id)->delete();

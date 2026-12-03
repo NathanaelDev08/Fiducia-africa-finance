@@ -34,7 +34,7 @@ class CreateAdminUser extends Command
             $email = $this->ask('Email de connexion');
         }
         if (User::where('email', $email)->exists()) {
-            $this->error("✗ Un utilisateur avec l'email '$email' existe déjà");
+            $this->error("[ÉCHEC] Un utilisateur avec l'email '$email' existe déjà");
             if (!$this->confirm('Voulez-vous le réutiliser ?', true)) return 1;
         }
 
@@ -43,12 +43,12 @@ class CreateAdminUser extends Command
         if (!$password) {
             $password = $this->secret('Mot de passe (min 8 car.)');
             if (strlen($password) < 8) {
-                $this->error('✗ Mot de passe trop court (minimum 8 caractères)');
+                $this->error('[ÉCHEC] Mot de passe trop court (minimum 8 caractères)');
                 return 1;
             }
             $confirm = $this->secret('Confirmer le mot de passe');
             if ($password !== $confirm) {
-                $this->error('✗ Les mots de passe ne correspondent pas');
+                $this->error('[ÉCHEC] Les mots de passe ne correspondent pas');
                 return 1;
             }
         }
@@ -57,10 +57,10 @@ class CreateAdminUser extends Command
         $company = null;
         $companies = Company::all();
         if ($companies->isEmpty()) {
-            $this->warn('⚠ Aucune entreprise en base. Créez-en une d\'abord.');
+            $this->warn('[AVERTISSEMENT] Aucune entreprise en base. Créez-en une d\'abord.');
         } elseif ($companies->count() === 1) {
             $company = $companies->first();
-            $this->info("✓ Entreprise : {$company->name}");
+            $this->info("[OK] Entreprise : {$company->name}");
         } else {
             $this->info('Entreprises disponibles :');
             $companies->each(fn($c) => $this->line("  [{$c->id}] {$c->name}"));
@@ -93,7 +93,7 @@ class CreateAdminUser extends Command
 
         $this->newLine();
         $this->info('═══════════════════════════════════════');
-        $this->info('  ✅ COMPTE ADMINISTRATEUR CRÉÉ');
+        $this->info('  [OK] COMPTE ADMINISTRATEUR CRÉÉ');
         $this->info('═══════════════════════════════════════');
         $this->line("  Email    : <fg=cyan>$email</>");
         $this->line("  Nom      : $name");

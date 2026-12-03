@@ -16,6 +16,8 @@ class HandleInertiaRequests extends Middleware
 
     public function share(Request $request): array
     {
+        $supportRequest = $request->attributes->get('support_access_request');
+
         return [
             ...parent::share($request),
             'auth' => [
@@ -28,6 +30,10 @@ class HandleInertiaRequests extends Middleware
             ],
             'companies' => $request->user() ? $request->user()->companies : [],
             'activeCompanyId' => $request->session()->get('active_company_id'),
+            'supportSession' => $supportRequest ? [
+                'companyName' => $supportRequest->company?->name,
+                'expiresAt' => $supportRequest->expires_at?->toIso8601String(),
+            ] : null,
         ];
     }
 }

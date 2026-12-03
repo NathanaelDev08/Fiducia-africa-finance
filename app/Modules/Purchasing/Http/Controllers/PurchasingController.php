@@ -19,7 +19,7 @@ class PurchasingController extends Controller
 
     protected function company(Request $request): Company
     {
-        return $request->attributes->get('company') ?? Company::first();
+        return $this->currentCompany($request);
     }
 
     private function nextRef(string $prefix, string $table): string
@@ -234,7 +234,11 @@ class PurchasingController extends Controller
             'notes' => 'nullable|string',
         ]);
         if ($data['purchase_invoice_id']) {
-            $invoice = PurchaseInvoice::find($data['purchase_invoice_id']);
+            $invoice = PurchaseInvoice::where('company_id', $company->id)->findOrFail($data['purchase_invoice_id']);
+            if ((int) $invoice->supplier_id !== (int) $data['supplier_id']) {
+                return back()->withErrors(['purchase_invoice_id' => 'La facture sélectionnée ne correspond pas au fournisseur.'])->withInput();
+            }
+
             if ((float) $data['amount'] > $invoice->remainingAmount()) {
                 return back()->with('error', 'Montant supérieur au reste à payer (' . number_format($invoice->remainingAmount(), 0, ',', ' ') . ' FCFA).');
             }

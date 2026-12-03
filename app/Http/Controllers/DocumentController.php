@@ -10,9 +10,9 @@ use Inertia\Inertia;
 
 class DocumentController extends Controller
 {
-    protected function company(): ?Company
+    protected function company(): Company
     {
-        return request()->attributes->get('company') ?? Company::first();
+        return $this->currentCompany(request());
     }
 
     protected function b64(?string $relative): ?string
@@ -43,7 +43,7 @@ class DocumentController extends Controller
         if (!Schema::hasTable($table)) abort(404, 'Table introuvable');
 
         $inv = DB::table($table)->where('id', $id)->first();
-        if (!$inv || !$company || (int) ($inv->company_id ?? 0) !== (int) $company->id) {
+        if (!$inv || (int) ($inv->company_id ?? 0) !== (int) $company->id) {
             abort(404, 'Facture introuvable');
         }
 
@@ -333,7 +333,7 @@ class DocumentController extends Controller
             'title' => $kind === 'sale' ? 'DEVIS' : 'BON DE COMMANDE',
             'number' => $o->reference ?? ('DEV-' . $id),
             'date' => $o->order_date ?? $o->created_at ?? null,
-            'due_date' => null,
+            'due_date' => $kind === 'sale' ? ($o->validity_date ?? null) : null,
             'status' => $o->status ?? 'draft',
             'party' => $party,
             'items' => $items,

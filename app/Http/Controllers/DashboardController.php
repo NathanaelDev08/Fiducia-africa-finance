@@ -2,7 +2,6 @@
 
 namespace App\Http\Controllers;
 
-use App\Models\Company;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Schema;
@@ -12,8 +11,8 @@ class DashboardController extends Controller
 {
     public function index(Request $request)
     {
-        $company = $request->attributes->get('company') ?? Company::first();
-        $cid = $company ? $company->id : 0;
+        $company = $this->currentCompany($request);
+        $cid = $company->id;
 
         $m = [
             'revenue' => 0, 'expenses' => 0, 'cash' => 0,
@@ -91,7 +90,7 @@ class DashboardController extends Controller
                     ->whereNotNull('sales_invoices.due_date')
                     ->where('sales_invoices.due_date', '<', now()->toDateString())
                     ->limit(5)->get(['sales_invoices.id', 'sales_invoices.reference', 'sales_invoices.due_date', 'sales_invoices.total_ttc', 'clients.name as client_name'])
-                    ->map(fn ($i) => '⚠️ Facture ' . ($i->reference ?? $i->id) . ' de ' . ($i->client_name ?? '—') . ' échue le ' . $i->due_date . ' (' . number_format((float) $i->total_ttc, 0, ',', ' ') . ' F)');
+                    ->map(fn ($i) => 'Alerte : facture ' . ($i->reference ?? $i->id) . ' de ' . ($i->client_name ?? '—') . ' échue le ' . $i->due_date . ' (' . number_format((float) $i->total_ttc, 0, ',', ' ') . ' F)');
             }
         } catch (\Throwable $e) {}
 
@@ -133,7 +132,7 @@ class DashboardController extends Controller
                     ->whereBetween('deadline_date', [now()->toDateString(), now()->addDays(10)->toDateString()])
                     ->get();
                 foreach ($soon as $d) {
-                    $alerts->push('⏰ ' . $d->name . ' — avant le ' . $d->deadline_date);
+                    $alerts->push($d->name . ' — avant le ' . $d->deadline_date);
                 }
             }
         } catch (\Throwable $e) {}

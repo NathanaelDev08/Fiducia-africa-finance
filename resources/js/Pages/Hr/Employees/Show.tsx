@@ -93,7 +93,7 @@ export default function Show({ employee, departments, positions, contractTypes }
                                         title="Changer la photo"
                                         className="absolute -bottom-1 -right-1 bg-indigo-600 hover:bg-indigo-700 text-white rounded-full w-6 h-6 flex items-center justify-center text-xs shadow disabled:opacity-50"
                                     >
-                                        {uploadingPhoto ? '…' : '📷'}
+                                        {uploadingPhoto ? '…' : ''}
                                     </button>
                                     <input ref={photoInputRef} type="file" accept="image/png,image/jpeg,image/jpg,image/webp" className="hidden" onChange={handlePhotoChange} />
                                 </div>
@@ -107,22 +107,22 @@ export default function Show({ employee, departments, positions, contractTypes }
                                         {uploadingPhoto ? 'Envoi…' : 'Changer la photo'}
                                     </button>
                                     <div className="flex flex-wrap gap-3 mt-2 text-sm text-gray-600">
-                                        {employee.department && <span>🏢 {employee.department.name}</span>}
-                                        {employee.position && <span>💼 {employee.position.name}</span>}
-                                        <span>📅 Embauché le {new Date(employee.hire_date).toLocaleDateString('fr-FR')}</span>
+                                        {employee.department && <span> {employee.department.name}</span>}
+                                        {employee.position && <span> {employee.position.name}</span>}
+                                        <span> Embauché le {new Date(employee.hire_date).toLocaleDateString('fr-FR')}</span>
                                     </div>
                                 </div>
                             </div>
                             <div className="flex flex-wrap gap-2">
-                                <button onClick={() => setShowEditModal(true)} className="bg-blue-600 hover:bg-blue-700 text-white font-medium py-2 px-4 rounded-md text-sm">✏️ Modifier</button>
+                                <button onClick={() => setShowEditModal(true)} className="bg-blue-600 hover:bg-blue-700 text-white font-medium py-2 px-4 rounded-md text-sm"> Modifier</button>
                                 {employee.status === 'active' ? (
                                     <button onClick={() => setConfirmAction({ label: 'Désactiver cet employé', route: route('hr.employees.deactivate', employee.id), color: 'yellow' })}
-                                        className="bg-yellow-500 hover:bg-yellow-600 text-white font-medium py-2 px-4 rounded-md text-sm">⏸ Désactiver</button>
+                                        className="bg-yellow-500 hover:bg-yellow-600 text-white font-medium py-2 px-4 rounded-md text-sm"> Désactiver</button>
                                 ) : (
                                     <button onClick={() => setConfirmAction({ label: 'Réactiver cet employé', route: route('hr.employees.activate', employee.id), color: 'green' })}
                                         className="bg-green-600 hover:bg-green-700 text-white font-medium py-2 px-4 rounded-md text-sm">▶ Réactiver</button>
                                 )}
-                                <button onClick={() => setConfirmDelete(true)} className="bg-red-600 hover:bg-red-700 text-white font-medium py-2 px-4 rounded-md text-sm">🗑 Supprimer</button>
+                                <button onClick={() => setConfirmDelete(true)} className="bg-red-600 hover:bg-red-700 text-white font-medium py-2 px-4 rounded-md text-sm"> Supprimer</button>
                             </div>
                         </div>
                     </div>
@@ -130,7 +130,7 @@ export default function Show({ employee, departments, positions, contractTypes }
                     <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
                         {/* INFOS PERSO */}
                         <div className="bg-white rounded-lg shadow-sm p-6">
-                            <h3 className="font-bold text-gray-800 mb-4">👤 Informations personnelles</h3>
+                            <h3 className="font-bold text-gray-800 mb-4"> Informations personnelles</h3>
                             <dl className="space-y-2 text-sm">
                                 <InfoRow label="Sexe" value={employee.sex === 'M' ? 'Masculin' : employee.sex === 'F' ? 'Féminin' : '—'} />
                                 <InfoRow label="Naissance" value={employee.birth_date ? new Date(employee.birth_date).toLocaleDateString('fr-FR') : '—'} />
@@ -155,13 +155,13 @@ export default function Show({ employee, departments, positions, contractTypes }
 
                         {/* CONTACT */}
                         <div className="bg-white rounded-lg shadow-sm p-6">
-                            <h3 className="font-bold text-gray-800 mb-4">📞 Contact</h3>
+                            <h3 className="font-bold text-gray-800 mb-4"> Contact</h3>
                             <dl className="space-y-2 text-sm">
                                 <InfoRow label="Email" value={employee.email || '—'} />
                                 <InfoRow label="Téléphone" value={employee.phone || '—'} />
                                 <InfoRow label="Adresse" value={employee.address || '—'} />
                             </dl>
-                            <h3 className="font-bold text-gray-800 mb-4 mt-6">💳 Paiement</h3>
+                            <h3 className="font-bold text-gray-800 mb-4 mt-6"> Paiement</h3>
                             <dl className="space-y-2 text-sm">
                                 <InfoRow label="Mode" value={employee.payment_method || '—'} />
                                 <InfoRow label="Banque" value={employee.bank_name || '—'} />
@@ -172,7 +172,7 @@ export default function Show({ employee, departments, positions, contractTypes }
 
                         {/* CONTRAT ACTIF */}
                         <div className="bg-white rounded-lg shadow-sm p-6">
-                            <h3 className="font-bold text-gray-800 mb-4">💼 Contrat actif</h3>
+                            <h3 className="font-bold text-gray-800 mb-4"> Contrat actif</h3>
                             {currentContract ? (
                                 <dl className="space-y-2 text-sm">
                                     <InfoRow label="Type" value={currentContract.contract_type} />
@@ -190,7 +190,7 @@ export default function Show({ employee, departments, positions, contractTypes }
 
                     {/* DOCUMENTS */}
                     <div className="bg-white rounded-lg shadow-sm p-6">
-                        <h3 className="font-bold text-gray-800 mb-4">📎 Documents ({employee.documents.length})</h3>
+                        <h3 className="font-bold text-gray-800 mb-4"> Documents ({employee.documents.length})</h3>
                         {employee.documents.length === 0 ? (
                             <p className="text-sm text-gray-500">Aucun document enregistré.</p>
                         ) : (
@@ -209,7 +209,7 @@ export default function Show({ employee, departments, positions, contractTypes }
                                             <td className="p-2">{d.name}</td>
                                             <td className="p-2"><span className={'px-2 py-0.5 rounded text-xs font-semibold ' + (d.status === 'valid' ? 'bg-green-100 text-green-800' : 'bg-red-100 text-red-800')}>{d.status}</span></td>
                                             <td className="p-2 text-xs">{d.expires_at ? new Date(d.expires_at).toLocaleDateString('fr-FR') : '—'}</td>
-                                            <td className="p-2 text-xs">{d.file_url ? <a href={d.file_url} target="_blank" rel="noopener noreferrer" className="text-indigo-600 hover:underline">⬇ Télécharger</a> : '—'}</td>
+                                            <td className="p-2 text-xs">{d.file_url ? <a href={d.file_url} target="_blank" rel="noopener noreferrer" className="text-indigo-600 hover:underline"> Télécharger</a> : '—'}</td>
                                         </tr>
                                     ))}
                                 </tbody>
@@ -251,13 +251,13 @@ export default function Show({ employee, departments, positions, contractTypes }
                 <div className="fixed inset-0 bg-black/50 flex items-center justify-center z-50 p-4">
                     <div className="bg-white rounded-lg shadow-2xl max-w-md w-full">
                         <div className="p-6">
-                            <h2 className="text-lg font-bold text-red-700">🗑 Supprimer cet employé ?</h2>
+                            <h2 className="text-lg font-bold text-red-700"> Supprimer cet employé ?</h2>
                             <p className="mt-2 text-sm text-gray-600">
                                 L'employé <strong>{employee.full_name}</strong> sera supprimé. Cette action ne peut être annulée.
                             </p>
                             {employee.status === 'active' && (
                                 <p className="mt-2 p-3 bg-yellow-50 border border-yellow-200 rounded text-xs text-yellow-800">
-                                    ⚠️ Vous devez d'abord désactiver l'employé avant de pouvoir le supprimer.
+                                    Attention : vous devez d'abord désactiver l'employé avant de pouvoir le supprimer.
                                 </p>
                             )}
                         </div>
@@ -305,7 +305,7 @@ function EmployeeChildrenSection({ employeeId, items }: { employeeId: number; it
 
     return (
         <div className="bg-white rounded-lg shadow-sm p-6">
-            <h3 className="font-bold text-gray-800 mb-4">👶 Enfants ({items.length})</h3>
+            <h3 className="font-bold text-gray-800 mb-4"> Enfants ({items.length})</h3>
             {items.length === 0 ? (
                 <p className="text-sm text-gray-500 mb-4">Aucun enfant enregistré.</p>
             ) : (
@@ -321,7 +321,7 @@ function EmployeeChildrenSection({ employeeId, items }: { employeeId: number; it
                                 <td className="p-2">{c.name}</td>
                                 <td className="p-2 text-xs">{c.birth_date ? new Date(c.birth_date).toLocaleDateString('fr-FR') : '—'}</td>
                                 <td className="p-2 text-right">
-                                    <button onClick={() => setConfirmDeleteId(c.id)} className="text-red-600 hover:underline text-xs">🗑 Supprimer</button>
+                                    <button onClick={() => setConfirmDeleteId(c.id)} className="text-red-600 hover:underline text-xs"> Supprimer</button>
                                 </td>
                             </tr>
                         ))}
@@ -346,7 +346,7 @@ function EmployeeChildrenSection({ employeeId, items }: { employeeId: number; it
                 <div className="fixed inset-0 bg-black/50 flex items-center justify-center z-50 p-4">
                     <div className="bg-white rounded-lg shadow-2xl max-w-md w-full">
                         <div className="p-6">
-                            <h2 className="text-lg font-bold text-red-700">🗑 Supprimer cet enfant ?</h2>
+                            <h2 className="text-lg font-bold text-red-700"> Supprimer cet enfant ?</h2>
                             <p className="mt-2 text-sm text-gray-600">Cette action ne peut être annulée.</p>
                         </div>
                         <div className="p-6 border-t bg-gray-50 flex justify-end gap-3 rounded-b-lg">
@@ -407,7 +407,7 @@ function EmployeeEditModal({ employee, departments, onClose }: { employee: any; 
             <div className="bg-white rounded-lg shadow-2xl max-w-4xl w-full max-h-[90vh] overflow-y-auto" onClick={(e) => e.stopPropagation()}>
                 <form onSubmit={submit}>
                     <div className="p-6 border-b sticky top-0 bg-white z-10">
-                        <h2 className="text-xl font-bold text-gray-900">✏️ Modifier {employee.full_name}</h2>
+                        <h2 className="text-xl font-bold text-gray-900"> Modifier {employee.full_name}</h2>
                     </div>
                     <div className="p-6 space-y-6">
                         <div className="grid grid-cols-2 gap-4">

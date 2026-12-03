@@ -1,5 +1,7 @@
 import ErpLayout from '@/Layouts/ErpLayout';
 import { Head } from '@inertiajs/react';
+import { TrendingDown, TrendingUp } from 'lucide-react';
+import SummaryCard from '@/Components/SummaryCard';
 
 interface PnlData { total_expenses?: number; total_revenues?: number; net_income?: number; }
 
@@ -8,16 +10,10 @@ export default function ProfitAndLoss({ data = {} }: { data?: PnlData }) {
         <ErpLayout>
             <Head title="Compte de Résultat" />
             <div className="grid grid-cols-1 md:grid-cols-2 gap-6 mb-6">
-                <div className="p-6 rounded-lg bg-white border-t-4 border-red-500 shadow-sm">
-                    <h3 className="font-bold text-red-700 mb-2">Charges</h3>
-                    <p className="text-3xl font-bold text-red-900">{(data.total_expenses || 0).toLocaleString()} FCFA</p>
-                </div>
-                <div className="p-6 rounded-lg bg-white border-t-4 border-green-500 shadow-sm">
-                    <h3 className="font-bold text-green-700 mb-2">Produits</h3>
-                    <p className="text-3xl font-bold text-green-900">{(data.total_revenues || 0).toLocaleString()} FCFA</p>
-                </div>
+                <SummaryCard label="Charges" value={`${(data.total_expenses || 0).toLocaleString()} FCFA`} icon={TrendingDown} valueClassName="text-rose-700 dark:text-rose-400" />
+                <SummaryCard label="Produits" value={`${(data.total_revenues || 0).toLocaleString()} FCFA`} icon={TrendingUp} valueClassName="text-emerald-700 dark:text-emerald-400" />
             </div>
-            <div className="p-6 bg-white rounded-lg shadow text-center">
+            <div className="rounded-xl border border-gray-200 bg-white p-6 text-center shadow-sm dark:border-gray-700 dark:bg-gray-800">
                 <p className="text-sm text-gray-500 mb-1 uppercase tracking-wide">Résultat Net</p>
                 <p className={'text-4xl font-bold ' + ((data.net_income || 0) >= 0 ? 'text-green-700' : 'text-red-700')}>
                     {(data.net_income || 0).toLocaleString()} FCFA

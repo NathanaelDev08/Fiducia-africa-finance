@@ -8,6 +8,10 @@ Route::middleware(['auth', 'super.admin'])->prefix('super-admin')->name('super-a
 
     // Dashboard super-admin
     Route::get('/', [DashboardController::class, 'index'])->name('dashboard');
+    Route::get('/support-users', [\App\Http\Controllers\SuperAdmin\SupportUserController::class, 'index'])->name('support-users.index');
+    Route::post('/support-users', [\App\Http\Controllers\SuperAdmin\SupportUserController::class, 'store'])->name('support-users.store');
+    Route::post('/support-users/{user}/toggle', [\App\Http\Controllers\SuperAdmin\SupportUserController::class, 'toggle'])->name('support-users.toggle');
+    Route::post('/support-users/{user}/resend-activation', [\App\Http\Controllers\SuperAdmin\SupportUserController::class, 'resendActivation'])->name('support-users.resend-activation');
 
     // Entreprises (tenants)
     Route::get('/companies', [CompanyController::class, 'index'])->name('companies.index');

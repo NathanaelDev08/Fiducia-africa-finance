@@ -27,10 +27,10 @@ class EmployeeController extends Controller
 
     protected function company(Request $request): Company
     {
-        return $request->attributes->get('company') ?? Company::first();
+        return $this->currentCompany($request);
     }
 
-    private function rules(): array
+    private function rules(Company $company): array
     {
         return [
             'first_name' => 'required|string|max:255',
@@ -51,8 +51,8 @@ class EmployeeController extends Controller
             'spouse_employer' => 'nullable|string|max:255',
             'hire_date' => 'required|date',
             'seniority_date' => 'nullable|date',
-            'department_id' => 'nullable|exists:departments,id',
-            'position_id' => 'nullable|exists:positions,id',
+            'department_id' => ['nullable', Rule::exists('departments', 'id')->where('company_id', $company->id)],
+            'position_id' => ['nullable', Rule::exists('positions', 'id')->where('company_id', $company->id)],
             'payment_method' => 'nullable|in:bank,cash,mobile_money',
             'bank_name' => 'nullable|string|max:255',
             'bank_account' => 'nullable|string|max:100',
@@ -116,8 +116,8 @@ class EmployeeController extends Controller
     /* ===== ENREGISTRER (CREATE) ===== */
     public function store(Request $request)
     {
-        $data = $request->validate($this->rules());
         $company = $this->company($request);
+        $data = $request->validate($this->rules($company));
 
         $n = Employee::where('company_id', $company->id)->withTrashed()->count() + 1;
         $employee = Employee::create(array_merge($data, [
@@ -136,8 +136,9 @@ class EmployeeController extends Controller
     /* ===== METTRE À JOUR (UPDATE) ===== */
     public function update(Request $request, Employee $employee)
     {
-        if ($employee->company_id !== $this->company($request)->id) abort(403);
-        $data = $request->validate($this->rules());
+        $company = $this->company($request);
+        if ($employee->company_id !== $company->id) abort(403);
+        $data = $request->validate($this->rules($company));
         $employee->update($data);
 
         activity()->performedOn($employee)->causedBy(auth()->user())

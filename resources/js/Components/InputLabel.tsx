@@ -10,10 +10,10 @@ export default function InputLabel({
     return (
         <label
             {...props}
-            className={`block font-medium text-sm text-gray-700 dark:text-gray-300 ` + className}
+            className={`block text-sm font-semibold text-gray-700 dark:text-gray-300 ` + className}
         >
             {value ? value : children}
-            {required && <span className="text-red-500 ml-1">*</span>}
+            {required && <span className="ml-1 text-rose-600 dark:text-rose-400">*</span>}
         </label>
     );
 }

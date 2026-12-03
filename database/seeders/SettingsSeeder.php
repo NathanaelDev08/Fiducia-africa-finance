@@ -100,7 +100,7 @@ class SettingsSeeder extends Seeder
                 );
             }
 
-            $this->command->info('✓ Paramètres initialisés pour : ' . $company->name);
+            $this->command->info('[OK] Paramètres initialisés pour : ' . $company->name);
         }
     }
 }

@@ -1,5 +1,7 @@
 import ErpLayout from '@/Layouts/ErpLayout';
 import { Head, router } from '@inertiajs/react';
+import { ArrowDownLeft, ArrowUpRight, Clock3, Receipt, TrendingDown, TrendingUp, Users, Wallet } from 'lucide-react';
+import SummaryCard from '@/Components/SummaryCard';
 
 interface Props {
     company?: any;
@@ -62,14 +64,14 @@ export default function Dashboard({
     };
 
     const cards = [
-        { label: "Chiffre d'affaires HT (année)", value: fmt(m.revenue) + ' F', border: 'border-green-500', color: 'text-green-600' },
-        { label: 'Achats / Dépenses HT (année)', value: fmt(m.expenses) + ' F', border: 'border-red-500', color: 'text-red-600' },
-        { label: 'Trésorerie', value: fmt(m.cash) + ' F', border: 'border-blue-500', color: 'text-blue-600' },
-        { label: 'Factures en attente', value: m.invoices_pending + ' (' + fmt(m.invoices_pending_total) + ' F)', border: 'border-amber-500', color: 'text-amber-600' },
-        { label: 'Reçus encaissés', value: m.receipts_count + ' (' + fmt(m.receipts_total) + ' F)', border: 'border-indigo-500', color: 'text-indigo-600' },
-        { label: 'Employés actifs', value: String(m.employees), border: 'border-purple-500', color: 'text-purple-600' },
-        ...(m.receivables !== null ? [{ label: 'Créances clients', value: fmt(m.receivables) + ' F', border: 'border-cyan-500', color: 'text-cyan-600' }] : []),
-        ...(m.payables !== null ? [{ label: 'Dettes fournisseurs', value: fmt(m.payables) + ' F', border: 'border-slate-500', color: 'text-slate-600' }] : []),
+        { label: "Chiffre d'affaires HT (année)", value: fmt(m.revenue) + ' F', icon: TrendingUp, valueClassName: 'text-emerald-700 dark:text-emerald-400' },
+        { label: 'Achats / Dépenses HT (année)', value: fmt(m.expenses) + ' F', icon: TrendingDown, valueClassName: 'text-rose-700 dark:text-rose-400' },
+        { label: 'Trésorerie', value: fmt(m.cash) + ' F', icon: Wallet },
+        { label: 'Factures en attente', value: m.invoices_pending + ' (' + fmt(m.invoices_pending_total) + ' F)', icon: Clock3, valueClassName: 'text-amber-700 dark:text-amber-400' },
+        { label: 'Reçus encaissés', value: m.receipts_count + ' (' + fmt(m.receipts_total) + ' F)', icon: Receipt },
+        { label: 'Employés actifs', value: String(m.employees), icon: Users },
+        ...(m.receivables !== null ? [{ label: 'Créances clients', value: fmt(m.receivables) + ' F', icon: ArrowDownLeft }] : []),
+        ...(m.payables !== null ? [{ label: 'Dettes fournisseurs', value: fmt(m.payables) + ' F', icon: ArrowUpRight }] : []),
     ];
 
     const refreshDashboard = () => {
@@ -83,7 +85,7 @@ export default function Dashboard({
                 <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
                     <div className="mb-6 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
                         <div>
-                            <h1 className="text-2xl font-bold text-gray-900 dark:text-gray-100">📊 {effectiveCompany?.name || 'Tableau de bord'}</h1>
+                            <h1 className="text-2xl font-bold text-gray-900 dark:text-gray-100"> {effectiveCompany?.name || 'Tableau de bord'}</h1>
                             <p className="text-sm text-gray-500 dark:text-gray-400 mt-1">Vue d'ensemble : facturation, encaissements, dépenses et trésorerie</p>
                             <p className="text-xs text-gray-400 dark:text-gray-500 mt-1">Données mises à jour le {new Date(updatedAt).toLocaleString('fr-FR')}</p>
                         </div>
@@ -99,7 +101,7 @@ export default function Dashboard({
                     {/* ALERTES */}
                     {alerts.length > 0 && (
                         <div className="mb-6 p-4 rounded-lg bg-red-50 border border-red-200">
-                            <h2 className="text-sm font-bold text-red-800 mb-2">🚨 Alertes à traiter</h2>
+                            <h2 className="text-sm font-bold text-red-800 mb-2"> Alertes à traiter</h2>
                             <ul className="space-y-1">
                                 {alerts.map((a: string, i: number) => (
                                     <li key={i} className="text-sm text-red-700">{a}</li>
@@ -109,19 +111,16 @@ export default function Dashboard({
                     )}
 
                     {/* CARTES KPI */}
-                    <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4 mb-8">
+                    <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 mb-8">
                         {cards.map((c) => (
-                            <div key={c.label} className={`bg-white dark:bg-gray-800 rounded-lg shadow-sm p-4 border-l-4 ${c.border}`}>
-                                <p className="text-xs text-gray-500 dark:text-gray-400 uppercase">{c.label}</p>
-                                <p className={`text-xl font-bold mt-1 ${c.color}`}>{c.value}</p>
-                            </div>
+                            <SummaryCard key={c.label} label={c.label} value={c.value} icon={c.icon} valueClassName={'valueClassName' in c ? c.valueClassName : undefined} />
                         ))}
                     </div>
 
                     <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
                         {/* FACTURES CLIENTS */}
                         <div className="bg-white dark:bg-gray-800 rounded-lg shadow-sm p-5">
-                            <h2 className="font-bold text-gray-900 dark:text-gray-100 mb-3">🧾 Dernières factures clients</h2>
+                            <h2 className="font-bold text-gray-900 dark:text-gray-100 mb-3"> Dernières factures clients</h2>
                             <div className="overflow-x-auto">
                                 <table className="w-full text-sm">
                                     <thead className="bg-gray-50 dark:bg-gray-700 border-b">
@@ -142,8 +141,8 @@ export default function Dashboard({
                                                 <td className="p-2 text-right font-mono">{fmt(inv.total)}</td>
                                                 <td className="p-2 text-center">{statusBadge(inv.status)}</td>
                                                 <td className="p-2 text-center whitespace-nowrap">
-                                                    <a href={route('documents.invoice.view', inv.id)} target="_blank" rel="noopener noreferrer" className="text-blue-600 hover:text-blue-800 text-xs font-medium mr-2" title="Aperçu">👁</a>
-                                                    <a href={route('documents.invoice.pdf', inv.id)} className="text-red-600 hover:text-red-800 text-xs font-medium" title="PDF">📄</a>
+                                                    <a href={route('documents.invoice.view', inv.id)} target="_blank" rel="noopener noreferrer" className="text-blue-600 hover:text-blue-800 text-xs font-medium mr-2" title="Aperçu">Aperçu</a>
+                                                    <a href={route('documents.invoice.pdf', inv.id)} className="text-red-600 hover:text-red-800 text-xs font-medium" title="PDF">PDF</a>
                                                 </td>
                                             </tr>
                                         ))}
@@ -154,7 +153,7 @@ export default function Dashboard({
 
                         {/* REÇUS */}
                         <div className="bg-white dark:bg-gray-800 rounded-lg shadow-sm p-5">
-                            <h2 className="font-bold text-gray-900 dark:text-gray-100 mb-3">💰 Derniers reçus de paiement</h2>
+                            <h2 className="font-bold text-gray-900 dark:text-gray-100 mb-3"> Derniers reçus de paiement</h2>
                             <div className="overflow-x-auto">
                                 <table className="w-full text-sm">
                                     <thead className="bg-gray-50 dark:bg-gray-700 border-b">
@@ -173,8 +172,8 @@ export default function Dashboard({
                                                 <td className="p-2">{r.client}</td>
                                                 <td className="p-2 text-right font-mono text-green-700">{fmt(r.amount)}</td>
                                                 <td className="p-2 text-center whitespace-nowrap">
-                                                    <a href={route('documents.receipt.view', r.id)} target="_blank" rel="noopener noreferrer" className="text-blue-600 hover:text-blue-800 text-xs font-medium mr-2" title="Aperçu">👁</a>
-                                                    <a href={route('documents.receipt.pdf', r.id)} className="text-red-600 hover:text-red-800 text-xs font-medium" title="PDF">📄</a>
+                                                    <a href={route('documents.receipt.view', r.id)} target="_blank" rel="noopener noreferrer" className="text-blue-600 hover:text-blue-800 text-xs font-medium mr-2" title="Aperçu">Aperçu</a>
+                                                    <a href={route('documents.receipt.pdf', r.id)} className="text-red-600 hover:text-red-800 text-xs font-medium" title="PDF">PDF</a>
                                                 </td>
                                             </tr>
                                         ))}
@@ -186,7 +185,7 @@ export default function Dashboard({
 
                     {/* FACTURES FOURNISSEURS */}
                     <div className="mt-6 bg-white dark:bg-gray-800 rounded-lg shadow-sm p-5">
-                        <h2 className="font-bold text-gray-900 dark:text-gray-100 mb-3">📥 Dernières factures fournisseurs</h2>
+                        <h2 className="font-bold text-gray-900 dark:text-gray-100 mb-3"> Dernières factures fournisseurs</h2>
                         <div className="overflow-x-auto">
                             <table className="w-full text-sm">
                                 <thead className="bg-gray-50 dark:bg-gray-700 border-b">
@@ -209,8 +208,8 @@ export default function Dashboard({
                                             <td className="p-2 text-right font-mono">{fmt(p.total)}</td>
                                             <td className="p-2 text-center">{statusBadge(p.status)}</td>
                                             <td className="p-2 text-center whitespace-nowrap">
-                                                <a href={route('documents.purchase.view', p.id)} target="_blank" rel="noopener noreferrer" className="text-blue-600 hover:text-blue-800 text-xs font-medium mr-2" title="Aperçu">👁</a>
-                                                <a href={route('documents.purchase.pdf', p.id)} className="text-red-600 hover:text-red-800 text-xs font-medium" title="PDF">📄</a>
+                                                <a href={route('documents.purchase.view', p.id)} target="_blank" rel="noopener noreferrer" className="text-blue-600 hover:text-blue-800 text-xs font-medium mr-2" title="Aperçu">Aperçu</a>
+                                                <a href={route('documents.purchase.pdf', p.id)} className="text-red-600 hover:text-red-800 text-xs font-medium" title="PDF">PDF</a>
                                             </td>
                                         </tr>
                                     ))}

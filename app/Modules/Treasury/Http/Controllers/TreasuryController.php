@@ -20,7 +20,7 @@ class TreasuryController extends Controller
     }
 
     protected function company(Request $request): Company
-    { return $request->attributes->get('company') ?? Company::first(); }
+    { return $this->currentCompany($request); }
 
     public function index(Request $request)
     {
@@ -106,8 +106,15 @@ class TreasuryController extends Controller
 
     public function storeStatement(Request $request)
     {
-        $d = $request->validate(['account_id'=>'nullable|exists:accounts,id','period_start'=>'required|date','period_end'=>'required|date|after_or_equal:period_start','opening_balance'=>'nullable|numeric','closing_balance'=>'nullable|numeric']);
-        BankStatement::create(['company_id'=>$this->company($request)->id,'account_id'=>$d['account_id']??null,'period_start'=>$d['period_start'],'period_end'=>$d['period_end'],'opening_balance'=>$d['opening_balance']??0,'closing_balance'=>$d['closing_balance']??0,'status'=>'draft']);
+        $company = $this->company($request);
+        $d = $request->validate([
+            'account_id' => ['nullable', \Illuminate\Validation\Rule::exists('accounts', 'id')->where('company_id', $company->id)],
+            'period_start' => 'required|date',
+            'period_end' => 'required|date|after_or_equal:period_start',
+            'opening_balance' => 'nullable|numeric',
+            'closing_balance' => 'nullable|numeric',
+        ]);
+        BankStatement::create(['company_id'=>$company->id,'account_id'=>$d['account_id']??null,'period_start'=>$d['period_start'],'period_end'=>$d['period_end'],'opening_balance'=>$d['opening_balance']??0,'closing_balance'=>$d['closing_balance']??0,'status'=>'draft']);
         return back()->with('success', 'Relevé créé.');
     }
 

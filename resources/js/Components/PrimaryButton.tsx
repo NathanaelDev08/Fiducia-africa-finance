@@ -4,7 +4,7 @@ export default function PrimaryButton({ className = '', disabled, children, ...p
     return (
         <button
             {...props}
-            className={`inline-flex items-center px-4 py-2 bg-indigo-600 border border-transparent rounded-md font-semibold text-xs text-white uppercase tracking-widest hover:bg-indigo-700 focus:bg-indigo-700 active:bg-indigo-900 focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:ring-offset-2 dark:focus:ring-offset-gray-800 transition ease-in-out duration-150 ${disabled && 'opacity-25'} ${className}`}
+            className={`crud-action-button inline-flex items-center rounded-lg border border-transparent bg-brand-navy px-3 py-2 text-sm font-medium text-white transition hover:bg-brand-navy-dark focus:outline-none focus:ring-2 focus:ring-brand-navy/30 focus:ring-offset-2 dark:focus:ring-offset-gray-800 disabled:cursor-not-allowed ${disabled ? 'opacity-60' : ''} ${className}`}
             disabled={disabled}
         >
             {children}

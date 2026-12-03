@@ -14,7 +14,6 @@ export default function Create({ auth }: any) {
         timezone: 'Africa/Abidjan',
         admin_name: '',
         admin_email: '',
-        admin_password: '',
     });
 
     const submit = (e: any) => {
@@ -26,7 +25,7 @@ export default function Create({ auth }: any) {
         <ErpLayout>
             <Head title="Nouvelle entreprise" />
             <div className="mx-auto max-w-3xl py-8">
-                <h1 className="mb-6 text-2xl font-bold">🏢 Créer une nouvelle entreprise</h1>
+                <h1 className="mb-6 text-2xl font-bold"> Créer une nouvelle entreprise</h1>
 
                 <form onSubmit={submit} className="space-y-6 rounded-lg bg-white p-6 shadow">
                     <div className="grid grid-cols-2 gap-4">
@@ -71,7 +70,7 @@ export default function Create({ auth }: any) {
                     </div>
 
                     <div className="border-t pt-4">
-                        <h3 className="mb-3 font-semibold">👤 Administrateur de l'entreprise</h3>
+                        <h3 className="mb-3 font-semibold"> Administrateur de l'entreprise</h3>
                         <div className="grid grid-cols-2 gap-4">
                             <div className="col-span-2">
                                 <label className="block text-sm font-medium">Nom complet *</label>
@@ -83,10 +82,8 @@ export default function Create({ auth }: any) {
                                 <input type="email" value={data.admin_email} onChange={(e) => setData('admin_email', e.target.value)} required className="mt-1 w-full rounded border px-3 py-2" />
                                 {errors.admin_email && <p className="text-sm text-red-600">{errors.admin_email}</p>}
                             </div>
-                            <div>
-                                <label className="block text-sm font-medium">Mot de passe * (min 8 car.)</label>
-                                <input type="password" value={data.admin_password} onChange={(e) => setData('admin_password', e.target.value)} required minLength={8} className="mt-1 w-full rounded border px-3 py-2" />
-                                {errors.admin_password && <p className="text-sm text-red-600">{errors.admin_password}</p>}
+                            <div className="col-span-2 rounded-md bg-blue-50 p-3 text-sm text-blue-800">
+                                Un lien sécurisé et temporaire sera envoyé à cette adresse afin que l’administrateur définisse son mot de passe.
                             </div>
                         </div>
                     </div>

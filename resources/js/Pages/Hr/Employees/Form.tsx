@@ -44,12 +44,12 @@ export default function Form({employee,departments,positions}:Props){
       <Head title={isEdit?'Modifier employé':'Nouvel employé'}/>
       <div className="py-6"><div className="max-w-5xl mx-auto px-4 sm:px-6 lg:px-8">
         <Link href={route('hr.index',{tab:'employes'})} className="text-sm text-indigo-600 hover:underline">← Retour</Link>
-        <div className="mt-2 mb-6"><h1 className="text-2xl font-bold text-gray-900">{isEdit?'✏️ Modifier '+employee.full_name:'➕ Nouvel employé'}</h1>
+        <div className="mt-2 mb-6"><h1 className="text-2xl font-bold text-gray-900">{isEdit?' Modifier '+employee.full_name:' Nouvel employé'}</h1>
         {isEdit&&<p className="text-sm text-gray-500 font-mono mt-1">{employee.matricule}</p>}</div>
 
         <form onSubmit={submit} className="space-y-6">
           {/* IDENTITÉ */}
-          <Section title="👤 Identité">
+          <Section title=" Identité">
             <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
               <Field label="Prénom *" error={errors.first_name}><input value={form.first_name} onChange={e=>set('first_name',e.target.value)} className="w-full rounded-md border-gray-300 text-sm" required/></Field>
               <Field label="Nom *" error={errors.last_name}><input value={form.last_name} onChange={e=>set('last_name',e.target.value)} className="w-full rounded-md border-gray-300 text-sm" required/></Field>
@@ -63,7 +63,7 @@ export default function Form({employee,departments,positions}:Props){
           </Section>
 
           {/* CONTACT */}
-          <Section title="📞 Contact & situation">
+          <Section title=" Contact & situation">
             <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
               <Field label="Email" error={errors.email}><input type="email" value={form.email} onChange={e=>set('email',e.target.value)} className="w-full rounded-md border-gray-300 text-sm"/></Field>
               <Field label="Téléphone"><input value={form.phone} onChange={e=>set('phone',e.target.value)} className="w-full rounded-md border-gray-300 text-sm"/></Field>
@@ -74,7 +74,7 @@ export default function Form({employee,departments,positions}:Props){
           </Section>
 
           {/* POSTE */}
-          <Section title="💼 Poste & embauche">
+          <Section title=" Poste & embauche">
             <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
               <Field label="Date d'embauche *" error={errors.hire_date}><input type="date" value={form.hire_date} onChange={e=>set('hire_date',e.target.value)} className="w-full rounded-md border-gray-300 text-sm" required/></Field>
               <Field label="Date d'ancienneté"><input type="date" value={form.seniority_date} onChange={e=>set('seniority_date',e.target.value)} className="w-full rounded-md border-gray-300 text-sm"/></Field>
@@ -85,7 +85,7 @@ export default function Form({employee,departments,positions}:Props){
           </Section>
 
           {/* PAIEMENT */}
-          <Section title="💳 Coordonnées de paiement">
+          <Section title=" Coordonnées de paiement">
             <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
               <Field label="Mode de paiement"><select value={form.payment_method} onChange={e=>set('payment_method',e.target.value)} className="w-full rounded-md border-gray-300 text-sm"><option value="bank">Virement bancaire</option><option value="mobile_money">Mobile Money</option><option value="cash">Espèces</option></select></Field>
               <Field label="Banque"><input value={form.bank_name} onChange={e=>set('bank_name',e.target.value)} className="w-full rounded-md border-gray-300 text-sm"/></Field>
@@ -107,8 +107,8 @@ export default function Form({employee,departments,positions}:Props){
 }
 
 function Section({title,children}:{title:string;children:React.ReactNode}){
-  return (<div className="bg-white rounded-lg shadow-sm p-6">
-    <h3 className="font-bold text-gray-800 mb-4 border-b pb-2">{title}</h3>{children}</div>);
+  return (<div className="rounded-2xl border border-gray-200 bg-white p-6 shadow-sm dark:border-gray-700 dark:bg-gray-800">
+    <h3 className="mb-4 border-b border-gray-100 pb-3 font-semibold text-gray-900 dark:border-gray-700 dark:text-gray-100">{title}</h3>{children}</div>);
 }
 function Field({label,error,children}:{label:string;error?:string;children:React.ReactNode}){
   return (<div><label className="block text-sm font-medium text-gray-700 mb-1">{label}</label>{children}{error&&<p className="text-xs text-red-600 mt-1">{error}</p>}</div>);

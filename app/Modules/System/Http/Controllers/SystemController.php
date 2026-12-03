@@ -18,7 +18,7 @@ use Inertia\Inertia;
 class SystemController extends Controller
 {
     protected function company(Request $request): Company
-    { return $request->attributes->get('company') ?? Company::first(); }
+    { return $this->currentCompany($request); }
 
     /* ===== MULTI-DEVISES ===== */
     public function currencies(Request $request)

@@ -3,6 +3,9 @@ import { Head, router } from '@inertiajs/react';
 import { useState, useEffect } from 'react';
 import ViewSwitcher, { ViewMode } from '@/Components/ViewSwitcher';
 import KanbanBoard from '@/Components/KanbanBoard';
+import { Building2, ClipboardList, FileText, Wallet } from 'lucide-react';
+import SummaryCard from '@/Components/SummaryCard';
+import TabBar from '@/Components/TabBar';
 
 interface Supplier { id:number; code:string; name:string; contact_name:string|null; email:string|null; phone:string|null; tax_number:string|null; account_number:string|null; is_active:boolean; }
 interface Order { id:number; reference:string; supplier:{id:number;name:string}; order_date:string; expected_date:string|null; status:string; total_ttc:number; }
@@ -32,33 +35,27 @@ export default function Index(p:Props){
   const [tab,setTab]=useState<TabKey>((p.initialTab as TabKey)||'suppliers');
   useEffect(()=>{const u=new URL(window.location.href);u.searchParams.set('tab',tab);window.history.replaceState({},'',u.toString());},[tab]);
   const tabs=[
-    {key:'suppliers' as TabKey,label:'Fournisseurs',icon:'🏭'},
-    {key:'orders' as TabKey,label:'Bons de commande',icon:'📋'},
-    {key:'invoices' as TabKey,label:'Factures',icon:'📄'},
-    {key:'payments' as TabKey,label:'Paiements',icon:'💸'},
+    {key:'suppliers' as TabKey,label:'Fournisseurs'},
+    {key:'orders' as TabKey,label:'Bons de commande'},
+    {key:'invoices' as TabKey,label:'Factures'},
+    {key:'payments' as TabKey,label:'Paiements'},
   ];
   return (
     <ErpLayout>
       <Head title="Achats"/>
       <div className="py-6"><div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-        <div className="mb-6"><h1 className="text-2xl font-bold text-gray-900">🛒 Module Achats</h1>
+        <div className="mb-6"><h1 className="text-2xl font-bold text-gray-900"> Module Achats</h1>
         <p className="text-sm text-gray-500 mt-1">Fournisseurs, Bons de commande, Factures, Paiements avec comptabilisation automatique</p></div>
 
-        <div className="grid grid-cols-2 md:grid-cols-4 gap-4 mb-6">
-          <div className="p-3 rounded-lg bg-white shadow-sm border-l-4 border-indigo-500"><p className="text-xs text-gray-500 uppercase">Fournisseurs</p><p className="text-xl font-bold">{p.stats.suppliers_count}</p></div>
-          <div className="p-3 rounded-lg bg-white shadow-sm border-l-4 border-blue-500"><p className="text-xs text-gray-500 uppercase">Commandes</p><p className="text-xl font-bold">{p.stats.orders_count}</p></div>
-          <div className="p-3 rounded-lg bg-white shadow-sm border-l-4 border-purple-500"><p className="text-xs text-gray-500 uppercase">Factures</p><p className="text-xl font-bold">{p.stats.invoices_count}</p></div>
-          <div className="p-3 rounded-lg bg-white shadow-sm border-l-4 border-red-500"><p className="text-xs text-gray-500 uppercase">Impayés</p><p className="text-lg font-bold text-red-700">{formatMoney(p.stats.unpaid_total)}</p></div>
+        <div className="grid grid-cols-2 gap-4 mb-6 xl:grid-cols-4">
+          <SummaryCard label="Fournisseurs" value={p.stats.suppliers_count} icon={Building2} />
+          <SummaryCard label="Commandes" value={p.stats.orders_count} icon={ClipboardList} />
+          <SummaryCard label="Factures" value={p.stats.invoices_count} icon={FileText} />
+          <SummaryCard label="Impayés" value={formatMoney(p.stats.unpaid_total)} icon={Wallet} valueClassName="text-rose-700 dark:text-rose-400" />
         </div>
 
 
-        <div className="bg-white rounded-t-lg shadow-sm border-b"><nav className="flex">
-          {tabs.map(t=>{const a=tab===t.key;return(
-            <button key={t.key} onClick={()=>setTab(t.key)} className={'relative flex-1 py-4 px-3 text-center text-sm font-medium hover:bg-gray-50 '+(a?'text-gray-900 font-semibold':'text-gray-500')}>
-              <span className="mr-1">{t.icon}</span>{t.label}
-              <span className={'absolute inset-x-0 bottom-0 h-0.5 '+(a?'bg-indigo-600':'bg-transparent')}/>
-            </button>);})}
-        </nav></div>
+        <TabBar tabs={tabs} activeKey={tab} onChange={setTab} ariaLabel="Navigation des achats" />
 
         <div className="bg-white rounded-b-lg shadow-sm p-6">
           {tab==='suppliers'&&<SuppliersTab suppliers={p.suppliers}/>}
@@ -95,8 +92,8 @@ function SuppliersTab({suppliers}:{suppliers:Supplier[]}){
         <td className="p-2 text-xs">{s.tax_number||'—'}</td>
         <td className="p-2 text-xs font-mono">{s.account_number||'—'}</td>
         <td className="p-2 text-right">
-          <button onClick={()=>setModal({mode:'edit',item:s})} className="text-blue-600 hover:underline text-xs mr-3">✏️</button>
-          <button onClick={()=>setDel(s)} className="text-red-600 hover:underline text-xs">🗑</button></td>
+          <button onClick={()=>setModal({mode:'edit',item:s})} className="text-blue-600 hover:underline text-xs mr-3">Modifier</button>
+          <button onClick={()=>setDel(s)} className="text-red-600 hover:underline text-xs">Supprimer</button></td>
       </tr>))}</tbody></table></div>
     {modal&&<SupplierModal mode={modal.mode} item={modal.mode==='edit'?modal.item:undefined} onClose={()=>setModal(null)}/>}
     {del&&<ConfirmDelete label={del.name} onClose={()=>setDel(null)} onConfirm={()=>router.delete(route('purchasing.suppliers.destroy',del.id))}/>}
@@ -111,7 +108,7 @@ function SupplierModal({mode,item,onClose}:{mode:'create'|'edit';item?:Supplier;
     if(mode==='create')router.post(route('purchasing.suppliers.store'),form,opts);
     else router.put(route('purchasing.suppliers.update',item!.id),form,opts);};
   const set=(k:string,v:any)=>setForm(f=>({...f,[k]:v}));
-  return (<ModalShell title={mode==='create'?'➕ Fournisseur':'✏️ Fournisseur'} onClose={onClose}>
+  return (<ModalShell title={mode==='create'?' Fournisseur':' Fournisseur'} onClose={onClose}>
     <form onSubmit={submit} className="space-y-3">
       <div className="grid grid-cols-2 gap-3">
         <Field label="Code *" error={errors.code}><input value={form.code} onChange={e=>set('code',e.target.value)} className="w-full rounded-md border-gray-300 text-sm" required/></Field>
@@ -152,7 +149,7 @@ function OrdersTab({orders,suppliers}:{orders:Order[];suppliers:Supplier[]}){
               {Object.entries(ORDER_STATUS).map(([k,v])=><option key={k} value={k}>{v.label}</option>)}
             </select>
           </td>
-          <td className="p-2 text-right">{o.status==='draft'&&<button onClick={()=>setDel(o)} className="text-red-600 hover:underline text-xs">🗑</button>}</td>
+          <td className="p-2 text-right">{o.status==='draft'&&<button onClick={()=>setDel(o)} className="text-red-600 hover:underline text-xs">Supprimer</button>}</td>
         </tr>);})}</tbody></table></div>
     {modal&&<OrderModal suppliers={suppliers} onClose={()=>setModal(false)}/>}
     {del&&<ConfirmDelete label={del.reference} onClose={()=>setDel(null)} onConfirm={()=>router.delete(route('purchasing.orders.destroy',del.id))}/>}
@@ -170,7 +167,7 @@ function OrderModal({suppliers,onClose}:{suppliers:Supplier[];onClose:()=>void})
   const total=items.reduce((s,it)=>s+(it.quantity*it.unit_price*(1+it.tax_rate/100)),0);
   const submit=(e:React.FormEvent)=>{e.preventDefault();
     router.post(route('purchasing.orders.store'),{supplier_id:supplierId,expected_date:expected||null,items},{onError:(er:any)=>setErrors(er),onSuccess:onClose});};
-  return (<ModalShell title="➕ Bon de commande" onClose={onClose} size="lg">
+  return (<ModalShell title=" Bon de commande" onClose={onClose} size="lg">
     <form onSubmit={submit} className="space-y-3">
       <div className="grid grid-cols-2 gap-3">
         <Field label="Fournisseur *" error={errors.supplier_id}>
@@ -182,7 +179,7 @@ function OrderModal({suppliers,onClose}:{suppliers:Supplier[];onClose:()=>void})
       <div>
         <div className="flex justify-between items-center mb-2">
           <label className="block text-sm font-medium text-gray-700">Lignes *</label>
-          <button type="button" onClick={addItem} className="text-xs bg-gray-200 hover:bg-gray-300 px-2 py-1 rounded">+ Ligne</button>
+          <button type="button" onClick={addItem} className="crud-action-button">+ Ligne</button>
         </div>
         <div className="space-y-2 max-h-64 overflow-y-auto">
           {items.map((it,i)=>(
@@ -193,7 +190,7 @@ function OrderModal({suppliers,onClose}:{suppliers:Supplier[];onClose:()=>void})
               <select value={it.tax_rate} onChange={e=>updateItem(i,'tax_rate',+e.target.value)} className="col-span-2 rounded-md border-gray-300 text-sm">
                 <option value="0">0%</option><option value="9">9%</option><option value="18">18%</option>
               </select>
-              <button type="button" onClick={()=>removeItem(i)} className="col-span-1 text-red-600 hover:text-red-800">✕</button>
+              <button type="button" onClick={()=>removeItem(i)} aria-label="Retirer cette ligne" className="col-span-1 text-red-600 hover:text-red-800">×</button>
             </div>))}
         </div>
       </div>
@@ -231,11 +228,11 @@ function InvoicesTab({invoices,suppliers,expenseAccounts}:{invoices:Invoice[];su
           <td className="p-2 text-right font-mono text-red-700 font-semibold">{formatMoney(i.remaining)}</td>
           <td className="p-2 text-center">
             <span className={'px-2 py-1 rounded-full text-xs font-semibold '+cfg.color}>{cfg.label}</span>
-            {i.is_posted&&<span className="ml-1 text-xs text-purple-700">📊</span>}
+            {i.is_posted&&<span className="ml-1 text-xs text-purple-700"></span>}
           </td>
           <td className="p-2 text-right">
-            {!i.is_posted&&i.status==='draft'&&<button onClick={()=>router.post(route('purchasing.invoices.post',i.id))} className="text-purple-600 hover:underline text-xs mr-2" title="Comptabiliser">📊</button>}
-            {!i.is_posted&&i.status==='draft'&&<button onClick={()=>setDel(i)} className="text-red-600 hover:underline text-xs">🗑</button>}
+            {!i.is_posted&&i.status==='draft'&&<button onClick={()=>router.post(route('purchasing.invoices.post',i.id))} className="text-purple-600 hover:underline text-xs mr-2" title="Comptabiliser">Comptabiliser</button>}
+            {!i.is_posted&&i.status==='draft'&&<button onClick={()=>setDel(i)} className="text-red-600 hover:underline text-xs">Supprimer</button>}
           </td>
         </tr>);})}</tbody></table></div>
     ):(
@@ -249,7 +246,7 @@ function InvoicesTab({invoices,suppliers,expenseAccounts}:{invoices:Invoice[];su
         <div className="rounded-lg border border-gray-200 bg-white p-3 shadow-sm">
           <div className="flex items-center justify-between">
             <span className="font-mono text-xs font-semibold">{i.reference}</span>
-            {i.is_posted&&<span className="text-xs text-purple-700">📊</span>}
+            {i.is_posted&&<span className="text-xs text-purple-700"></span>}
           </div>
           <div className="mt-1 font-medium text-gray-900">{i.supplier.name}</div>
           {i.supplier_invoice_number&&<div className="text-xs text-gray-500">N° four. {i.supplier_invoice_number}</div>}
@@ -260,8 +257,8 @@ function InvoicesTab({invoices,suppliers,expenseAccounts}:{invoices:Invoice[];su
             <span className="font-semibold text-red-700">Reste {formatMoney(i.remaining)}</span>
           </div>
           <div className="mt-3 flex gap-3 border-t border-gray-100 pt-2 text-xs">
-            {!i.is_posted&&i.status==='draft'&&<button onClick={()=>router.post(route('purchasing.invoices.post',i.id))} className="text-purple-600 hover:underline" title="Comptabiliser">📊 Comptabiliser</button>}
-            {!i.is_posted&&i.status==='draft'&&<button onClick={()=>setDel(i)} className="text-red-600 hover:underline">🗑 Supprimer</button>}
+            {!i.is_posted&&i.status==='draft'&&<button onClick={()=>router.post(route('purchasing.invoices.post',i.id))} className="text-purple-600 hover:underline" title="Comptabiliser"> Comptabiliser</button>}
+            {!i.is_posted&&i.status==='draft'&&<button onClick={()=>setDel(i)} className="text-red-600 hover:underline"> Supprimer</button>}
           </div>
         </div>
       )}
@@ -285,7 +282,7 @@ function InvoiceModal({suppliers,expenseAccounts,onClose}:{suppliers:Supplier[];
   const total=items.reduce((s,it)=>s+(it.quantity*it.unit_price*(1+it.tax_rate/100)),0);
   const submit=(e:React.FormEvent)=>{e.preventDefault();
     router.post(route('purchasing.invoices.store'),{supplier_id:supplierId,supplier_invoice_number:supplierInvNum,invoice_date:invoiceDate,due_date:dueDate||null,items:items.map(it=>({...it,account_id:it.account_id||null}))},{onError:(er:any)=>setErrors(er),onSuccess:onClose});};
-  return (<ModalShell title="➕ Facture fournisseur" onClose={onClose} size="lg">
+  return (<ModalShell title=" Facture fournisseur" onClose={onClose} size="lg">
     <form onSubmit={submit} className="space-y-3">
       <div className="grid grid-cols-2 gap-3">
         <Field label="Fournisseur *" error={errors.supplier_id}>
@@ -301,7 +298,7 @@ function InvoiceModal({suppliers,expenseAccounts,onClose}:{suppliers:Supplier[];
       <div>
         <div className="flex justify-between items-center mb-2">
           <label className="block text-sm font-medium text-gray-700">Lignes *</label>
-          <button type="button" onClick={addItem} className="text-xs bg-gray-200 hover:bg-gray-300 px-2 py-1 rounded">+ Ligne</button>
+          <button type="button" onClick={addItem} className="crud-action-button">+ Ligne</button>
         </div>
         <div className="space-y-2 max-h-64 overflow-y-auto">
           {items.map((it,i)=>(
@@ -315,7 +312,7 @@ function InvoiceModal({suppliers,expenseAccounts,onClose}:{suppliers:Supplier[];
               <select value={it.tax_rate} onChange={e=>updateItem(i,'tax_rate',+e.target.value)} className="col-span-2 rounded-md border-gray-300 text-sm">
                 <option value="0">0%</option><option value="9">9%</option><option value="18">18%</option>
               </select>
-              <button type="button" onClick={()=>removeItem(i)} className="col-span-1 text-red-600 hover:text-red-800">✕</button>
+              <button type="button" onClick={()=>removeItem(i)} aria-label="Retirer cette ligne" className="col-span-1 text-red-600 hover:text-red-800">×</button>
             </div>))}
         </div>
       </div>
@@ -345,10 +342,10 @@ function PaymentsTab({payments,suppliers,invoices}:{payments:Payment[];suppliers
           <td className="p-2 text-xs">{new Date(p.payment_date).toLocaleDateString('fr-FR')}</td>
           <td className="p-2 text-xs">{p.payment_method==='bank'?'Virement':p.payment_method==='cash'?'Espèces':'Chèque'}</td>
           <td className="p-2 text-right font-mono font-semibold">{formatMoney(p.amount)}</td>
-          <td className="p-2 text-center">{p.is_posted?<span className="px-2 py-1 rounded-full text-xs font-semibold bg-purple-100 text-purple-800">📊 Comptabilisé</span>:<span className="px-2 py-1 rounded-full text-xs font-semibold bg-yellow-100 text-yellow-800">Brouillon</span>}</td>
+          <td className="p-2 text-center">{p.is_posted?<span className="px-2 py-1 rounded-full text-xs font-semibold bg-purple-100 text-purple-800"> Comptabilisé</span>:<span className="px-2 py-1 rounded-full text-xs font-semibold bg-yellow-100 text-yellow-800">Brouillon</span>}</td>
           <td className="p-2 text-right">
-            {!p.is_posted&&<button onClick={()=>router.post(route('purchasing.payments.post',p.id))} className="text-purple-600 hover:underline text-xs mr-2" title="Comptabiliser">📊</button>}
-            {!p.is_posted&&<button onClick={()=>setDel(p)} className="text-red-600 hover:underline text-xs">🗑</button>}
+            {!p.is_posted&&<button onClick={()=>router.post(route('purchasing.payments.post',p.id))} className="text-purple-600 hover:underline text-xs mr-2" title="Comptabiliser">Comptabiliser</button>}
+            {!p.is_posted&&<button onClick={()=>setDel(p)} className="text-red-600 hover:underline text-xs">Supprimer</button>}
           </td>
         </tr>))}</tbody></table></div>
     {modal&&<PaymentModal suppliers={suppliers} unpaidInvoices={unpaidInvoices} onClose={()=>setModal(false)}/>}
@@ -368,7 +365,7 @@ function PaymentModal({suppliers,unpaidInvoices,onClose}:{suppliers:Supplier[];u
   const supplierInvoices=unpaidInvoices.filter(i=>!supplierId||i.supplier.id===+supplierId);
   const submit=(e:React.FormEvent)=>{e.preventDefault();
     router.post(route('purchasing.payments.store'),{supplier_id:supplierId,purchase_invoice_id:invoiceId||null,payment_date:paymentDate,payment_method:method,amount},{onError:(er:any)=>setErrors(er),onSuccess:onClose});};
-  return (<ModalShell title="➕ Paiement fournisseur" onClose={onClose}>
+  return (<ModalShell title=" Paiement fournisseur" onClose={onClose}>
     <form onSubmit={submit} className="space-y-3">
       <Field label="Facture à lettrer (optionnel)">
         <select value={invoiceId} onChange={e=>setInvoiceId(e.target.value)} className="w-full rounded-md border-gray-300 text-sm">
@@ -414,7 +411,7 @@ function ModalFooter({onClose}:{onClose:()=>void}){
 function ConfirmDelete({label,onClose,onConfirm}:{label:string;onClose:()=>void;onConfirm:()=>void}){
   return (<div className="fixed inset-0 bg-black/50 flex items-center justify-center z-50 p-4">
     <div className="bg-white rounded-lg shadow-2xl max-w-md w-full">
-      <div className="p-6"><h2 className="text-lg font-bold text-red-700">🗑 Supprimer ?</h2>
+      <div className="p-6"><h2 className="text-lg font-bold text-red-700"> Supprimer ?</h2>
       <p className="mt-2 text-sm text-gray-600">Confirmer la suppression de <strong>{label}</strong> ?</p></div>
       <div className="p-5 border-t bg-gray-50 flex justify-end gap-3 rounded-b-lg">
         <button onClick={onClose} className="px-4 py-2 text-sm bg-white border border-gray-300 rounded-md">Annuler</button>

@@ -17,6 +17,7 @@ class TrackSession
 
         $sessionId = session()->getId();
         $now = now();
+        $companyId = $request->attributes->get('company')?->id;
 
         // Détection basique sans dépendance externe
         $userAgent = $request->userAgent() ?? '';
@@ -47,6 +48,7 @@ class TrackSession
                 ['session_id' => $sessionId],
                 [
                     'user_id' => $user->id,
+                    'company_id' => $companyId,
                     'ip_address' => $request->ip(),
                     'device_type' => $deviceType,
                     'browser' => $browser,
@@ -66,6 +68,7 @@ class TrackSession
             DB::table('telemetry_events')->insert([
                 'event_name' => 'page_view',
                 'user_id' => $user->id,
+                'company_id' => $companyId,
                 'session_id' => $sessionId,
                 'metadata' => json_encode(['path' => $request->path()]),
                 'occurred_at' => $now,

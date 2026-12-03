@@ -4,9 +4,9 @@ import { PageProps } from '@/types';
 
 export default function Index({ auth }: PageProps) {
     const reports = [
-        { title: 'Balance Générale', description: 'Équilibre Débit/Crédit de tous les comptes', route: 'reporting.trial-balance', icon: '⚖️' },
-        { title: 'Compte de Résultat', description: 'Produits, Charges et Résultat net', route: 'reporting.profit-and-loss', icon: '📈' },
-        { title: 'Bilan', description: 'Actif et Passif de l\'entreprise', route: 'reporting.balance-sheet', icon: '🏦' },
+        { title: 'Balance Générale', description: 'Équilibre Débit/Crédit de tous les comptes', route: 'reporting.trial-balance' },
+        { title: 'Compte de Résultat', description: 'Produits, Charges et Résultat net', route: 'reporting.profit-and-loss' },
+        { title: 'Bilan', description: 'Actif et Passif de l\'entreprise', route: 'reporting.balance-sheet' },
     ];
 
     return (
@@ -19,7 +19,6 @@ export default function Index({ auth }: PageProps) {
                         {reports.map((report) => (
                             <Link key={report.route} href={route(report.route)} className="block">
                                 <div className="bg-white rounded-lg shadow-md p-6 hover:shadow-lg transition-shadow border border-gray-100">
-                                    <div className="text-3xl mb-4">{report.icon}</div>
                                     <h3 className="text-lg font-semibold text-gray-900">{report.title}</h3>
                                     <p className="text-sm text-gray-500 mt-2">{report.description}</p>
                                 </div>

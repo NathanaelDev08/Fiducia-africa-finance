@@ -4,6 +4,7 @@ import { FormEvent, ReactNode, useEffect, useState } from 'react';
 import { FilePlus2, Pencil, Plus, Trash2 } from 'lucide-react';
 import ViewSwitcher, { ViewMode } from '@/Components/ViewSwitcher';
 import KanbanBoard from '@/Components/KanbanBoard';
+import TabBar from '@/Components/TabBar';
 
 interface TaxRow { id: number; code: string; name: string; type: string; is_active: boolean; rate: number | null; effective_from: string | null; rates_count: number; }
 interface DeclarationRow { id: number; tax_name: string; year: number | null; month: number | null; base_amount: number; tax_amount: number; status: string; }
@@ -36,10 +37,10 @@ export default function Index({ taxes, declarations, deadlines, initialTab }: Pr
         window.history.replaceState({}, '', url.toString());
     }, [activeTab]);
 
-    const tabs: { key: TabKey; label: string; icon: string }[] = [
-        { key: 'taxes', label: 'Taxes & taux', icon: '🧾' },
-        { key: 'declarations', label: 'Déclarations', icon: '📋' },
-        { key: 'echeances', label: 'Échéances', icon: '⏰' },
+    const tabs: { key: TabKey; label: string }[] = [
+        { key: 'taxes', label: 'Taxes & taux' },
+        { key: 'declarations', label: 'Déclarations' },
+        { key: 'echeances', label: 'Échéances' },
     ];
 
     return (
@@ -48,31 +49,12 @@ export default function Index({ taxes, declarations, deadlines, initialTab }: Pr
             <div className="py-6">
                 <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
                     <div className="mb-6">
-                        <h1 className="text-2xl font-bold text-gray-900 dark:text-gray-100">🏛️ Fiscalité</h1>
+                        <h1 className="text-2xl font-bold text-gray-900 dark:text-gray-100"> Fiscalité</h1>
                         <p className="text-sm text-gray-500 dark:text-gray-400 mt-1">Taxes, déclarations et échéances fiscales de l'entreprise active</p>
                     </div>
 
 
-                    <div className="bg-white dark:bg-gray-800 rounded-t-lg shadow-sm border-b border-gray-200 dark:border-gray-700">
-                        <nav className="flex overflow-x-auto" aria-label="Tabs">
-                            {tabs.map((tab) => {
-                                const isActive = activeTab === tab.key;
-                                return (
-                                    <button
-                                        key={tab.key}
-                                        onClick={() => setActiveTab(tab.key)}
-                                        className={`px-4 py-3 text-sm font-medium whitespace-nowrap border-b-2 ${
-                                            isActive
-                                                ? 'border-indigo-600 text-indigo-600 dark:text-indigo-400'
-                                                : 'border-transparent text-gray-500 hover:text-gray-700 dark:text-gray-400 dark:hover:text-gray-200'
-                                        }`}
-                                    >
-                                        {tab.icon} {tab.label}
-                                    </button>
-                                );
-                            })}
-                        </nav>
-                    </div>
+                    <TabBar tabs={tabs} activeKey={activeTab} onChange={setActiveTab} ariaLabel="Navigation fiscale" />
 
                     <div className="bg-white dark:bg-gray-800 rounded-b-lg shadow-sm p-6">
                         {activeTab === 'taxes' && <TaxesTab taxes={taxes} />}
@@ -136,7 +118,7 @@ function TaxesTab({ taxes }: { taxes: TaxRow[] }) {
                                     <td className="p-3">{t.effective_from || '—'}</td>
                                     <td className="p-3 text-center"><span className="text-xs text-gray-500">{t.rates_count} taux</span></td>
                                     <td className="p-3 text-right whitespace-nowrap">
-                                        <button onClick={() => setRateModal(t)} className="text-green-600 hover:text-green-800 text-xs font-medium mr-3" title="Nouveau taux">+ Taux</button>
+                                        <button onClick={() => setRateModal(t)} className="crud-action-button mr-3" title="Nouveau taux">+ Taux</button>
                                         <button onClick={() => setModal({ mode: 'edit', tax: t })} className="text-indigo-600 hover:text-indigo-800 mr-3" title="Modifier"><Pencil className="h-4 w-4 inline" /></button>
                                         <button onClick={() => remove(t)} className="text-red-600 hover:text-red-800" title="Supprimer"><Trash2 className="h-4 w-4 inline" /></button>
                                     </td>
@@ -170,7 +152,7 @@ function TaxesTab({ taxes }: { taxes: TaxRow[] }) {
                             </div>
                             <div className="text-xs text-gray-500 dark:text-gray-400">Date d'effet : {t.effective_from || '—'} · {t.rates_count} taux</div>
                             <div className="mt-3 flex gap-3 border-t border-gray-100 dark:border-gray-700 pt-2 text-xs">
-                                <button onClick={() => setRateModal(t)} className="text-green-600 hover:text-green-800 font-medium">+ Taux</button>
+                                <button onClick={() => setRateModal(t)} className="crud-action-button">+ Taux</button>
                                 <button onClick={() => setModal({ mode: 'edit', tax: t })} className="text-indigo-600 hover:text-indigo-800 font-medium">Modifier</button>
                                 <button onClick={() => remove(t)} className="text-red-600 hover:text-red-800 font-medium">Supprimer</button>
                             </div>
@@ -204,7 +186,7 @@ function TaxModal({ mode, tax, onClose }: { mode: 'create' | 'edit'; tax?: TaxRo
     };
 
     return (
-        <Modal title={mode === 'create' ? '➕ Ajouter une taxe' : '✏️ Modifier la taxe'} onClose={onClose}>
+        <Modal title={mode === 'create' ? ' Ajouter une taxe' : ' Modifier la taxe'} onClose={onClose}>
             <form onSubmit={submit} className="space-y-3">
                 {mode === 'create' && (
                     <Field label="Code *">
@@ -253,7 +235,7 @@ function RateModal({ tax, onClose }: { tax: TaxRow; onClose: () => void }) {
     };
 
     return (
-        <Modal title={'📈 Nouveau taux : ' + tax.name} onClose={onClose}>
+        <Modal title={' Nouveau taux : ' + tax.name} onClose={onClose}>
             <form onSubmit={submit} className="space-y-3">
                 <Field label="Nouveau taux (%) *">
                     <input type="number" step="0.01" min="0" max="100" value={form.rate} onChange={(e) => setForm((f) => ({ ...f, rate: parseFloat(e.target.value) || 0 }))} className="w-full rounded-md border-gray-300 dark:border-gray-600 dark:bg-gray-700 dark:text-gray-200 text-sm" required />
@@ -321,13 +303,13 @@ function DeclarationsTab({ declarations }: { declarations: DeclarationRow[] }) {
                                     <td className="p-3 text-center"><span className={'px-2 py-1 rounded-full text-xs font-semibold ' + cfg.cls}>{cfg.label}</span></td>
                                     <td className="p-3 text-right whitespace-nowrap">
                                         {d.status === 'pending' && (
-                                            <button onClick={() => setStatus(d.id, 'filed')} className="text-blue-600 hover:text-blue-800 text-xs font-medium mr-2">✅ Déposer</button>
+                                            <button onClick={() => setStatus(d.id, 'filed')} className="text-blue-600 hover:text-blue-800 text-xs font-medium mr-2"> Déposer</button>
                                         )}
                                         {d.status === 'filed' && (
-                                            <button onClick={() => setStatus(d.id, 'paid')} className="text-green-600 hover:text-green-800 text-xs font-medium mr-2">💰 Payer</button>
+                                            <button onClick={() => setStatus(d.id, 'paid')} className="text-green-600 hover:text-green-800 text-xs font-medium mr-2"> Payer</button>
                                         )}
                                         {(d.status === 'pending' || d.status === 'filed') && (
-                                            <button onClick={() => setStatus(d.id, 'late')} className="text-red-600 hover:text-red-800 text-xs font-medium">⚠️ Retard</button>
+                                            <button onClick={() => setStatus(d.id, 'late')} className="text-red-600 hover:text-red-800 text-xs font-medium">Retard</button>
                                         )}
                                         {d.status === 'paid' && <span className="text-xs text-gray-400">Soldée</span>}
                                     </td>
@@ -381,7 +363,7 @@ function EcheancesTab({ deadlines }: { deadlines: DeadlineRow[] }) {
                                     <td className="p-3 text-center"><span className={'px-2 py-1 rounded-full text-xs font-semibold ' + cfg.cls}>{cfg.label}</span></td>
                                     <td className="p-3 text-right">
                                         <button onClick={() => toggle(d)} className="text-xs font-medium text-indigo-600 hover:text-indigo-800">
-                                            {d.status === 'done' ? '↩️ Rouvrir' : '✅ Marquer faite'}
+                                            {d.status === 'done' ? '↩ Rouvrir' : ' Marquer faite'}
                                         </button>
                                     </td>
                                 </tr>
@@ -392,7 +374,7 @@ function EcheancesTab({ deadlines }: { deadlines: DeadlineRow[] }) {
             </div>
 
             {modal && (
-                <Modal title="⏰ Nouvelle échéance" onClose={() => setModal(false)}>
+                <Modal title=" Nouvelle échéance" onClose={() => setModal(false)}>
                     <form onSubmit={submit} className="space-y-3">
                         <Field label="Nom *">
                             <input value={form.name} onChange={(e) => setForm((f) => ({ ...f, name: e.target.value }))} className="w-full rounded-md border-gray-300 dark:border-gray-600 dark:bg-gray-700 dark:text-gray-200 text-sm" placeholder="Déclaration TVA mensuelle" required />
@@ -418,7 +400,7 @@ function Modal({ title, onClose, children }: { title: string; onClose: () => voi
             <div className="bg-white dark:bg-gray-800 rounded-lg shadow-2xl max-w-lg w-full max-h-[90vh] overflow-y-auto" onClick={(e) => e.stopPropagation()}>
                 <div className="flex items-center justify-between px-5 py-4 border-b border-gray-200 dark:border-gray-700">
                     <h3 className="font-bold text-gray-900 dark:text-gray-100">{title}</h3>
-                    <button type="button" onClick={onClose} className="text-gray-400 hover:text-gray-600">✕</button>
+                    <button type="button" onClick={onClose} aria-label="Fermer" className="text-gray-400 hover:text-gray-600">×</button>
                 </div>
                 <div className="p-5">{children}</div>
             </div>

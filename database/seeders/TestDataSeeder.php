@@ -33,25 +33,25 @@ class TestDataSeeder extends Seeder
             echo "\n>>> ENTREPRISE : {$company->name}\n";
             echo str_repeat('-', 62) . "\n";
 
-            try { $this->seedAccounts(); } catch (\Throwable $e) { echo "⚠ Plan comptable ignoré\n"; }
-            try { $this->seedJournals(); } catch (\Throwable $e) { echo "⚠ Journaux ignorés\n"; }
-            try { $this->seedDepartments(); } catch (\Throwable $e) { echo "⚠ Départements ignorés\n"; }
-            try { $this->seedPositions(); } catch (\Throwable $e) { echo "⚠ Postes ignorés\n"; }
-            try { $this->seedEmployees($i); } catch (\Throwable $e) { echo "⚠ Employés ignorés\n"; }
-            try { $this->seedContracts(); } catch (\Throwable $e) { echo "⚠ Contrats ignorés\n"; }
-            try { $this->seedPayItems(); } catch (\Throwable $e) { echo "⚠ Rubriques paie ignorées\n"; }
-            try { $this->seedContributions(); } catch (\Throwable $e) { echo "⚠ Cotisations ignorées\n"; }
-            try { $this->seedPayroll(); } catch (\Throwable $e) { echo "⚠ Paie ignorée\n"; }
-            try { $this->seedClients($i); } catch (\Throwable $e) { echo "⚠ Clients ignorés\n"; }
-            try { $this->seedSalesInvoices(); } catch (\Throwable $e) { echo "⚠ Factures vente ignorées\n"; }
-            try { $this->seedSuppliers($i); } catch (\Throwable $e) { echo "⚠ Fournisseurs ignorés\n"; }
-            try { $this->seedPurchaseInvoices(); } catch (\Throwable $e) { echo "⚠ Factures achat ignorées\n"; }
-            try { $this->seedTreasury(); } catch (\Throwable $e) { echo "⚠ Trésorerie ignorée\n"; }
-            try { $this->seedDocuments(); } catch (\Throwable $e) { echo "⚠ Documents ignorés\n"; }
-            try { $this->seedAssets(); } catch (\Throwable $e) { echo "⚠ Immobilisations ignorées\n"; }
-            try { $this->seedExchangeRates(); } catch (\Throwable $e) { echo "⚠ Devises ignorées\n"; }
-            try { $this->seedTaxDeclarations(); } catch (\Throwable $e) { echo "⚠ Fiscalité ignorée\n"; }
-            try { $this->seedJournalEntries(); } catch (\Throwable $e) { echo "⚠ Écritures ignorées\n"; }
+            try { $this->seedAccounts(); } catch (\Throwable $e) { echo "[AVERTISSEMENT] Plan comptable ignoré\n"; }
+            try { $this->seedJournals(); } catch (\Throwable $e) { echo "[AVERTISSEMENT] Journaux ignorés\n"; }
+            try { $this->seedDepartments(); } catch (\Throwable $e) { echo "[AVERTISSEMENT] Départements ignorés\n"; }
+            try { $this->seedPositions(); } catch (\Throwable $e) { echo "[AVERTISSEMENT] Postes ignorés\n"; }
+            try { $this->seedEmployees($i); } catch (\Throwable $e) { echo "[AVERTISSEMENT] Employés ignorés\n"; }
+            try { $this->seedContracts(); } catch (\Throwable $e) { echo "[AVERTISSEMENT] Contrats ignorés\n"; }
+            try { $this->seedPayItems(); } catch (\Throwable $e) { echo "[AVERTISSEMENT] Rubriques paie ignorées\n"; }
+            try { $this->seedContributions(); } catch (\Throwable $e) { echo "[AVERTISSEMENT] Cotisations ignorées\n"; }
+            try { $this->seedPayroll(); } catch (\Throwable $e) { echo "[AVERTISSEMENT] Paie ignorée\n"; }
+            try { $this->seedClients($i); } catch (\Throwable $e) { echo "[AVERTISSEMENT] Clients ignorés\n"; }
+            try { $this->seedSalesInvoices(); } catch (\Throwable $e) { echo "[AVERTISSEMENT] Factures vente ignorées\n"; }
+            try { $this->seedSuppliers($i); } catch (\Throwable $e) { echo "[AVERTISSEMENT] Fournisseurs ignorés\n"; }
+            try { $this->seedPurchaseInvoices(); } catch (\Throwable $e) { echo "[AVERTISSEMENT] Factures achat ignorées\n"; }
+            try { $this->seedTreasury(); } catch (\Throwable $e) { echo "[AVERTISSEMENT] Trésorerie ignorée\n"; }
+            try { $this->seedDocuments(); } catch (\Throwable $e) { echo "[AVERTISSEMENT] Documents ignorés\n"; }
+            try { $this->seedAssets(); } catch (\Throwable $e) { echo "[AVERTISSEMENT] Immobilisations ignorées\n"; }
+            try { $this->seedExchangeRates(); } catch (\Throwable $e) { echo "[AVERTISSEMENT] Devises ignorées\n"; }
+            try { $this->seedTaxDeclarations(); } catch (\Throwable $e) { echo "[AVERTISSEMENT] Fiscalité ignorée\n"; }
+            try { $this->seedJournalEntries(); } catch (\Throwable $e) { echo "[AVERTISSEMENT] Écritures ignorées\n"; }
         }
 
         echo "\n" . str_repeat('=', 62) . "\n";
@@ -165,14 +165,14 @@ class TestDataSeeder extends Seeder
                 }
             } catch (\Throwable $e) {}
         }
-        echo "👥 Utilisateurs : {$created} créé(s) [mot de passe : password123]\n";
+        echo " Utilisateurs : {$created} créé(s) [mot de passe : password123]\n";
     }
 
     // ═══════════════════ PLAN COMPTABLE SYSCOHADA ═══════════════════
 
     protected function seedAccounts(): void
     {
-        if (!$this->hasTable('accounts')) { echo "⚠ Table accounts absente\n"; return; }
+        if (!$this->hasTable('accounts')) { echo "[AVERTISSEMENT] Table accounts absente\n"; return; }
 
         $accounts = [
             ['number' => '211100', 'name' => 'Immobilisations incorporelles', 'class_number' => 2, 'type' => 'asset'],
@@ -204,14 +204,14 @@ class TestDataSeeder extends Seeder
             if ($this->existsIn('accounts', ['company_id' => $this->company->id, 'number' => $acc['number']])) continue;
             if ($this->insertRow('accounts', $acc)) $created++;
         }
-        echo "📒 Plan comptable : {$created} compte(s) SYSCOHADA\n";
+        echo " Plan comptable : {$created} compte(s) SYSCOHADA\n";
     }
 
     // ═══════════════════ JOURNAUX ═══════════════════
 
     protected function seedJournals(): void
     {
-        if (!$this->hasTable('journals')) { echo "⚠ Table journals absente\n"; return; }
+        if (!$this->hasTable('journals')) { echo "[AVERTISSEMENT] Table journals absente\n"; return; }
 
         $journals = [
             ['code' => 'AC', 'name' => 'Journal des Achats', 'type' => 'purchase'],
@@ -226,14 +226,14 @@ class TestDataSeeder extends Seeder
             if ($this->existsIn('journals', ['company_id' => $this->company->id, 'code' => $j['code']])) continue;
             if ($this->insertRow('journals', $j)) $created++;
         }
-        echo "📓 Journaux comptables : {$created} créé(s)\n";
+        echo " Journaux comptables : {$created} créé(s)\n";
     }
 
     // ═══════════════════ RH : DÉPARTEMENTS ═══════════════════
 
     protected function seedDepartments(): void
     {
-        if (!$this->hasTable('departments')) { echo "⚠ Table departments absente\n"; return; }
+        if (!$this->hasTable('departments')) { echo "[AVERTISSEMENT] Table departments absente\n"; return; }
 
         $departments = [
             ['code' => 'DG', 'name' => 'Direction Générale'],
@@ -251,14 +251,14 @@ class TestDataSeeder extends Seeder
                 if ($id) $this->deptIds[$d['code']] = $id;
             } catch (\Throwable $e) {}
         }
-        echo "🏢 Départements : " . count($this->deptIds) . "\n";
+        echo " Départements : " . count($this->deptIds) . "\n";
     }
 
     // ═══════════════════ RH : POSTES ═══════════════════
 
     protected function seedPositions(): void
     {
-        if (!$this->hasTable('positions')) { echo "⚠ Table positions absente\n"; return; }
+        if (!$this->hasTable('positions')) { echo "[AVERTISSEMENT] Table positions absente\n"; return; }
 
         $positions = [
             ['code' => 'DIR-01', 'name' => 'Directeur Général', 'dept' => 'DG'],
@@ -282,14 +282,14 @@ class TestDataSeeder extends Seeder
                 if ($id) $this->posIds[$p['code']] = $id;
             } catch (\Throwable $e) {}
         }
-        echo "💼 Postes : " . count($this->posIds) . "\n";
+        echo " Postes : " . count($this->posIds) . "\n";
     }
 
     // ═══════════════════ RH : EMPLOYÉS ═══════════════════
 
     protected function seedEmployees(int $companyIndex): void
     {
-        if (!$this->hasTable('employees')) { echo "⚠ Table employees absente\n"; return; }
+        if (!$this->hasTable('employees')) { echo "[AVERTISSEMENT] Table employees absente\n"; return; }
 
         $domain = $companyIndex === 0 ? 'fiducia-africa.com' : 'fiducia-consulting.com';
 
@@ -324,14 +324,14 @@ class TestDataSeeder extends Seeder
             ]);
             if ($id) $created++;
         }
-        echo "🧑‍💼 Employés : {$created} créé(s)\n";
+        echo " Employés : {$created} créé(s)\n";
     }
 
     // ═══════════════════ RH : CONTRATS ═══════════════════
 
     protected function seedContracts(): void
     {
-        if (!$this->hasTable('employee_contracts')) { echo "⚠ Table employee_contracts absente\n"; return; }
+        if (!$this->hasTable('employee_contracts')) { echo "[AVERTISSEMENT] Table employee_contracts absente\n"; return; }
 
         $cdi = DB::table('contract_types')->where('code', 'CDI')->value('id');
         $employees = DB::table('employees')->where('company_id', $this->company->id)->get();
@@ -352,14 +352,14 @@ class TestDataSeeder extends Seeder
             ]);
             if ($id) $created++;
         }
-        echo "📝 Contrats : {$created} CDI\n";
+        echo " Contrats : {$created} CDI\n";
     }
 
     // ═══════════════════ PAIE : RUBRIQUES ═══════════════════
 
     protected function seedPayItems(): void
     {
-        if (!$this->hasTable('pay_items')) { echo "⚠ Table pay_items absente\n"; return; }
+        if (!$this->hasTable('pay_items')) { echo "[AVERTISSEMENT] Table pay_items absente\n"; return; }
 
         $items = [
             ['code' => 'SAL_BASE', 'name' => 'Salaire de base', 'type' => 'earning', 'calculation_method' => 'fixed', 'rate' => null, 'fixed_amount' => null],
@@ -373,14 +373,14 @@ class TestDataSeeder extends Seeder
             if ($this->existsIn('pay_items', ['code' => $item['code']])) continue;
             if ($this->insertRow('pay_items', $item)) $created++;
         }
-        echo "💵 Rubriques de paie : {$created}\n";
+        echo " Rubriques de paie : {$created}\n";
     }
 
     // ═══════════════════ PAIE : COTISATIONS ═══════════════════
 
     protected function seedContributions(): void
     {
-        if (!$this->hasTable('social_contributions')) { echo "⚠ Table social_contributions absente\n"; return; }
+        if (!$this->hasTable('social_contributions')) { echo "[AVERTISSEMENT] Table social_contributions absente\n"; return; }
 
         $contribs = [
             ['code' => 'CNPS_RP', 'name' => 'CNPS Retraite Plafonnée', 'organism' => 'CNPS', 'employee_rate' => 4.25, 'employer_rate' => 7.7, 'ceiling' => 1200000, 'effective_from' => now()->startOfYear()->toDateString()],
@@ -394,14 +394,14 @@ class TestDataSeeder extends Seeder
             if ($this->existsIn('social_contributions', ['code' => $c['code']])) continue;
             if ($this->insertRow('social_contributions', $c)) $created++;
         }
-        echo "🏥 Cotisations sociales : {$created}\n";
+        echo " Cotisations sociales : {$created}\n";
     }
 
     // ═══════════════════ PAIE : PÉRIODE + BULLETINS ═══════════════════
 
     protected function seedPayroll(): void
     {
-        if (!$this->hasTable('pay_runs')) { echo "⚠ Table pay_runs absente\n"; return; }
+        if (!$this->hasTable('pay_runs')) { echo "[AVERTISSEMENT] Table pay_runs absente\n"; return; }
 
         $periodStart = now()->startOfMonth();
         $periodEnd = now()->endOfMonth();
@@ -425,7 +425,7 @@ class TestDataSeeder extends Seeder
             $runId = $run->id;
         }
 
-        if (!$runId) { echo "⚠ Période de paie non créée\n"; return; }
+        if (!$runId) { echo "[AVERTISSEMENT] Période de paie non créée\n"; return; }
 
         // Bulletins pour chaque employé
         $employees = DB::table('employees')->where('company_id', $this->company->id)->get();
@@ -491,15 +491,15 @@ class TestDataSeeder extends Seeder
             $created++;
         }
 
-        echo "📅 Période de paie : {$reference}\n";
-        echo "📄 Bulletins générés : {$created}\n";
+        echo " Période de paie : {$reference}\n";
+        echo " Bulletins générés : {$created}\n";
     }
 
     // ═══════════════════ VENTES : CLIENTS ═══════════════════
 
     protected function seedClients(int $companyIndex): void
     {
-        if (!$this->hasTable('clients')) { echo "⚠ Table clients absente\n"; return; }
+        if (!$this->hasTable('clients')) { echo "[AVERTISSEMENT] Table clients absente\n"; return; }
 
         $domain = $companyIndex === 0 ? 'sid-ci.com' : 'atlantique.ci';
         $clients = [
@@ -514,17 +514,17 @@ class TestDataSeeder extends Seeder
             if ($this->existsIn('clients', ['company_id' => $this->company->id, 'code' => $cl['code']])) continue;
             if ($this->insertRow('clients', $cl)) $created++;
         }
-        echo "🤝 Clients : {$created}\n";
+        echo " Clients : {$created}\n";
     }
 
     // ═══════════════════ VENTES : FACTURES ═══════════════════
 
     protected function seedSalesInvoices(): void
     {
-        if (!$this->hasTable('sales_invoices')) { echo "⚠ Table sales_invoices absente\n"; return; }
+        if (!$this->hasTable('sales_invoices')) { echo "[AVERTISSEMENT] Table sales_invoices absente\n"; return; }
 
         $clients = DB::table('clients')->where('company_id', $this->company->id)->get();
-        if ($clients->isEmpty()) { echo "⚠ Aucun client, factures vente ignorées\n"; return; }
+        if ($clients->isEmpty()) { echo "[AVERTISSEMENT] Aucun client, factures vente ignorées\n"; return; }
 
         $year = now()->format('Y');
         $invoices = [
@@ -581,14 +581,14 @@ class TestDataSeeder extends Seeder
                 $created++;
             }
         }
-        echo "🧾 Factures de vente : {$created}\n";
+        echo " Factures de vente : {$created}\n";
     }
 
     // ═══════════════════ ACHATS : FOURNISSEURS ═══════════════════
 
     protected function seedSuppliers(int $companyIndex): void
     {
-        if (!$this->hasTable('suppliers')) { echo "⚠ Table suppliers absente\n"; return; }
+        if (!$this->hasTable('suppliers')) { echo "[AVERTISSEMENT] Table suppliers absente\n"; return; }
 
         $suppliers = [
             ['code' => 'SUP-001', 'name' => 'FOURNITURES BUREAU PLUS', 'email' => 'contact@fbplus.ci', 'phone' => '+225 27 22 44 55 66'],
@@ -602,17 +602,17 @@ class TestDataSeeder extends Seeder
             if ($this->existsIn('suppliers', ['company_id' => $this->company->id, 'code' => $s['code']])) continue;
             if ($this->insertRow('suppliers', $s)) $created++;
         }
-        echo "🏭 Fournisseurs : {$created}\n";
+        echo " Fournisseurs : {$created}\n";
     }
 
     // ═══════════════════ ACHATS : FACTURES ═══════════════════
 
     protected function seedPurchaseInvoices(): void
     {
-        if (!$this->hasTable('purchase_invoices')) { echo "⚠ Table purchase_invoices absente\n"; return; }
+        if (!$this->hasTable('purchase_invoices')) { echo "[AVERTISSEMENT] Table purchase_invoices absente\n"; return; }
 
         $suppliers = DB::table('suppliers')->where('company_id', $this->company->id)->get();
-        if ($suppliers->isEmpty()) { echo "⚠ Aucun fournisseur, factures achat ignorées\n"; return; }
+        if ($suppliers->isEmpty()) { echo "[AVERTISSEMENT] Aucun fournisseur, factures achat ignorées\n"; return; }
 
         $year = now()->format('Y');
         $invoices = [
@@ -666,13 +666,13 @@ class TestDataSeeder extends Seeder
                 $created++;
             }
         }
-        echo "📥 Factures d'achat : {$created}\n";
+        echo " Factures d'achat : {$created}\n";
     }
 
     protected function seedTreasury(): void
     {
         if (!$this->hasTable('bank_statements') || !$this->hasTable('bank_statement_lines') || !$this->hasTable('cash_registers') || !$this->hasTable('cash_transactions')) {
-            echo "⚠ Tables trésorerie absentes\n";
+            echo "[AVERTISSEMENT] Tables trésorerie absentes\n";
             return;
         }
 
@@ -773,7 +773,7 @@ class TestDataSeeder extends Seeder
             $createdTransactions += 2;
         }
 
-        echo "🏦 Relevés bancaires : {$createdStatements} | 💰 Caisses : {$createdRegisters} | 🧾 Transactions : {$createdTransactions}\n";
+        echo " Relevés bancaires : {$createdStatements} |  Caisses : {$createdRegisters} |  Transactions : {$createdTransactions}\n";
     }
 
     protected function seedDocuments(): void
@@ -782,7 +782,7 @@ class TestDataSeeder extends Seeder
         $this->seedSalesOrders();
         $this->seedPurchaseOrders();
         $this->seedReceipts();
-        echo "📁 Documents imprimables : générés\n";
+        echo " Documents imprimables : générés\n";
     }
 
     protected function seedSalesOrders(): void
@@ -918,7 +918,7 @@ class TestDataSeeder extends Seeder
 
     protected function seedAssets(): void
     {
-        if (!$this->hasTable('assets')) { echo "⚠ Table assets absente\n"; return; }
+        if (!$this->hasTable('assets')) { echo "[AVERTISSEMENT] Table assets absente\n"; return; }
 
         $assets = [
             ['code' => 'IMM-001', 'name' => 'Véhicule Toyota Hilux', 'category' => 'Matériel de transport', 'acquisition_date' => '2023-05-10', 'acquisition_value' => 18500000, 'cost' => 18500000, 'useful_life' => 5, 'status' => 'in_use'],
@@ -931,14 +931,14 @@ class TestDataSeeder extends Seeder
             if ($this->existsIn('assets', ['company_id' => $this->company->id, 'code' => $a['code']])) continue;
             if ($this->insertRow('assets', $a)) $created++;
         }
-        echo "🏗️ Immobilisations : {$created}\n";
+        echo " Immobilisations : {$created}\n";
     }
 
     // ═══════════════════ DEVISES ═══════════════════
 
     protected function seedExchangeRates(): void
     {
-        if (!$this->hasTable('exchange_rates')) { echo "⚠ Table exchange_rates absente\n"; return; }
+        if (!$this->hasTable('exchange_rates')) { echo "[AVERTISSEMENT] Table exchange_rates absente\n"; return; }
 
         $rates = [
             ['currency_code' => 'EUR', 'currency_name' => 'Euro', 'rate_to_base' => 655.957],
@@ -956,14 +956,14 @@ class TestDataSeeder extends Seeder
             ]));
             if ($id) $created++;
         }
-        echo "💱 Taux de change : {$created}\n";
+        echo " Taux de change : {$created}\n";
     }
 
     // ═══════════════════ FISCALITÉ ═══════════════════
 
     protected function seedTaxDeclarations(): void
     {
-        if (!$this->hasTable('vat_declarations')) { echo "⚠ Table vat_declarations absente\n"; return; }
+        if (!$this->hasTable('vat_declarations')) { echo "[AVERTISSEMENT] Table vat_declarations absente\n"; return; }
 
         $created = 0;
         foreach ([2, 1] as $i) {
@@ -984,7 +984,7 @@ class TestDataSeeder extends Seeder
             ]);
             if ($id) $created++;
         }
-        echo "🏛️ Déclarations TVA : {$created}\n";
+        echo " Déclarations TVA : {$created}\n";
 
         // Échéances fiscales
         if ($this->hasTable('fiscal_deadlines')) {
@@ -997,7 +997,7 @@ class TestDataSeeder extends Seeder
             foreach ($deadlines as $d) {
                 if ($this->insertRow('fiscal_deadlines', $d)) $c2++;
             }
-            if ($c2 > 0) echo "⏰ Échéances fiscales : {$c2}\n";
+            if ($c2 > 0) echo " Échéances fiscales : {$c2}\n";
         }
     }
 
@@ -1103,14 +1103,14 @@ class TestDataSeeder extends Seeder
         foreach ($entries as $e) {
             if ($this->createEntry($e['entry'], $e['items'])) $created++;
         }
-        echo "✍️ Écritures comptables : {$created} (équilibrées Débit/Crédit)\n";
+        echo " Écritures comptables : {$created} (équilibrées Débit/Crédit)\n";
     }
 
     // ═══════════════════ RÉCAPITULATIF ═══════════════════
 
     protected function printSummary(): void
     {
-        echo "📊 RÉCAPITULATIF DE LA BASE :\n\n";
+        echo " RÉCAPITULATIF DE LA BASE :\n\n";
         $tables = ['users', 'companies', 'accounts', 'journals', 'journal_entries', 'journal_items',
                    'departments', 'positions', 'employees', 'employee_contracts',
                    'pay_runs', 'payslips', 'payslip_items', 'pay_items', 'social_contributions',
@@ -1126,6 +1126,6 @@ class TestDataSeeder extends Seeder
                 } catch (\Throwable $e) {}
             }
         }
-        echo "\n✅ TERMINÉ ! Rafraîchissez le navigateur (Ctrl + F5)\n";
+        echo "\n[OK] TERMINÉ ! Rafraîchissez le navigateur (Ctrl + F5)\n";
     }
 }

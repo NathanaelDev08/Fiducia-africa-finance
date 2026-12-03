@@ -24,15 +24,15 @@ class CreateTenant extends Command
     public function handle(): int
     {
         $this->info('═══════════════════════════════════════');
-        $this->info('   🏢 CRÉATION TENANT (ENTREPRISE)');
+        $this->info('    CRÉATION TENANT (ENTREPRISE)');
         $this->info('═══════════════════════════════════════');
 
         // 1. Nom de l'entreprise
         $companyName = $this->option('company') ?? $this->ask('Nom de l\'entreprise');
-        if (empty($companyName)) { $this->error('✗ Nom requis'); return 1; }
+        if (empty($companyName)) { $this->error('[ÉCHEC] Nom requis'); return 1; }
 
         if (Company::where('name', $companyName)->exists()) {
-            $this->error("✗ Une entreprise '$companyName' existe déjà");
+            $this->error("[ÉCHEC] Une entreprise '$companyName' existe déjà");
             return 1;
         }
 
@@ -46,7 +46,7 @@ class CreateTenant extends Command
         $adminPassword = $this->option('admin-password');
         if (!$adminPassword) {
             $adminPassword = $this->secret('Mot de passe (min 8 car.)');
-            if (strlen($adminPassword) < 8) { $this->error('✗ Trop court'); return 1; }
+            if (strlen($adminPassword) < 8) { $this->error('[ÉCHEC] Trop court'); return 1; }
         }
 
         $currency = $this->option('currency');
@@ -62,7 +62,7 @@ class CreateTenant extends Command
             'timezone' => $timezone,
             'is_active' => true,
         ]);
-        $this->info("✓ Entreprise créée (ID: {$company->id})");
+        $this->info("[OK] Entreprise créée (ID: {$company->id})");
 
         // 4. Configuration minimale via DB direct
         $this->setupMinimalDefaults($company);
@@ -89,7 +89,7 @@ class CreateTenant extends Command
 
         $this->newLine();
         $this->info('═══════════════════════════════════════');
-        $this->info('  ✅ TENANT CRÉÉ AVEC SUCCÈS');
+        $this->info('  [OK] TENANT CRÉÉ AVEC SUCCÈS');
         $this->info('═══════════════════════════════════════');
         $this->line("  Entreprise : <fg=cyan>$companyName</> (ID: {$company->id})");
         $this->line("  Admin      : <fg=green>$adminEmail</>");
@@ -115,7 +115,7 @@ class CreateTenant extends Command
                 'created_at' => now(),
                 'updated_at' => now(),
             ]);
-            $this->info("  ✓ Plan comptable créé");
+            $this->info("  [OK] Plan comptable créé");
         }
 
         // 2. Journaux comptables
@@ -143,7 +143,7 @@ class CreateTenant extends Command
                 ]);
             }
         }
-        $this->info("  ✓ Journaux comptables créés");
+        $this->info("  [OK] Journaux comptables créés");
 
         // 3. Départements
         $depts = [
@@ -166,7 +166,7 @@ class CreateTenant extends Command
                 ]);
             }
         }
-        $this->info("  ✓ Départements créés");
+        $this->info("  [OK] Départements créés");
 
         // 4. Cotisations sociales (si table existe)
         if (DB::table('social_contributions')->count() === 0) {
@@ -197,7 +197,7 @@ class CreateTenant extends Command
                     'updated_at' => now(),
                 ]);
             }
-            $this->info("  ✓ Cotisations sociales créées");
+            $this->info("  [OK] Cotisations sociales créées");
         }
 
         // 5. TVA (si table existe)
@@ -212,7 +212,7 @@ class CreateTenant extends Command
                 'created_at' => now(),
                 'updated_at' => now(),
             ]);
-            $this->info("  ✓ TVA créée");
+            $this->info("  [OK] TVA créée");
         }
 
         // 6. Settings
@@ -233,6 +233,6 @@ class CreateTenant extends Command
                 ]);
             }
         }
-        $this->info("  ✓ Paramètres créés");
+        $this->info("  [OK] Paramètres créés");
     }
 }

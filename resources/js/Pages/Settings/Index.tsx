@@ -4,12 +4,13 @@ import ErpLayout from '@/Layouts/ErpLayout';
 import { Head, Link, router, useForm } from '@inertiajs/react';
 import ViewSwitcher, { ViewMode } from '@/Components/ViewSwitcher';
 import KanbanBoard from '@/Components/KanbanBoard';
+import TabBar from '@/Components/TabBar';
 
 export default function SettingsIndex(props: any) {
     const {
         company, tab, menu,
         users = [], modules = [], taxes = [], contributions = [], pay_items = [],
-        journals = [], charts = [], settings = {}, fiscalYears = [],
+        journals = [], charts = [], settings = {}, fiscalYears = [], supportRequests = [],
     } = props;
 
     const changeTab = (t: string) => {
@@ -19,11 +20,11 @@ export default function SettingsIndex(props: any) {
     return (
         <ErpLayout>
             <Head title="Paramètres" />
-            <div className="min-h-screen bg-gray-100">
+            <div className="bg-gray-100">
                 {/* En-tête */}
                 <div className="bg-white border-b border-gray-200">
                     <div className="px-4 py-4 mx-auto max-w-7xl sm:px-6 lg:px-8">
-                        <h1 className="text-2xl font-bold text-gray-800">⚙️ Paramètres</h1>
+                        <h1 className="text-2xl font-bold text-gray-800"> Paramètres</h1>
                         <p className="mt-1 text-sm text-gray-500">
                             Configuration de l'entreprise <span className="font-semibold text-gray-900">{company?.name}</span>
                         </p>
@@ -32,38 +33,18 @@ export default function SettingsIndex(props: any) {
 
                 <div className="px-4 py-6 mx-auto max-w-7xl sm:px-6 lg:px-8">
                     {/* ═══ ONGLETS HORIZONTAUX (fusionnés, pas de sidebar) ═══ */}
-                    <div className="mb-6 overflow-x-auto bg-white border-b border-gray-200 shadow-sm">
-                        <nav className="flex">
-                            {(menu || []).map((item: any) => {
-                                const className =
-                                    'flex items-center gap-2 whitespace-nowrap border-b-2 px-5 py-3 text-sm font-medium transition ' +
-                                    (tab === item.key
-                                        ? 'border-brand-navy bg-gray-50 text-brand-navy'
-                                        : 'border-transparent text-gray-500 hover:border-gray-300 hover:text-gray-700');
-
-                                if (item.href) {
-                                    return (
-                                        <Link key={item.key} href={item.href} title={item.description} className={className}>
-                                            <span className="text-lg">{item.icon}</span>
-                                            <span>{item.label}</span>
-                                        </Link>
-                                    );
-                                }
-
-                                return (
-                                    <button
-                                        key={item.key}
-                                        type="button"
-                                        onClick={() => changeTab(item.key)}
-                                        title={item.description}
-                                        className={className}
-                                    >
-                                        <span className="text-lg">{item.icon}</span>
-                                        <span>{item.label}</span>
-                                    </button>
-                                );
-                            })}
-                        </nav>
+                    <div className="mb-6">
+                        <TabBar
+                            tabs={(menu || []).map((item: any) => ({
+                                key: item.key,
+                                label: item.label,
+                                href: item.href,
+                                title: item.description,
+                            }))}
+                            activeKey={tab}
+                            onChange={changeTab}
+                            ariaLabel="Sections des paramètres"
+                        />
                     </div>
 
                     {/* Contenu de l'onglet actif */}
@@ -74,7 +55,8 @@ export default function SettingsIndex(props: any) {
                     {tab === 'accounting' && <AccountingSection journals={journals} charts={charts} fiscalYears={fiscalYears} />}
                     {tab === 'general' && <GeneralSection settings={settings} company={company} />}
                     {['taxes','payroll','accounting','users'].includes(tab) && <SettingsCrud tab={tab} />}
-                    {tab === 'user-management' && <UserManagementSection users={users} companies={[company]} modules={modules} />}
+                    {tab === 'user-management' && <UserManagementSection users={users} company={company} modules={modules} />}
+                    {tab === 'support' && <SupportRequestsSection requests={supportRequests} />}
                 </div>
             </div>
         </ErpLayout>
@@ -103,7 +85,7 @@ function CompanySection({ company }: any) {
         <div className="space-y-6">
             <div className="bg-white rounded-lg shadow">
                 <div className="flex items-center gap-3 px-6 py-4 border-b border-gray-200">
-                    <span className="text-2xl">🏢</span>
+                    <span className="text-2xl"></span>
                     <div>
                         <h2 className="text-lg font-semibold text-gray-800">Informations de l'entreprise</h2>
                         <p className="text-sm text-gray-500">Identité légale et coordonnées</p>
@@ -152,14 +134,14 @@ function CompanySection({ company }: any) {
                         <button type="reset" className="px-4 py-2 text-gray-700 border border-gray-300 rounded-md hover:bg-gray-50">Annuler</button>
                         <button type="submit" disabled={processing}
                             className="px-4 py-2 text-white bg-gray-900 rounded-md hover:bg-gray-800 disabled:opacity-50">
-                            💾 Enregistrer
+                             Enregistrer
                         </button>
                     </div>
                 </form>
             </div>
 
             <div className="p-6 bg-white rounded-lg shadow">
-                <h3 className="mb-3 font-semibold text-gray-800">📊 Informations système</h3>
+                <h3 className="mb-3 font-semibold text-gray-800"> Informations système</h3>
                 <div className="grid grid-cols-2 gap-4 text-sm">
                     <div><span className="text-gray-500">Devise :</span> <strong>{company?.currency}</strong></div>
                     <div><span className="text-gray-500">Fuseau horaire :</span> <strong>{company?.timezone}</strong></div>
@@ -183,7 +165,7 @@ function UsersSection({ users }: any) {
         <div className="bg-white rounded-lg shadow">
             <div className="flex items-center justify-between px-6 py-4 border-b border-gray-200">
                 <div className="flex items-center gap-3">
-                    <span className="text-2xl">👥</span>
+                    <span className="text-2xl"></span>
                     <div>
                         <h2 className="text-lg font-semibold text-gray-800">Utilisateurs ({users.length})</h2>
                         <p className="text-sm text-gray-500">Comptes ayant accès à cette entreprise</p>
@@ -237,13 +219,83 @@ function UsersSection({ users }: any) {
     );
 }
 
+function SupportRequestsSection({ requests }: any) {
+    const statusLabels: Record<string, string> = {
+        pending: 'En attente',
+        approved: 'Approuvée',
+        active: 'Session active',
+        denied: 'Refusée',
+        expired: 'Expirée',
+        ended: 'Terminée',
+        revoked: 'Révoquée',
+    };
+
+    return (
+        <section className="space-y-4">
+            <div className="rounded-xl bg-white p-5 shadow-sm">
+                <h2 className="text-lg font-semibold text-gray-900">Assistance à distance</h2>
+                <p className="mt-1 text-sm text-gray-600">
+                    Une session donne au support un accès complet au tenant pendant 4 heures maximum. Vous pouvez la révoquer à tout moment. Les accès et actions sont journalisés.
+                </p>
+            </div>
+            <div className="space-y-4">
+                {requests.map((request: any) => (
+                    <article key={request.id} className="rounded-xl bg-white p-5 shadow-sm">
+                        <div className="flex flex-wrap items-start justify-between gap-3">
+                            <div>
+                                <div className="font-semibold text-gray-900">{request.support_user?.name || 'Support FIDUCIA'}</div>
+                                <div className="text-sm text-gray-500">{request.support_user?.email}</div>
+                                <p className="mt-2 text-sm text-gray-700">{request.reason}</p>
+                                <div className="mt-2 text-xs text-gray-500">
+                                    Demandée le {new Date(request.requested_at).toLocaleString('fr-FR')}
+                                    {request.approved_by && ` · Décision de ${request.approved_by.name}`}
+                                    {request.expires_at && ` · Expiration ${new Date(request.expires_at).toLocaleString('fr-FR')}`}
+                                </div>
+                            </div>
+                            <div className="flex items-center gap-2">
+                                <span className="rounded-full bg-gray-100 px-3 py-1 text-xs font-medium text-gray-700">
+                                    {statusLabels[request.status] || request.status}
+                                </span>
+                                {request.status === 'pending' && (
+                                    <>
+                                        <button onClick={() => router.post(`/parametrage/support-requests/${request.id}/approve`)} className="rounded-md bg-green-700 px-3 py-2 text-sm text-white hover:bg-green-800">Approuver</button>
+                                        <button onClick={() => router.post(`/parametrage/support-requests/${request.id}/deny`)} className="rounded-md border px-3 py-2 text-sm text-gray-700 hover:bg-gray-50">Refuser</button>
+                                    </>
+                                )}
+                                {['approved', 'active'].includes(request.status) && (
+                                    <button onClick={() => router.post(`/parametrage/support-requests/${request.id}/revoke`)} className="rounded-md bg-red-700 px-3 py-2 text-sm text-white hover:bg-red-800">Révoquer</button>
+                                )}
+                            </div>
+                        </div>
+                        {request.audits?.length > 0 && (
+                            <details className="mt-4 border-t pt-3">
+                                <summary className="cursor-pointer text-sm font-medium text-gray-700">Journal d’audit ({request.audits.length})</summary>
+                                <ul className="mt-2 space-y-1 text-xs text-gray-500">
+                                    {request.audits.map((audit: any) => (
+                                        <li key={audit.id}>
+                                            {new Date(audit.created_at).toLocaleString('fr-FR')} · {audit.actor?.name || 'Système'} · {audit.action}
+                                            {audit.route_name && ` · ${audit.http_method} ${audit.route_name}`}
+                                            {audit.response_status && ` · HTTP ${audit.response_status}`}
+                                        </li>
+                                    ))}
+                                </ul>
+                            </details>
+                        )}
+                    </article>
+                ))}
+                {requests.length === 0 && <div className="rounded-xl bg-white p-8 text-center text-sm text-gray-500 shadow-sm">Aucune demande d’assistance.</div>}
+            </div>
+        </section>
+    );
+}
+
 function TaxesSection({ taxes }: any) {
     const typeLabels: any = { vat: 'TVA', other: 'Autre' };
 
     return (
         <div className="bg-white rounded-lg shadow">
             <div className="flex items-center gap-3 px-6 py-4 border-b border-gray-200">
-                <span className="text-2xl">📋</span>
+                <span className="text-2xl"></span>
                 <div>
                     <h2 className="text-lg font-semibold text-gray-800">Fiscalité ({taxes.length})</h2>
                     <p className="text-sm text-gray-500">Taxes et impôts applicables</p>
@@ -272,7 +324,7 @@ function PayrollSection({ contributions, payItems }: any) {
         <div className="space-y-6">
             <div className="bg-white rounded-lg shadow">
                 <div className="flex items-center gap-3 px-6 py-4 border-b border-gray-200">
-                    <span className="text-2xl">💰</span>
+                    <span className="text-2xl"></span>
                     <div>
                         <h2 className="text-lg font-semibold text-gray-800">Cotisations sociales</h2>
                         <p className="text-sm text-gray-500">CNPS et autres organismes</p>
@@ -357,7 +409,7 @@ function AccountingSection({ journals, charts, fiscalYears = [] }: any) {
         <div className="space-y-6">
             <div className="bg-white rounded-lg shadow">
                 <div className="flex items-center gap-3 px-6 py-4 border-b border-gray-200">
-                    <span className="text-2xl">📒</span>
+                    <span className="text-2xl"></span>
                     <div>
                         <h2 className="text-lg font-semibold text-gray-800">Journaux comptables ({journals.length})</h2>
                         <p className="text-sm text-gray-500">Journaux disponibles pour la saisie</p>
@@ -377,7 +429,7 @@ function AccountingSection({ journals, charts, fiscalYears = [] }: any) {
             </div>
 
             <div className="p-6 bg-white rounded-lg shadow">
-                <h3 className="mb-3 font-semibold text-gray-800">📚 Plans comptables</h3>
+                <h3 className="mb-3 font-semibold text-gray-800"> Plans comptables</h3>
                 <div className="space-y-3">
                     {charts.map((chart: any) => (
                         <div key={chart.id} className="flex items-center justify-between p-4 border border-gray-200 rounded">
@@ -386,7 +438,7 @@ function AccountingSection({ journals, charts, fiscalYears = [] }: any) {
                                 <div className="text-sm text-gray-500">{chart.standard} - {chart.version}</div>
                             </div>
                             <span className="px-3 py-1 text-xs font-medium text-green-800 bg-green-100 rounded-full">
-                                {chart.is_default ? '★ Par défaut' : 'Actif'}
+                                {chart.is_default ? ' Par défaut' : 'Actif'}
                             </span>
                         </div>
                     ))}
@@ -396,7 +448,7 @@ function AccountingSection({ journals, charts, fiscalYears = [] }: any) {
             <div className="bg-white rounded-lg shadow">
                 <div className="flex items-center justify-between px-6 py-4 border-b border-gray-200">
                     <div className="flex items-center gap-3">
-                        <span className="text-2xl">📅</span>
+                        <span className="text-2xl"></span>
                         <div>
                             <h2 className="text-lg font-semibold text-gray-800">Exercices comptables ({fiscalYears.length})</h2>
                             <p className="text-sm text-gray-500">Créez un nouvel exercice pour démarrer une nouvelle année comptable</p>
@@ -493,7 +545,7 @@ function GeneralSection({ settings, company }: any) {
     return (
         <div className="bg-white rounded-lg shadow">
             <div className="flex items-center gap-3 px-6 py-4 border-b border-gray-200">
-                <span className="text-2xl">⚙️</span>
+                <span className="text-2xl"></span>
                 <div>
                     <h2 className="text-lg font-semibold text-gray-800">Préférences système</h2>
                     <p className="text-sm text-gray-500">Paramètres généraux de fonctionnement</p>
@@ -501,15 +553,15 @@ function GeneralSection({ settings, company }: any) {
             </div>
             <form onSubmit={submit} className="p-6 space-y-4">
                 <div>
-                    <label className="block mb-1 text-sm font-medium text-gray-700">🌍 Langue de l'interface</label>
+                    <label className="block mb-1 text-sm font-medium text-gray-700"> Langue de l'interface</label>
                     <select value={data.language} onChange={(e) => setData('language', e.target.value)}
                         className="w-full border-gray-300 rounded-md shadow-sm focus:border-gray-900 focus:ring-gray-900">
-                        <option value="fr">🇫🇷 Français</option>
-                        <option value="en">🇬🇧 English</option>
+                        <option value="fr"> Français</option>
+                        <option value="en"> English</option>
                     </select>
                 </div>
                 <div>
-                    <label className="block mb-1 text-sm font-medium text-gray-700">🕐 Fuseau horaire</label>
+                    <label className="block mb-1 text-sm font-medium text-gray-700"> Fuseau horaire</label>
                     <select value={data.timezone} onChange={(e) => setData('timezone', e.target.value)}
                         className="w-full border-gray-300 rounded-md shadow-sm focus:border-gray-900 focus:ring-gray-900">
                         <option value="Africa/Abidjan">Africa/Abidjan (GMT+0)</option>
@@ -519,7 +571,7 @@ function GeneralSection({ settings, company }: any) {
                     </select>
                 </div>
                 <div>
-                    <label className="block mb-1 text-sm font-medium text-gray-700">📅 Délai de paiement factures (jours)</label>
+                    <label className="block mb-1 text-sm font-medium text-gray-700"> Délai de paiement factures (jours)</label>
                     <input type="number" value={data.invoice_payment_days}
                         onChange={(e) => setData('invoice_payment_days', e.target.value)}
                         min="0" max="90"
@@ -528,7 +580,7 @@ function GeneralSection({ settings, company }: any) {
                 <div className="flex justify-end pt-4">
                     <button type="submit" disabled={processing}
                         className="px-4 py-2 text-white bg-gray-900 rounded-md hover:bg-gray-800 disabled:opacity-50">
-                        💾 Enregistrer
+                         Enregistrer
                     </button>
                 </div>
             </form>
@@ -536,13 +588,12 @@ function GeneralSection({ settings, company }: any) {
     );
 }
 
-function UserManagementSection({ users, companies, modules }: any) {
+function UserManagementSection({ users, company, modules }: any) {
     const [showForm, setShowForm] = useState(false);
     const [view, setView] = useState<ViewMode>('list');
     const { data, setData, post, processing, errors } = useForm({
         name: '',
         email: '',
-        company_id: companies[0]?.id || '',
         role: 'employee',
         modules: [] as number[],
         module_permissions: [] as any[],
@@ -570,13 +621,12 @@ function UserManagementSection({ users, companies, modules }: any) {
 
     const submit = (e: any) => {
         e.preventDefault();
-        post('/super-admin/users', {
+        post('/parametrage/users', {
             onSuccess: () => {
                 setShowForm(false);
                 setData({
                     name: '',
                     email: '',
-                    company_id: companies[0]?.id || '',
                     role: 'employee',
                     modules: [],
                     module_permissions: [],
@@ -590,7 +640,7 @@ function UserManagementSection({ users, companies, modules }: any) {
             <div className="bg-white rounded-lg shadow">
                 <div className="flex items-center justify-between px-6 py-4 border-b border-gray-200">
                     <div className="flex items-center gap-3">
-                        <span className="text-2xl">🛡️</span>
+                        <span className="text-2xl"></span>
                         <div>
                             <h2 className="text-lg font-semibold text-gray-800">Gestion des utilisateurs ({users.length})</h2>
                             <p className="text-sm text-gray-500">Créer des comptes et attribuer les modules</p>
@@ -616,17 +666,14 @@ function UserManagementSection({ users, companies, modules }: any) {
                                 <input type="email" value={data.email} onChange={(e) => setData('email', e.target.value)} required className="w-full px-3 py-2 border-gray-300 rounded-md" />
                             </div>
                             <div>
-                                <label className="block mb-1 text-sm font-medium">Entreprise *</label>
-                                <select value={data.company_id} onChange={(e) => setData('company_id', e.target.value)} className="w-full px-3 py-2 border-gray-300 rounded-md">
-                                    {companies.map((c: any) => <option key={c.id} value={c.id}>{c.name}</option>)}
-                                </select>
-                            </div>
-                            <div>
                                 <label className="block mb-1 text-sm font-medium">Rôle *</label>
                                 <select value={data.role} onChange={(e) => setData('role', e.target.value)} className="w-full px-3 py-2 border-gray-300 rounded-md">
-                                    <option value="admin">Administrateur</option>
                                     <option value="accountant">Comptable</option>
+                                    <option value="payroll-manager">Gestionnaire de Paie</option>
+                                    <option value="tax-manager">Fiscaliste</option>
                                     <option value="hr-manager">Resp. RH</option>
+                                    <option value="commercial">Commercial</option>
+                                    <option value="auditor">Auditeur</option>
                                     <option value="manager">Manager</option>
                                     <option value="employee">Employé</option>
                                 </select>
@@ -634,7 +681,7 @@ function UserManagementSection({ users, companies, modules }: any) {
                         </div>
 
                         <div>
-                            <label className="block mb-2 text-sm font-medium">🧩 Modules autorisés *</label>
+                            <label className="block mb-2 text-sm font-medium"> Modules autorisés *</label>
                             <div className="grid grid-cols-1 gap-3 md:grid-cols-2">
                                 {modules.map((m: any) => {
                                     const selected = data.module_permissions.some((item: any) => item.module_id === m.id);
@@ -644,7 +691,6 @@ function UserManagementSection({ users, companies, modules }: any) {
                                         <div key={m.id} className={'rounded border p-3 ' + (selected ? 'border-gray-900 bg-gray-50' : 'border-gray-200')}>
                                             <label className="flex cursor-pointer items-center gap-2 text-sm font-medium">
                                                 <input type="checkbox" checked={selected} onChange={() => toggleModule(m)} />
-                                                <span>{m.icon}</span>
                                                 <span>{m.name}</span>
                                             </label>
                                             {selected && (
@@ -665,7 +711,7 @@ function UserManagementSection({ users, companies, modules }: any) {
                         </div>
 
                         <div className="p-3 text-sm text-blue-800 border border-blue-200 rounded-md bg-blue-50">
-                            📧 L'utilisateur recevra un email avec son mot de passe temporaire et devra le changer à la première connexion.
+                             L’utilisateur recevra un lien d’activation temporaire pour définir son mot de passe, puis un code e-mail lors de sa première connexion.
                         </div>
 
                         <div className="flex justify-end gap-2">
@@ -683,7 +729,7 @@ function UserManagementSection({ users, companies, modules }: any) {
                             <thead className="text-xs text-left text-gray-500 uppercase border-b bg-gray-50">
                                 <tr>
                                     <th className="px-4 py-3">Utilisateur</th>
-                                    <th className="px-4 py-3">Entreprises</th>
+                                    <th className="px-4 py-3">Entreprise</th>
                                     <th className="px-4 py-3">Modules</th>
                                     <th className="px-4 py-3">Statut</th>
                                     <th className="px-4 py-3">Actions</th>
@@ -696,26 +742,28 @@ function UserManagementSection({ users, companies, modules }: any) {
                                             <div className="font-medium text-gray-900">{u.name}</div>
                                             <div className="text-sm text-gray-500">{u.email}</div>
                                         </td>
-                                        <td className="px-4 py-3 text-sm">{u.companies?.map((c: any) => c.name).join(', ') || '—'}</td>
+                                        <td className="px-4 py-3 text-sm">{company?.name || '—'}</td>
                                         <td className="px-4 py-3">
                                             <div className="flex flex-wrap gap-1">
                                                 {u.modules?.map((m: any) => (
                                                     <span key={m.id} className="rounded bg-gray-100 px-2 py-0.5 text-xs">
-                                                        {m.icon} {m.name}
+                                                        {m.name}
                                                     </span>
                                                 ))}
                                                 {(!u.modules || u.modules.length === 0) && <span className="text-xs text-gray-400">Aucun module</span>}
                                             </div>
                                         </td>
                                         <td className="px-4 py-3">
-                                            <span className={'rounded-full px-2 py-0.5 text-xs ' + (u.is_active ? 'bg-green-100 text-green-800' : 'bg-red-100 text-red-800')}>
-                                                {u.is_active ? '● Actif' : '● Inactif'}
+                                            <span className={'rounded-full px-2 py-0.5 text-xs ' + (u.pivot?.is_active && u.account_is_active ? 'bg-green-100 text-green-800' : 'bg-red-100 text-red-800')}>
+                                                {u.pivot?.is_active && u.account_is_active ? '● Actif' : '● Inactif'}
                                             </span>
                                         </td>
                                         <td className="px-4 py-3 space-x-2">
-                                            <button type="button" onClick={() => router.post('/super-admin/users/' + u.id + '/reset-password')} className="text-sm text-orange-600 hover:underline">Reset MDP</button>
-                                            <button type="button" onClick={() => router.post('/super-admin/users/' + u.id + '/toggle')} className="text-sm text-blue-600 hover:underline">
-                                                {u.is_active ? 'Désactiver' : 'Activer'}
+                                            {u.email_verified_at
+                                                ? <button type="button" onClick={() => router.post('/parametrage/users/' + u.id + '/reset-password')} className="text-sm text-orange-600 hover:underline">Réinitialiser le mot de passe</button>
+                                                : <button type="button" onClick={() => router.post('/parametrage/users/' + u.id + '/resend-activation')} className="text-sm text-orange-600 hover:underline">Renvoyer l’invitation</button>}
+                                            <button type="button" onClick={() => router.post('/parametrage/users/' + u.id + '/toggle')} className="text-sm text-blue-600 hover:underline">
+                                                {u.pivot?.is_active ? 'Désactiver' : 'Activer'}
                                             </button>
                                         </td>
                                     </tr>
@@ -731,7 +779,7 @@ function UserManagementSection({ users, companies, modules }: any) {
                         <KanbanBoard
                             data={users}
                             rowKey={(u: any) => u.id}
-                            groupBy={(u: any) => (u.is_active ? 'active' : 'inactive')}
+                            groupBy={(u: any) => (u.pivot?.is_active && u.account_is_active ? 'active' : 'inactive')}
                             columns={[
                                 { key: 'active', label: '● Actifs', colorClass: 'bg-green-100 text-green-800' },
                                 { key: 'inactive', label: '● Inactifs', colorClass: 'bg-red-100 text-red-800' },
@@ -741,17 +789,19 @@ function UserManagementSection({ users, companies, modules }: any) {
                                 <div className="rounded-lg border border-gray-200 bg-white p-3 shadow-sm dark:border-gray-700 dark:bg-gray-800">
                                     <div className="font-medium text-gray-900 dark:text-gray-100">{u.name}</div>
                                     <div className="text-xs text-gray-500 dark:text-gray-400">{u.email}</div>
-                                    <div className="mt-2 text-xs text-gray-500 dark:text-gray-400">{u.companies?.map((c: any) => c.name).join(', ') || '—'}</div>
+                                    <div className="mt-2 text-xs text-gray-500 dark:text-gray-400">{company?.name || '—'}</div>
                                     <div className="mt-2 flex flex-wrap gap-1">
                                         {u.modules?.map((m: any) => (
-                                            <span key={m.id} className="rounded bg-gray-100 px-2 py-0.5 text-xs dark:bg-gray-700">{m.icon} {m.name}</span>
+                                            <span key={m.id} className="rounded bg-gray-100 px-2 py-0.5 text-xs dark:bg-gray-700">{m.name}</span>
                                         ))}
                                         {(!u.modules || u.modules.length === 0) && <span className="text-xs text-gray-400">Aucun module</span>}
                                     </div>
                                     <div className="mt-3 flex gap-3 border-t border-gray-100 pt-2 text-xs dark:border-gray-700">
-                                        <button type="button" onClick={() => router.post('/super-admin/users/' + u.id + '/reset-password')} className="text-orange-600 hover:underline">Reset MDP</button>
-                                        <button type="button" onClick={() => router.post('/super-admin/users/' + u.id + '/toggle')} className="text-blue-600 hover:underline">
-                                            {u.is_active ? 'Désactiver' : 'Activer'}
+                                        {u.email_verified_at
+                                            ? <button type="button" onClick={() => router.post('/parametrage/users/' + u.id + '/reset-password')} className="text-orange-600 hover:underline">Réinitialiser le mot de passe</button>
+                                            : <button type="button" onClick={() => router.post('/parametrage/users/' + u.id + '/resend-activation')} className="text-orange-600 hover:underline">Renvoyer l’invitation</button>}
+                                        <button type="button" onClick={() => router.post('/parametrage/users/' + u.id + '/toggle')} className="text-blue-600 hover:underline">
+                                            {u.pivot?.is_active ? 'Désactiver' : 'Activer'}
                                         </button>
                                     </div>
                                 </div>

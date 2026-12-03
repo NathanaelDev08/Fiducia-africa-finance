@@ -23,3 +23,11 @@ createInertiaApp({
         color: '#1a3a6a',
     },
 });
+
+if ('serviceWorker' in navigator) {
+    window.addEventListener('load', () => {
+        navigator.serviceWorker.register('/sw.js').catch((error: unknown) => {
+            console.error('Unable to register the Fiducia Africa service worker.', error);
+        });
+    });
+}

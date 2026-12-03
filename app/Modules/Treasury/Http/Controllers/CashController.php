@@ -9,6 +9,7 @@ use App\Modules\Treasury\Models\CashTransaction;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Str;
+use Illuminate\Validation\Rule;
 use Inertia\Inertia;
 
 class CashController extends Controller
@@ -20,7 +21,7 @@ class CashController extends Controller
 
     protected function company(Request $request): Company
     {
-        return $request->attributes->get('company') ?? Company::first();
+        return $this->currentCompany($request);
     }
 
     public function index(Request $request)
@@ -132,12 +133,13 @@ class CashController extends Controller
 
     public function importTransactions(Request $request)
     {
+        $company = $this->company($request);
         $request->validate([
-            'register_id' => 'required|exists:cash_registers,id',
+            'register_id' => ['required', Rule::exists('cash_registers', 'id')->where('company_id', $company->id)],
             'file' => 'required|file|mimes:csv,txt,json|max:5120',
         ]);
 
-        $register = CashRegister::where('company_id', $this->company($request)->id)
+        $register = CashRegister::where('company_id', $company->id)
             ->findOrFail($request->input('register_id'));
 
         $file = $request->file('file');
