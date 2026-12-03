@@ -33,9 +33,16 @@ echo "DB_PASSWORD mis à jour dans .env.production (", strlen($pw), " caractère
 '
 
 echo "Test de connexion au pooler Supabase..."
-docker run --rm --env-file .env.production postgres:16-alpine sh -c '
+# `docker run --env-file` ne retire pas les guillemets : on génère une copie
+# temporaire non quotée pour le test, puis on la supprime.
+TMP_ENV="$(mktemp)"
+chmod 600 "$TMP_ENV"
+python3 deploy/env-to-raw.py .env.production > "$TMP_ENV"
+
+docker run --rm --env-file "$TMP_ENV" postgres:16-alpine sh -c '
   PGPASSWORD="$DB_PASSWORD" psql \
     -h "${DB_HOST:-aws-1-eu-west-1.pooler.supabase.com}" \
     -p "${DB_PORT:-5432}" -U "$DB_USERNAME" -d "$DB_DATABASE" \
     -tAc "select 1" >/dev/null 2>&1
 ' && echo "Connexion OK." || echo "Connexion ÉCHOUÉE : vérifiez le mot de passe et l'hôte du pooler."
+rm -f "$TMP_ENV"

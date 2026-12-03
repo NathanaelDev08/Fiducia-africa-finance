@@ -14,12 +14,18 @@ SUDO="sudo"
 cd "$APP_DIR"
 [ -f .env.production ] || { echo "ERREUR : .env.production introuvable"; exit 1; }
 
+# `docker run --env-file` ne retire pas les guillemets : on génère une copie brute.
+RAW_ENV="$(mktemp)"
+chmod 600 "$RAW_ENV"
+python3 deploy/env-to-raw.py .env.production > "$RAW_ENV"
+trap 'rm -f "$RAW_ENV"' EXIT
+
 $SUDO mkdir -p "$BACKUP_DIR"
 $SUDO chmod 700 "$BACKUP_DIR"
 
 echo "[$(date -Is)] Dump PostgreSQL (Supabase pooler)"
 $SUDO docker run --rm \
-    --env-file .env.production \
+    --env-file "$RAW_ENV" \
     -e STAMP="$STAMP" \
     -v "$BACKUP_DIR":/backup \
     postgres:16-alpine \
