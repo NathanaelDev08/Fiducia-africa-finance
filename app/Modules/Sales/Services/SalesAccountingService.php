@@ -1,10 +1,13 @@
 <?php
 namespace App\Modules\Sales\Services;
 
+use App\Models\Company;
 use App\Modules\Accounting\Models\Account;
+use App\Modules\Accounting\Models\ChartAccount;
 use App\Modules\Accounting\Models\Journal;
 use App\Modules\Accounting\Models\JournalEntry;
 use App\Modules\Accounting\Models\JournalItem;
+use App\Modules\Sales\Models\Client;
 use App\Modules\Sales\Models\CustomerPayment;
 use App\Modules\Sales\Models\SalesInvoice;
 
@@ -31,11 +34,7 @@ class SalesAccountingService
 
         $vatAccount = Account::where('company_id', $company->id)->where('number', 'like', '443%')->first();
 
-        $clientAccountNumber = $invoice->client->account_number ?: '411' . str_pad($invoice->client_id, 5, '0', STR_PAD_LEFT);
-        $clientAccount = Account::firstOrCreate(
-            ['company_id' => $company->id, 'number' => $clientAccountNumber],
-            ['name' => 'Client ' . $invoice->client->name, 'class_number' => 4, 'type' => 'customer']
-        );
+        $clientAccount = $this->getOrCreateClientAccount($company, $invoice->client);
 
         $entry = JournalEntry::create([
             'company_id' => $company->id, 'journal_id' => $journal->id,
@@ -81,11 +80,7 @@ class SalesAccountingService
             ['name' => 'Banque', 'type' => 'bank']
         );
 
-        $clientAccountNumber = $payment->client->account_number ?: '411' . str_pad($payment->client_id, 5, '0', STR_PAD_LEFT);
-        $clientAccount = Account::firstOrCreate(
-            ['company_id' => $company->id, 'number' => $clientAccountNumber],
-            ['name' => 'Client ' . $payment->client->name, 'class_number' => 4, 'type' => 'customer']
-        );
+        $clientAccount = $this->getOrCreateClientAccount($company, $payment->client);
 
         $bankAccount = Account::where('company_id', $company->id)->where('number', 'like', '521%')->first()
             ?? Account::where('company_id', $company->id)->where('type', 'bank')->first();
@@ -115,5 +110,36 @@ class SalesAccountingService
                 'status' => $totalPaid >= (float) $invoice->total_ttc ? 'paid' : 'validated']);
         }
         return $entry;
+    }
+
+    private function getOrCreateClientAccount(Company $company, Client $client): Account
+    {
+        $chart = ChartAccount::where('company_id', $company->id)
+            ->orderByDesc('is_default')
+            ->first();
+
+        if (!$chart) {
+            $chart = ChartAccount::firstOrCreate(
+                ['company_id' => $company->id, 'slug' => 'syscohada'],
+                [
+                    'name' => 'Plan SYSCOHADA révisé',
+                    'standard' => 'SYSCOHADA',
+                    'version' => '2024',
+                    'is_default' => true,
+                    'is_active' => true,
+                ]
+            );
+        }
+
+        $number = $client->account_number ?: '411' . str_pad((string) $client->id, 5, '0', STR_PAD_LEFT);
+
+        return Account::firstOrCreate(
+            [
+                'company_id' => $company->id,
+                'chart_account_id' => $chart->id,
+                'number' => $number,
+            ],
+            ['name' => 'Client ' . $client->name, 'class_number' => 4, 'type' => 'customer']
+        );
     }
 }

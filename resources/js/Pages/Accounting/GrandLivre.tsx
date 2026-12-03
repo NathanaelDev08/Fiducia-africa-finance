@@ -20,9 +20,11 @@ export default function GrandLivre({ activeTab }: PageProps<{ activeTab: string 
                 <h1 className="text-2xl font-bold text-gray-900 dark:text-gray-100 mb-6">Grand Livre</h1>
                 <Tabs tabs={tabs} />
                 <div className="bg-white dark:bg-gray-800 p-6 rounded-lg border border-gray-200 dark:border-gray-700">
-                    <p className="text-gray-500 dark:text-gray-400">Le grand livre affiche le détail de toutes les écritures par compte. Utilisez le lien ci-dessous pour consulter le grand livre complet via l'API.</p>
-                    <a href={route('reporting.general-ledger')} target="_blank" rel="noopener noreferrer" className="mt-4 inline-block px-4 py-2 bg-indigo-600 text-white rounded-md hover:bg-indigo-700">
-                        Consulter le Grand Livre (JSON)
+                    <p className="text-gray-500 dark:text-gray-400">
+                        Le détail des mouvements du grand livre n'est pas encore disponible ici. Consultez les écritures comptables existantes.
+                    </p>
+                    <a href={route('accounting.index')} className="mt-4 inline-block px-4 py-2 bg-indigo-600 text-white rounded-md hover:bg-indigo-700">
+                        Consulter les écritures comptables
                     </a>
                 </div>
             </div>

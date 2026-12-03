@@ -22,10 +22,7 @@ services:
       - key: APP_KEY
         generateValue: true
       - key: APP_URL
-        fromService:
-          type: web
-          name: fiducia-erp
-          property: host
+        value: https://fiducia-erp.duckdns.org
       - key: LOG_CHANNEL
         value: stderr
       - key: LOG_LEVEL

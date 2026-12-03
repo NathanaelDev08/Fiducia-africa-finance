@@ -12,7 +12,7 @@ interface Period { id:number; name:string; start_date:string; end_date:string; s
 interface Entry { id:number; entry_date:string; reference:string|null; description:string; journal:string|null; period:string|null; status:string; total_debit:number; total_credit:number; }
 interface Props { accounts:Account[]; journals:Journal[]; fiscalYears:FiscalYear[]; periods:Period[]; entries:Entry[]; chartAccount:any; initialTab:string; }
 
-type TabKey='ecritures'|'accounts'|'journals'|'fiscalYears'|'periods';
+type TabKey='ecritures'|'accounts'|'journals'|'fiscalYears'|'periods'|'grandLivre';
 const formatMoney=(v:number)=>(v||0).toLocaleString('fr-FR')+' FCFA';
 
 export default function Index({accounts=[],journals=[],fiscalYears=[],periods=[],entries=[],initialTab}:Props){
@@ -23,13 +23,14 @@ export default function Index({accounts=[],journals=[],fiscalYears=[],periods=[]
     {key:'journals' as TabKey,label:'Journaux'},
     {key:'fiscalYears' as TabKey,label:'Exercices'},
     {key:'periods' as TabKey,label:'Périodes'},
+    {key:'grandLivre' as TabKey,label:'Grand Livre',href:route('accounting.grand-livre')},
   ];
   return (
     <ErpLayout>
       <Head title="Comptabilité"/>
       <div className="py-6"><div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
         <div className="mb-6"><h1 className="text-2xl font-bold text-gray-900"> Comptabilité</h1>
-        <p className="text-sm text-gray-500 mt-1">Écritures, comptes, journaux, exercices et périodes</p></div>
+        <p className="text-sm text-gray-500 mt-1">Écritures, comptes, journaux, exercices, périodes et grand livre</p></div>
 
         <TabBar tabs={tabs} activeKey={tab} onChange={setTab} ariaLabel="Navigation comptable" />
 
