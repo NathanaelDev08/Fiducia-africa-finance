@@ -96,7 +96,7 @@ if [ ! -f .env.caddy ]; then
     log "Création de la protection d'accès (Basic Auth)"
     AUTH_USER="${ERP_AUTH_USER:-fiducia}"
     AUTH_PASS="$(openssl rand -hex 12)"
-    AUTH_HASH="$($DOCKER run --rm caddy:2-alpine hash-password --plaintext "$AUTH_PASS")"
+    AUTH_HASH="$($DOCKER run --rm caddy:2-alpine caddy hash-password --plaintext "$AUTH_PASS")"
     {
         printf 'ERP_AUTH_USER=%s\n' "$AUTH_USER"
         printf 'ERP_AUTH_HASH=%s\n' "$AUTH_HASH"
