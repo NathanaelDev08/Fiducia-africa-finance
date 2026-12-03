@@ -5,10 +5,12 @@
 #   - fiducia-erp.duckdns.org    (adresse stable gratuite, active)
 
 erp.fiducia-africa.com {
-	# Protection d'accès (identifiants dans .env.caddy, hors dépôt).
-	basic_auth {
-		{$ERP_AUTH_USER} {$ERP_AUTH_HASH}
-	}
+	# Protection d'accès désactivée temporairement (le navigateur intégré de
+	# certaines applications n'affiche pas la fenêtre Basic Auth).
+	# Pour la réactiver : décommenter le bloc ci-dessous et redémarrer Caddy.
+	# basic_auth {
+	# 	{$ERP_AUTH_USER} {$ERP_AUTH_HASH}
+	# }
 
 	encode zstd gzip
 
@@ -34,10 +36,12 @@ erp.fiducia-africa.com {
 }
 
 fiducia-erp.duckdns.org {
-	# Protection d'accès (identifiants dans .env.caddy, hors dépôt).
-	basic_auth {
-		{$ERP_AUTH_USER} {$ERP_AUTH_HASH}
-	}
+	# Protection d'accès désactivée temporairement (le navigateur intégré de
+	# certaines applications n'affiche pas la fenêtre Basic Auth).
+	# Pour la réactiver : décommenter le bloc ci-dessous et redémarrer Caddy.
+	# basic_auth {
+	# 	{$ERP_AUTH_USER} {$ERP_AUTH_HASH}
+	# }
 
 	encode zstd gzip
 
