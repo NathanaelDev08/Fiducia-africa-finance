@@ -1,0 +1,41 @@
+#!/usr/bin/env bash
+# Met à jour DB_PASSWORD dans .env.production sans afficher le secret.
+# À exécuter depuis la racine du dépôt : ./deploy/set-db-password.sh
+set -euo pipefail
+
+cd "$(dirname "$0")/.."
+[ -f .env.production ] || { echo "ERREUR : .env.production introuvable."; exit 1; }
+
+printf 'Mot de passe PostgreSQL Supabase (saisie masquée) : '
+IFS= read -rsp '' PW
+echo
+
+if [ -z "$PW" ]; then
+    echo "ERREUR : mot de passe vide." >&2
+    exit 1
+fi
+
+# Échappement pour un fichier env lu par Docker Compose : \ " et $ (-> $$).
+PW="$PW" php -r '
+$pw = getenv("PW");
+$f = ".env.production";
+$content = file_get_contents($f);
+$escaped = str_replace(["\\", "\"", "$"], ["\\\\", "\\\"", "$$"], $pw);
+$line = "DB_PASSWORD=\"" . $escaped . "\"";
+if (preg_match("/^DB_PASSWORD=.*$/m", $content)) {
+    $content = preg_replace("/^DB_PASSWORD=.*$/m", $line, $content, 1);
+} else {
+    $content = rtrim($content) . "\n" . $line . "\n";
+}
+file_put_contents($f, $content);
+chmod($f, 0600);
+echo "DB_PASSWORD mis à jour dans .env.production (", strlen($pw), " caractères).\n";
+'
+
+echo "Test de connexion au pooler Supabase..."
+docker run --rm --env-file .env.production postgres:16-alpine sh -c '
+  PGPASSWORD="$DB_PASSWORD" psql \
+    -h "${DB_HOST:-aws-1-eu-west-1.pooler.supabase.com}" \
+    -p "${DB_PORT:-5432}" -U "$DB_USERNAME" -d "$DB_DATABASE" \
+    -tAc "select 1" >/dev/null 2>&1
+' && echo "Connexion OK." || echo "Connexion ÉCHOUÉE : vérifiez le mot de passe et l'hôte du pooler."

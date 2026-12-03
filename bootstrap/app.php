@@ -11,6 +11,10 @@ return Application::configure(basePath: dirname(__DIR__))
         health: '/up',
     )
     ->withMiddleware(function (Middleware $middleware) {
+        // Derrière un reverse proxy (Caddy, Render, Fly), on fait confiance aux
+        // en-têtes X-Forwarded-* pour que Laravel génère bien des URLs HTTPS.
+        $middleware->trustProxies(at: '*');
+
         $middleware->append(\App\Http\Middleware\SecurityHeaders::class);
 
         $middleware->web(append: [

@@ -1,0 +1,27 @@
+# Reverse proxy HTTPS pour l'ERP FIDUCIA AFRICA.
+# Caddy obtient et renouvelle automatiquement le certificat Let's Encrypt.
+# Pour changer de domaine : modifier la ligne ci-dessous puis redémarrer Caddy.
+
+erp.fiducia-africa.com {
+	encode zstd gzip
+
+	reverse_proxy app:8080 {
+		# Sonde de santé : Caddy ne route pas vers une instance en migration.
+		health_uri /up
+		health_interval 30s
+		health_timeout 5s
+	}
+
+	header {
+		Strict-Transport-Security "max-age=31536000; includeSubDomains"
+		X-Content-Type-Options "nosniff"
+		X-Frame-Options "SAMEORIGIN"
+		Referrer-Policy "strict-origin-when-cross-origin"
+		-Server
+	}
+
+	log {
+		output stdout
+		format console
+	}
+}

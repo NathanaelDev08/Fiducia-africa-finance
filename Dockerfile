@@ -80,5 +80,9 @@ COPY docker/supervisord.conf /etc/supervisord.conf
 COPY docker/entrypoint.sh /entrypoint.sh
 RUN chmod +x /entrypoint.sh
 
+# Réglages production (mémoire, OPcache, workers PHP-FPM)
+COPY docker/php-prod.ini /usr/local/etc/php/conf.d/zz-prod.ini
+COPY docker/php-fpm-tuning.conf /usr/local/etc/php-fpm.d/zz-tuning.conf
+
 EXPOSE 8080
 CMD ["/entrypoint.sh"]
