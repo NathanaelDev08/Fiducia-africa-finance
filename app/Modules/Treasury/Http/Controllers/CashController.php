@@ -262,10 +262,12 @@ class CashController extends Controller
             return false;
         }
 
-        $transactionDate = date('Y-m-d', strtotime($date));
-        if (!$transactionDate) {
+        $timestamp = strtotime($date);
+        if ($timestamp === false) {
             return false;
         }
+
+        $transactionDate = date('Y-m-d', $timestamp);
 
         CashTransaction::create([
             'cash_register_id' => $register->id,

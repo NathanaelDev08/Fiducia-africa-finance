@@ -79,10 +79,17 @@ class AccountingController extends Controller
     public function storeAccount(Request $request)
     {
         $company = $this->company($request);
-        $chart = ChartAccount::firstOrCreate(['company_id' => $company->id], ['name' => 'Plan SYSCOHADA', 'standard' => 'SYSCOHADA', 'is_active' => true]);
+        $chart = ChartAccount::firstOrCreate(
+            ['company_id' => $company->id],
+            ['name' => 'Plan SYSCOHADA', 'slug' => 'syscohada', 'standard' => 'SYSCOHADA', 'is_active' => true]
+        );
         
         $data = $request->validate(['number' => ['required', 'string', 'max:20', \Illuminate\Validation\Rule::unique('accounts')->where(function ($q) use ($request) { $q->where('company_id', $this->company($request)->id); })], 'name' => 'required|string|max:255', 'class_number' => 'required|integer|between:1,9', 'type' => 'required|string']);
-        Account::create(array_merge($data, ['chart_account_id' => $chart->id, 'is_active' => true]));
+        Account::create(array_merge($data, [
+            'company_id' => $company->id,
+            'chart_account_id' => $chart->id,
+            'is_active' => true,
+        ]));
         return back()->with('success', 'Compte créé.');
     }
 
@@ -119,7 +126,7 @@ class AccountingController extends Controller
         $company = $this->company($request);
         $chart = ChartAccount::firstOrCreate(
             ['company_id' => $company->id],
-            ['name' => 'Plan SYSCOHADA', 'standard' => 'SYSCOHADA', 'is_active' => true]
+            ['name' => 'Plan SYSCOHADA', 'slug' => 'syscohada', 'standard' => 'SYSCOHADA', 'is_active' => true]
         );
 
         $handle = fopen($request->file('file')->getRealPath(), 'r');
