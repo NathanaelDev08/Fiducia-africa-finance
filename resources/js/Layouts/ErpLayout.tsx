@@ -153,7 +153,7 @@ export default function ErpLayout({ children }: PropsWithChildren) {
                                             >
                                                 <Building2 className="h-5 w-5 shrink-0 text-brand-gold" />
                                                 <span className="min-w-0">
-                                                    <span className="block text-[11px] leading-4 text-gray-500 dark:text-gray-400">Entreprise active</span>
+                                                    <span className="block text-xs text-gray-500 dark:text-gray-400">Entreprise active</span>
                                                     <span className="block truncate text-sm font-semibold text-gray-800 dark:text-gray-100">
                                                         {currentCompany?.name || 'FIDUCIA AFRICA'}
                                                     </span>
@@ -184,7 +184,7 @@ export default function ErpLayout({ children }: PropsWithChildren) {
                                     <div className="flex min-w-0 items-center gap-2 px-2 py-1.5">
                                         <Building2 className="h-5 w-5 shrink-0 text-brand-gold" />
                                         <span className="min-w-0">
-                                            <span className="block text-[11px] leading-4 text-gray-500 dark:text-gray-400">Entreprise active</span>
+                                            <span className="block text-xs text-gray-500 dark:text-gray-400">Entreprise active</span>
                                             <span className="block truncate text-sm font-semibold text-gray-800 dark:text-gray-100">{currentCompany?.name || 'FIDUCIA AFRICA'}</span>
                                         </span>
                                     </div>

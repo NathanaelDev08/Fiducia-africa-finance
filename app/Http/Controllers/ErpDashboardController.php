@@ -29,6 +29,9 @@ class ErpDashboardController extends Controller
             'metrics' => $data['metrics'] ?? [],
             'alerts' => $data['alerts'] ?? [],
             'generated_at' => $data['generated_at'] ?? now()->toISOString(),
+            'recentInvoices' => $data['recent_invoices'] ?? [],
+            'recentReceipts' => $data['recent_receipts'] ?? [],
+            'recentPurchases' => $data['recent_purchases'] ?? [],
             'erpData' => $data,
         ]);
     }

@@ -1,34 +1,163 @@
 import ErpLayout from '@/Layouts/ErpLayout';
-import { Head, router } from '@inertiajs/react';
-import { ArrowDownLeft, ArrowUpRight, Clock3, Receipt, TrendingDown, TrendingUp, Users, Wallet } from 'lucide-react';
+import { Head, Link, router } from '@inertiajs/react';
+import {
+    ArrowDownLeft,
+    ArrowRight,
+    ArrowUpRight,
+    BookOpenText,
+    Clock3,
+    FileText,
+    RefreshCw,
+    Receipt,
+    ShoppingBag,
+    ShoppingCart,
+    TrendingDown,
+    TrendingUp,
+    Users,
+    Wallet,
+} from 'lucide-react';
 import SummaryCard from '@/Components/SummaryCard';
 
-interface Props {
-    company?: any;
-    metrics?: any;
-    erpData?: any;
-    generated_at?: string;
-    recentInvoices?: any[];
-    recentReceipts?: any[];
-    recentPurchases?: any[];
-    alerts?: any[];
+type MetricValue = number | string | null | undefined;
+type DashboardAlert = string | { type?: string; message?: string };
+
+interface DashboardCompany {
+    id?: number;
+    name?: string;
+    currency?: string;
 }
 
-const fmt = (v: any) => (Number(v) || 0).toLocaleString('fr-FR');
-const fdate = (d: any) => {
-    if (!d) return '—';
-    try { return new Date(d).toLocaleDateString('fr-FR'); } catch (e) { return String(d); }
+interface DashboardMetrics {
+    revenue_year?: MetricValue;
+    revenue?: MetricValue;
+    expenses_year?: MetricValue;
+    expenses?: MetricValue;
+    treasury?: MetricValue;
+    cash?: MetricValue;
+    clients?: MetricValue;
+    suppliers?: MetricValue;
+    invoices_pending?: MetricValue;
+    invoices_pending_total?: MetricValue;
+    receipts_count?: MetricValue;
+    receipts_total?: MetricValue;
+    active_employees?: MetricValue;
+    employees?: MetricValue;
+    payslips?: MetricValue;
+    receivables?: MetricValue;
+    payables?: MetricValue;
+    net_result_year?: MetricValue;
+}
+
+interface InvoiceRow {
+    id: number;
+    reference?: string;
+    client?: string;
+    date?: string | null;
+    total?: MetricValue;
+    status?: string;
+}
+
+interface ReceiptRow {
+    id: number;
+    reference?: string;
+    client?: string;
+    date?: string | null;
+    amount?: MetricValue;
+}
+
+interface PurchaseRow {
+    id: number;
+    reference?: string;
+    supplier?: string;
+    date?: string | null;
+    total?: MetricValue;
+    status?: string;
+}
+
+interface DashboardPayload {
+    company?: DashboardCompany;
+    metrics?: DashboardMetrics;
+    alerts?: DashboardAlert[];
+    generated_at?: string;
+    recent_invoices?: InvoiceRow[];
+    recent_receipts?: ReceiptRow[];
+    recent_purchases?: PurchaseRow[];
+}
+
+interface Props {
+    company?: DashboardCompany;
+    metrics?: DashboardMetrics;
+    erpData?: DashboardPayload | null;
+    generated_at?: string;
+    recentInvoices?: InvoiceRow[];
+    recentReceipts?: ReceiptRow[];
+    recentPurchases?: PurchaseRow[];
+    alerts?: DashboardAlert[];
+}
+
+const toNumber = (value: MetricValue) => Number(value) || 0;
+const fmt = (value: MetricValue) => toNumber(value).toLocaleString('fr-FR', { maximumFractionDigits: 0 });
+const fdate = (date?: string | null) => {
+    if (!date) return '—';
+    const parsedDate = new Date(date);
+    if (Number.isNaN(parsedDate.getTime())) return date;
+    return parsedDate.toLocaleDateString('fr-FR');
 };
 
-const statusBadge = (s: string) => {
+const statusBadge = (status?: string) => {
     const cfg: Record<string, string> = {
-        paid: 'bg-green-100 text-green-800',
-        pending: 'bg-amber-100 text-amber-800',
-        overdue: 'bg-red-100 text-red-800',
+        paid: 'bg-emerald-50 text-emerald-800 ring-emerald-600/20',
+        validated: 'bg-blue-50 text-blue-800 ring-blue-600/20',
+        pending: 'bg-amber-50 text-amber-800 ring-amber-600/20',
+        overdue: 'bg-red-50 text-red-800 ring-red-600/20',
+        draft: 'bg-slate-100 text-slate-700 ring-slate-500/20',
+        cancelled: 'bg-slate-100 text-slate-500 ring-slate-500/20',
     };
-    const label: Record<string, string> = { paid: 'Payée', pending: 'En attente', overdue: 'En retard' };
-    return <span className={'px-2 py-0.5 rounded-full text-xs font-semibold ' + (cfg[s] || cfg.pending)}>{label[s] || s}</span>;
+    const label: Record<string, string> = {
+        paid: 'Payée',
+        validated: 'Validée',
+        pending: 'En attente',
+        overdue: 'En retard',
+        draft: 'Brouillon',
+        cancelled: 'Annulée',
+    };
+    const normalizedStatus = status?.toLowerCase() || 'pending';
+
+    return (
+        <span className={`inline-flex rounded-full px-2.5 py-1 text-xs font-semibold ring-1 ring-inset ${cfg[normalizedStatus] || cfg.pending}`}>
+            {label[normalizedStatus] || status || 'En attente'}
+        </span>
+    );
 };
+
+function EmptyTableRow({
+    colSpan,
+    message,
+    href,
+    action,
+}: {
+    colSpan: number;
+    message: string;
+    href: string;
+    action: string;
+}) {
+    return (
+        <tr>
+            <td colSpan={colSpan} className="p-6 text-center">
+                <p className="text-sm font-medium text-slate-700 dark:text-gray-200">{message}</p>
+                <Link href={href} className="mt-2 inline-flex items-center gap-1 text-sm font-semibold text-brand-navy hover:underline dark:text-brand-gold-light">
+                    {action}<ArrowRight aria-hidden="true" className="h-4 w-4" />
+                </Link>
+            </td>
+        </tr>
+    );
+}
+
+function fupdated(date?: string) {
+    if (!date) return '—';
+    const parsedDate = new Date(date);
+    return Number.isNaN(parsedDate.getTime()) ? '—' : parsedDate.toLocaleString('fr-FR');
+}
 
 export default function Dashboard({ 
     company = {}, 
@@ -40,105 +169,172 @@ export default function Dashboard({
     recentPurchases = [], 
     alerts = [] 
 }: Props) {
-    const payload = erpData || { company, metrics, alerts, generated_at };
-    const effectiveCompany = payload.company || company || {};
-    const effectiveMetrics = payload.metrics || metrics || {};
-    const effectiveAlerts = payload.alerts || alerts || [];
-    const updatedAt = generated_at || payload.generated_at || new Date().toISOString();
+    const payload = erpData ?? {};
+    const effectiveCompany = payload.company ?? company ?? {};
+    const effectiveMetrics = payload.metrics ?? metrics ?? {};
+    const effectiveAlerts = payload.alerts ?? alerts;
+    const invoiceRows = recentInvoices.length > 0 ? recentInvoices : payload.recent_invoices ?? [];
+    const receiptRows = recentReceipts.length > 0 ? recentReceipts : payload.recent_receipts ?? [];
+    const purchaseRows = recentPurchases.length > 0 ? recentPurchases : payload.recent_purchases ?? [];
+    const alertMessages = effectiveAlerts.map((alert) =>
+        typeof alert === 'string' ? alert : alert.message ?? alert.type ?? 'Alerte à traiter'
+    );
+    const updatedAt = fupdated(generated_at ?? payload.generated_at);
+    const currency = effectiveCompany.currency || 'FCFA';
 
     const m = {
-        revenue: effectiveMetrics.revenue_year ?? effectiveMetrics.revenue ?? 0,
-        expenses: effectiveMetrics.expenses_year ?? effectiveMetrics.expenses ?? 0,
-        cash: effectiveMetrics.treasury ?? effectiveMetrics.cash ?? 0,
-        clients: effectiveMetrics.clients ?? 0,
-        suppliers: effectiveMetrics.suppliers ?? 0,
-        invoices_pending: effectiveMetrics.invoices_pending ?? metrics?.invoices_pending ?? 0,
-        invoices_pending_total: effectiveMetrics.invoices_pending_total ?? metrics?.invoices_pending_total ?? 0,
-        receipts_count: effectiveMetrics.receipts_count ?? 0,
-        receipts_total: effectiveMetrics.receipts_total ?? 0,
-        employees: effectiveMetrics.active_employees ?? effectiveMetrics.employees ?? 0,
-        payslips: effectiveMetrics.payslips ?? 0,
-        receivables: effectiveMetrics.receivables ?? null,
-        payables: effectiveMetrics.payables ?? null,
-        net_result: effectiveMetrics.net_result_year ?? null,
+        revenue: effectiveMetrics.revenue_year ?? effectiveMetrics.revenue,
+        expenses: effectiveMetrics.expenses_year ?? effectiveMetrics.expenses,
+        cash: effectiveMetrics.treasury ?? effectiveMetrics.cash,
+        invoices_pending: effectiveMetrics.invoices_pending,
+        invoices_pending_total: effectiveMetrics.invoices_pending_total,
+        receipts_count: effectiveMetrics.receipts_count,
+        receipts_total: effectiveMetrics.receipts_total,
+        employees: effectiveMetrics.active_employees ?? effectiveMetrics.employees,
+        receivables: effectiveMetrics.receivables,
+        payables: effectiveMetrics.payables,
     };
 
     const cards = [
-        { label: "Chiffre d'affaires HT (année)", value: fmt(m.revenue) + ' F', icon: TrendingUp, valueClassName: 'text-emerald-700 dark:text-emerald-400' },
-        { label: 'Achats / Dépenses HT (année)', value: fmt(m.expenses) + ' F', icon: TrendingDown, valueClassName: 'text-rose-700 dark:text-rose-400' },
-        { label: 'Trésorerie', value: fmt(m.cash) + ' F', icon: Wallet },
-        { label: 'Factures en attente', value: m.invoices_pending + ' (' + fmt(m.invoices_pending_total) + ' F)', icon: Clock3, valueClassName: 'text-amber-700 dark:text-amber-400' },
-        { label: 'Reçus encaissés', value: m.receipts_count + ' (' + fmt(m.receipts_total) + ' F)', icon: Receipt },
-        { label: 'Employés actifs', value: String(m.employees), icon: Users },
-        ...(m.receivables !== null ? [{ label: 'Créances clients', value: fmt(m.receivables) + ' F', icon: ArrowDownLeft }] : []),
-        ...(m.payables !== null ? [{ label: 'Dettes fournisseurs', value: fmt(m.payables) + ' F', icon: ArrowUpRight }] : []),
+        { label: "Chiffre d'affaires HT (année)", value: `${fmt(m.revenue)} ${currency}`, icon: TrendingUp, valueClassName: 'text-emerald-700 dark:text-emerald-400' },
+        { label: 'Achats / Dépenses HT (année)', value: `${fmt(m.expenses)} ${currency}`, icon: TrendingDown, valueClassName: 'text-rose-700 dark:text-rose-400' },
+        { label: 'Trésorerie', value: `${fmt(m.cash)} ${currency}`, icon: Wallet },
+        { label: 'Factures en attente', value: `${fmt(m.invoices_pending)} (${fmt(m.invoices_pending_total)} ${currency})`, icon: Clock3, valueClassName: 'text-amber-700 dark:text-amber-400' },
+        { label: 'Reçus encaissés', value: `${fmt(m.receipts_count)} (${fmt(m.receipts_total)} ${currency})`, icon: Receipt },
+        { label: 'Employés actifs', value: fmt(m.employees), icon: Users },
+        ...(m.receivables != null ? [{ label: 'Créances clients', value: `${fmt(m.receivables)} ${currency}`, icon: ArrowDownLeft }] : []),
+        ...(m.payables != null ? [{ label: 'Dettes fournisseurs', value: `${fmt(m.payables)} ${currency}`, icon: ArrowUpRight }] : []),
     ];
+
+    const hasRecentActivity =
+        invoiceRows.length + receiptRows.length + purchaseRows.length > 0
+        || [m.revenue, m.expenses, m.cash, m.invoices_pending, m.receipts_count, m.employees, m.receivables, m.payables]
+            .some((value) => toNumber(value) !== 0);
 
     const refreshDashboard = () => {
         router.get(route('dashboard'), {}, { preserveState: true, preserveScroll: true, replace: true });
     };
 
+    const quickActions = [
+        { title: 'Ventes', description: 'Clients et facturation', href: route('sales.index'), icon: ShoppingBag },
+        { title: 'Achats', description: 'Fournisseurs et dépenses', href: route('purchasing.index'), icon: ShoppingCart },
+        { title: 'Nouvelle écriture', description: 'Saisie comptable', href: route('accounting.ecritures.create'), icon: BookOpenText },
+        { title: 'Documents', description: 'Factures et reçus', href: route('documents.index'), icon: FileText },
+    ];
+
     return (
         <ErpLayout>
             <Head title="Tableau de bord" />
-            <div className="py-6">
+            <div className="py-4 sm:py-6">
                 <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-                    <div className="mb-6 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-                        <div>
-                            <h1 className="text-2xl font-bold text-gray-900 dark:text-gray-100"> {effectiveCompany?.name || 'Tableau de bord'}</h1>
-                            <p className="text-sm text-gray-500 dark:text-gray-400 mt-1">Vue d'ensemble : facturation, encaissements, dépenses et trésorerie</p>
-                            <p className="text-xs text-gray-400 dark:text-gray-500 mt-1">Données mises à jour le {new Date(updatedAt).toLocaleString('fr-FR')}</p>
+                    <div className="mb-7 flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
+                        <div className="min-w-0">
+                            <p className="mb-1 text-xs font-semibold uppercase tracking-[0.16em] text-brand-navy dark:text-brand-gold-light">Vue d’ensemble</p>
+                            <h1 className="text-2xl font-bold text-slate-950 dark:text-gray-100 sm:text-3xl">{effectiveCompany.name || 'Tableau de bord'}</h1>
+                            <p className="mt-2 text-sm text-slate-600 dark:text-gray-300">Suivez l’activité, la trésorerie et les opérations récentes de votre entreprise.</p>
+                            <p className="mt-1 text-xs text-slate-500 dark:text-gray-400">Actualisé le {updatedAt}</p>
                         </div>
                         <button
                             type="button"
                             onClick={refreshDashboard}
-                            className="inline-flex items-center rounded-md border border-gray-300 bg-white px-3 py-2 text-sm font-medium text-gray-700 shadow-sm hover:bg-gray-50"
+                            className="inline-flex min-h-11 shrink-0 items-center justify-center gap-2 rounded-lg border border-slate-300 bg-white px-4 py-2.5 text-sm font-semibold text-slate-700 shadow-sm hover:border-slate-400 hover:bg-slate-50 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-navy dark:border-gray-600 dark:bg-gray-800 dark:text-gray-100 dark:hover:bg-gray-700"
                         >
-                            ↻ Rafraîchir
+                            <RefreshCw aria-hidden="true" className="h-4 w-4" />
+                            Actualiser
                         </button>
                     </div>
 
-                    {/* ALERTES */}
-                    {alerts.length > 0 && (
-                        <div className="mb-6 p-4 rounded-lg bg-red-50 border border-red-200">
-                            <h2 className="text-sm font-bold text-red-800 mb-2"> Alertes à traiter</h2>
-                            <ul className="space-y-1">
-                                {alerts.map((a: string, i: number) => (
-                                    <li key={i} className="text-sm text-red-700">{a}</li>
+                    {alertMessages.length > 0 && (
+                        <section aria-labelledby="dashboard-alerts" className="mb-7 rounded-xl border border-amber-300 bg-amber-50 p-4 sm:p-5 dark:border-amber-800 dark:bg-amber-950/30">
+                            <h2 id="dashboard-alerts" className="mb-2 text-sm font-bold text-amber-950 dark:text-amber-100">Alertes à traiter</h2>
+                            <ul className="space-y-2">
+                                {alertMessages.map((message, index) => (
+                                    <li key={`${index}-${message}`} className="text-sm text-amber-900 dark:text-amber-200">{message}</li>
                                 ))}
                             </ul>
-                        </div>
+                        </section>
                     )}
 
-                    {/* CARTES KPI */}
-                    <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 mb-8">
+                    <section aria-labelledby="dashboard-metrics" className="mb-8">
+                        <div className="mb-3 flex items-end justify-between gap-3">
+                            <div>
+                                <h2 id="dashboard-metrics" className="text-base font-bold text-slate-900 dark:text-gray-100">Indicateurs clés</h2>
+                                <p className="mt-1 text-sm text-slate-500 dark:text-gray-400">Montants en {currency}</p>
+                            </div>
+                        </div>
+                        <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
                         {cards.map((c) => (
                             <SummaryCard key={c.label} label={c.label} value={c.value} icon={c.icon} valueClassName={'valueClassName' in c ? c.valueClassName : undefined} />
                         ))}
-                    </div>
+                        </div>
+                    </section>
 
-                    <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
+                    <section aria-labelledby="dashboard-quick-actions" className="mb-8">
+                        <div className="mb-3">
+                            <h2 id="dashboard-quick-actions" className="text-base font-bold text-slate-900 dark:text-gray-100">Accès rapides</h2>
+                            <p className="mt-1 text-sm text-slate-500 dark:text-gray-400">Ouvrez directement les modules de gestion courants.</p>
+                        </div>
+                        <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-4">
+                            {quickActions.map(({ title, description, href, icon: Icon }) => (
+                                <Link
+                                    key={title}
+                                    href={href}
+                                    className="group flex min-h-20 items-center gap-3 rounded-xl border border-slate-200 bg-white p-4 shadow-sm transition hover:border-brand-navy/30 hover:shadow-md focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-navy dark:border-gray-700 dark:bg-gray-800"
+                                >
+                                    <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg bg-brand-navy/5 text-brand-navy dark:bg-brand-gold/10 dark:text-brand-gold-light">
+                                        <Icon aria-hidden="true" className="h-5 w-5" />
+                                    </span>
+                                    <span className="min-w-0 flex-1">
+                                        <span className="block truncate text-sm font-semibold text-slate-900 dark:text-gray-100">{title}</span>
+                                        <span className="mt-0.5 block truncate text-xs text-slate-500 dark:text-gray-400">{description}</span>
+                                    </span>
+                                    <ArrowRight aria-hidden="true" className="h-4 w-4 shrink-0 text-slate-400 transition group-hover:translate-x-0.5 group-hover:text-brand-navy dark:group-hover:text-brand-gold-light" />
+                                </Link>
+                            ))}
+                        </div>
+                    </section>
+
+                    {!hasRecentActivity && (
+                        <section className="mb-8 flex flex-col gap-4 rounded-xl border border-brand-navy/15 bg-gradient-to-r from-brand-navy/5 to-white p-5 sm:flex-row sm:items-center sm:justify-between sm:p-6 dark:from-brand-navy/30 dark:to-gray-800">
+                            <div>
+                                <h2 className="text-base font-bold text-slate-900 dark:text-gray-100">Aucune opération récente</h2>
+                                <p className="mt-1 max-w-2xl text-sm text-slate-600 dark:text-gray-300">
+                                    Les factures, reçus et indicateurs se mettront à jour au fur et à mesure de vos opérations.
+                                </p>
+                            </div>
+                            <Link href={route('sales.index')} className="inline-flex min-h-10 shrink-0 items-center justify-center gap-2 rounded-lg bg-brand-navy px-4 py-2 text-sm font-semibold text-white hover:bg-brand-navy-dark focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-navy">
+                                Ouvrir les ventes<ArrowRight aria-hidden="true" className="h-4 w-4" />
+                            </Link>
+                        </section>
+                    )}
+
+                    <div className="grid grid-cols-1 gap-5 lg:grid-cols-2">
                         {/* FACTURES CLIENTS */}
-                        <div className="bg-white dark:bg-gray-800 rounded-lg shadow-sm p-5">
-                            <h2 className="font-bold text-gray-900 dark:text-gray-100 mb-3"> Dernières factures clients</h2>
+                        <section className="min-w-0 rounded-xl border border-slate-200 bg-white p-4 shadow-sm dark:border-gray-700 dark:bg-gray-800 sm:p-5">
+                            <div className="mb-3 flex items-center justify-between gap-3">
+                                <h2 className="font-bold text-slate-900 dark:text-gray-100">Dernières factures clients</h2>
+                                <Link href={route('sales.index')} className="shrink-0 text-sm font-semibold text-brand-navy hover:underline dark:text-brand-gold-light">Voir les ventes</Link>
+                            </div>
                             <div className="overflow-x-auto">
                                 <table className="w-full text-sm">
                                     <thead className="bg-gray-50 dark:bg-gray-700 border-b">
                                         <tr>
                                             <th className="p-2 text-left text-xs uppercase text-gray-600 dark:text-gray-300">N°</th>
                                             <th className="p-2 text-left text-xs uppercase text-gray-600 dark:text-gray-300">Client</th>
+                                            <th className="p-2 text-left text-xs uppercase text-gray-600 dark:text-gray-300">Date</th>
                                             <th className="p-2 text-right text-xs uppercase text-gray-600 dark:text-gray-300">Montant TTC</th>
                                             <th className="p-2 text-center text-xs uppercase text-gray-600 dark:text-gray-300">Statut</th>
                                             <th className="p-2 text-center text-xs uppercase text-gray-600 dark:text-gray-300">Docs</th>
                                         </tr>
                                     </thead>
                                     <tbody className="divide-y divide-gray-100 dark:divide-gray-700">
-                                        {recentInvoices.length === 0 && <tr><td colSpan={5} className="p-4 text-center text-gray-400">Aucune facture</td></tr>}
-                                        {recentInvoices.map((inv: any) => (
+                                        {invoiceRows.length === 0 && <EmptyTableRow colSpan={6} message="Aucune facture récente à afficher." href={route('sales.index')} action="Ouvrir les ventes" />}
+                                        {invoiceRows.map((inv) => (
                                             <tr key={inv.id}>
                                                 <td className="p-2 font-mono text-xs">{inv.reference}</td>
                                                 <td className="p-2">{inv.client}</td>
-                                                <td className="p-2 text-right font-mono">{fmt(inv.total)}</td>
+                                                <td className="p-2 whitespace-nowrap text-xs">{fdate(inv.date)}</td>
+                                                <td className="p-2 text-right font-mono">{fmt(inv.total)} {currency}</td>
                                                 <td className="p-2 text-center">{statusBadge(inv.status)}</td>
                                                 <td className="p-2 text-center whitespace-nowrap">
                                                     <a href={route('documents.invoice.view', inv.id)} target="_blank" rel="noopener noreferrer" className="text-blue-600 hover:text-blue-800 text-xs font-medium mr-2" title="Aperçu">Aperçu</a>
@@ -149,28 +345,33 @@ export default function Dashboard({
                                     </tbody>
                                 </table>
                             </div>
-                        </div>
+                        </section>
 
                         {/* REÇUS */}
-                        <div className="bg-white dark:bg-gray-800 rounded-lg shadow-sm p-5">
-                            <h2 className="font-bold text-gray-900 dark:text-gray-100 mb-3"> Derniers reçus de paiement</h2>
+                        <section className="min-w-0 rounded-xl border border-slate-200 bg-white p-4 shadow-sm dark:border-gray-700 dark:bg-gray-800 sm:p-5">
+                            <div className="mb-3 flex items-center justify-between gap-3">
+                                <h2 className="font-bold text-slate-900 dark:text-gray-100">Derniers reçus de paiement</h2>
+                                <Link href={route('sales.index')} className="shrink-0 text-sm font-semibold text-brand-navy hover:underline dark:text-brand-gold-light">Voir les ventes</Link>
+                            </div>
                             <div className="overflow-x-auto">
                                 <table className="w-full text-sm">
                                     <thead className="bg-gray-50 dark:bg-gray-700 border-b">
                                         <tr>
                                             <th className="p-2 text-left text-xs uppercase text-gray-600 dark:text-gray-300">N°</th>
                                             <th className="p-2 text-left text-xs uppercase text-gray-600 dark:text-gray-300">Client</th>
+                                            <th className="p-2 text-left text-xs uppercase text-gray-600 dark:text-gray-300">Date</th>
                                             <th className="p-2 text-right text-xs uppercase text-gray-600 dark:text-gray-300">Montant</th>
                                             <th className="p-2 text-center text-xs uppercase text-gray-600 dark:text-gray-300">Docs</th>
                                         </tr>
                                     </thead>
                                     <tbody className="divide-y divide-gray-100 dark:divide-gray-700">
-                                        {recentReceipts.length === 0 && <tr><td colSpan={4} className="p-4 text-center text-gray-400">Aucun reçu</td></tr>}
-                                        {recentReceipts.map((r: any) => (
+                                        {receiptRows.length === 0 && <EmptyTableRow colSpan={5} message="Aucun reçu de paiement récent." href={route('sales.index')} action="Ouvrir les ventes" />}
+                                        {receiptRows.map((r) => (
                                             <tr key={r.id}>
                                                 <td className="p-2 font-mono text-xs">{r.reference}</td>
                                                 <td className="p-2">{r.client}</td>
-                                                <td className="p-2 text-right font-mono text-green-700">{fmt(r.amount)}</td>
+                                                <td className="p-2 whitespace-nowrap text-xs">{fdate(r.date)}</td>
+                                                <td className="p-2 text-right font-mono text-emerald-700 dark:text-emerald-400">{fmt(r.amount)} {currency}</td>
                                                 <td className="p-2 text-center whitespace-nowrap">
                                                     <a href={route('documents.receipt.view', r.id)} target="_blank" rel="noopener noreferrer" className="text-blue-600 hover:text-blue-800 text-xs font-medium mr-2" title="Aperçu">Aperçu</a>
                                                     <a href={route('documents.receipt.pdf', r.id)} className="text-red-600 hover:text-red-800 text-xs font-medium" title="PDF">PDF</a>
@@ -180,12 +381,15 @@ export default function Dashboard({
                                     </tbody>
                                 </table>
                             </div>
-                        </div>
+                        </section>
                     </div>
 
                     {/* FACTURES FOURNISSEURS */}
-                    <div className="mt-6 bg-white dark:bg-gray-800 rounded-lg shadow-sm p-5">
-                        <h2 className="font-bold text-gray-900 dark:text-gray-100 mb-3"> Dernières factures fournisseurs</h2>
+                    <section className="mt-5 min-w-0 rounded-xl border border-slate-200 bg-white p-4 shadow-sm dark:border-gray-700 dark:bg-gray-800 sm:p-5">
+                        <div className="mb-3 flex items-center justify-between gap-3">
+                            <h2 className="font-bold text-slate-900 dark:text-gray-100">Dernières factures fournisseurs</h2>
+                            <Link href={route('purchasing.index')} className="shrink-0 text-sm font-semibold text-brand-navy hover:underline dark:text-brand-gold-light">Voir les achats</Link>
+                        </div>
                         <div className="overflow-x-auto">
                             <table className="w-full text-sm">
                                 <thead className="bg-gray-50 dark:bg-gray-700 border-b">
@@ -199,13 +403,13 @@ export default function Dashboard({
                                     </tr>
                                 </thead>
                                 <tbody className="divide-y divide-gray-100 dark:divide-gray-700">
-                                    {recentPurchases.length === 0 && <tr><td colSpan={6} className="p-4 text-center text-gray-400">Aucune facture fournisseur</td></tr>}
-                                    {recentPurchases.map((p: any) => (
+                                    {purchaseRows.length === 0 && <EmptyTableRow colSpan={6} message="Aucune facture fournisseur récente." href={route('purchasing.index')} action="Ouvrir les achats" />}
+                                    {purchaseRows.map((p) => (
                                         <tr key={p.id}>
                                             <td className="p-2 font-mono text-xs">{p.reference}</td>
                                             <td className="p-2">{p.supplier}</td>
                                             <td className="p-2">{fdate(p.date)}</td>
-                                            <td className="p-2 text-right font-mono">{fmt(p.total)}</td>
+                                            <td className="p-2 text-right font-mono">{fmt(p.total)} {currency}</td>
                                             <td className="p-2 text-center">{statusBadge(p.status)}</td>
                                             <td className="p-2 text-center whitespace-nowrap">
                                                 <a href={route('documents.purchase.view', p.id)} target="_blank" rel="noopener noreferrer" className="text-blue-600 hover:text-blue-800 text-xs font-medium mr-2" title="Aperçu">Aperçu</a>
@@ -216,7 +420,7 @@ export default function Dashboard({
                                 </tbody>
                             </table>
                         </div>
-                    </div>
+                    </section>
                 </div>
             </div>
         </ErpLayout>

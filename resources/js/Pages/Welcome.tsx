@@ -52,7 +52,7 @@ export default function Welcome() {
                             <div className="text-lg font-extrabold tracking-wide">
                                 <span className="text-white">FIDUCIA</span> <span className="text-[#e6b422]">AFRIC</span>
                             </div>
-                            <div className="text-[10px] text-blue-100/70 tracking-[0.2em] uppercase">Conseils & Finances</div>
+                            <div className="text-xs text-blue-100/70 tracking-[0.2em] uppercase">Conseils & Finances</div>
                         </div>
                     </div>
 

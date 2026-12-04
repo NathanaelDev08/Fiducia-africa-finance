@@ -19,7 +19,7 @@ class DashboardService
         $revenue = $this->sumClass($company, 7, 'credit', $yearStart, $yearEnd);
         $expenses = $this->sumClass($company, 6, 'debit', $yearStart, $yearEnd);
 
-        $rows = $this->reportService->balanceRows($company, []);
+        $rows = $this->reportService->balanceRows($company);
 
         $treasury = 0;
         $receivables = 0;
@@ -39,6 +39,40 @@ class DashboardService
             if (str_starts_with($row->number, '40')) {
                 $payables += -$balance;
             }
+        }
+
+        $pendingInvoices = ['count' => 0, 'total' => 0.0];
+
+        if (Schema::hasTable('sales_invoices')) {
+            $amountPaidExpression = Schema::hasColumn('sales_invoices', 'amount_paid')
+                ? 'total_ttc - COALESCE(amount_paid, 0)'
+                : 'total_ttc';
+            $invoiceSummary = DB::table('sales_invoices')
+                ->where('company_id', $company->id)
+                ->whereNotIn('status', ['paid', 'cancelled'])
+                ->selectRaw('COUNT(*) as invoice_count')
+                ->selectRaw("COALESCE(SUM({$amountPaidExpression}), 0) as outstanding_total")
+                ->first();
+
+            $pendingInvoices = [
+                'count' => (int) $invoiceSummary->invoice_count,
+                'total' => max(0, (float) $invoiceSummary->outstanding_total),
+            ];
+        }
+
+        $receiptSummary = ['count' => 0, 'total' => 0.0];
+
+        if (Schema::hasTable('customer_payments')) {
+            $paymentTotals = DB::table('customer_payments')
+                ->where('company_id', $company->id)
+                ->selectRaw('COUNT(*) as receipt_count')
+                ->selectRaw('COALESCE(SUM(amount), 0) as receipt_total')
+                ->first();
+
+            $receiptSummary = [
+                'count' => (int) $paymentTotals->receipt_count,
+                'total' => (float) $paymentTotals->receipt_total,
+            ];
         }
 
         $employeeCount = 0;
@@ -140,6 +174,10 @@ class DashboardService
                 'payables' => round($payables, 2),
                 'payroll_mass_current_month' => round($payrollMass, 2),
                 'active_employees' => $employeeCount,
+                'invoices_pending' => $pendingInvoices['count'],
+                'invoices_pending_total' => round($pendingInvoices['total'], 2),
+                'receipts_count' => $receiptSummary['count'],
+                'receipts_total' => round($receiptSummary['total'], 2),
             ],
             'alerts' => array_merge($alerts, $this->overdueInvoiceAlerts($company)),
             'recent_invoices' => $this->recentInvoices($company),
