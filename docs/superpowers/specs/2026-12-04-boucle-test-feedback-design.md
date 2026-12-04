@@ -3,8 +3,8 @@
 ## Intention
 
 Permettre à un petit groupe de personnes de tester FIDUCIA AFRIC sur Render et
-de renvoyer des critiques exploitables, sans changer l'hébergeur du site ni
-déplacer la base de données.
+de renvoyer des critiques exploitables, avec Render comme unique hébergeur du
+site et Supabase comme unique base de données.
 
 ## Pourquoi
 
@@ -22,40 +22,65 @@ exploitable pour prioriser les adaptations.
 - Offrir dans l'application un moyen simple de décrire un problème ou une
   suggestion, avec le module concerné et une note.
 - Permettre au propriétaire de lire, trier et archiver les retours.
-- Utiliser le VPS OCI pour maintenir Render éveillé, sans y déplacer la base.
+- Maintenir Render éveillé avec un moniteur externe gratuit, sans serveur à
+  administrer.
+- Rendre les images persistantes avec Supabase Storage, accessible par le
+  protocole S3 et protégé par des URL signées.
+- Arrêter les conteneurs du VPS OCI et conserver l'instance arrêtée, sans
+  détruire ses volumes.
 
 ## Non-objectifs et anti-objectifs
 
 - Aucune migration de la base Supabase vers le VPS.
-- Aucun stockage S3/MinIO dans cette version.
-- Aucune capture d'écran jointe au retour : elle sera ajoutée avec le stockage
-  VPS si le besoin se confirme (approche 2).
+- Aucun service de stockage sur le VPS : Supabase Storage est la seule cible
+  des fichiers utilisateurs.
+- Aucune capture d'écran jointe aux avis dans cette version : le stockage
+  persistant couvre les avatars et les photos employés, pas encore les
+  pièces jointes du formulaire de retour.
 - Aucun e-mail de notification, aucun domaine personnalisé.
-- Aucune suppression de l'instance OCI, conservée comme secours.
+- Aucune suppression de l'instance OCI : les conteneurs sont arrêtés, les
+  volumes et la copie de secours restent sur le disque.
 
 ## Contraintes
 
-- Render reste l'hébergeur du site ; l'URL canonique est
+- Render est l'unique hébergeur actif du site ; l'URL canonique est
   `https://fiducia-erp.onrender.com`.
 - Supabase contient la base (`fiducia_erp`) et les comptes existants ; aucune
   valeur secrète ne doit entrer dans Git.
-- Les fichiers utilisateurs passent déjà par `App\Support\Media` : ce chantier
-  ne le modifie pas.
+- Le VPS OCI reste présent mais arrêté : il ne sert plus ni de site de secours
+  actif ni de source de ping. Son redémarrage reste possible en cas de besoin.
+- Les fichiers utilisateurs passent déjà par `App\Support\Media`, qui sait
+  déjà stocker sur S3 privé et produire une URL signée : le code applicatif
+  n'a pas de réécriture majeure à subir.
+- Supabase Storage expose un endpoint S3 par projet :
+  `https://wifgzyhgtbvnvywdtbck.storage.supabase.co/storage/v1/s3`, région
+  `eu-west-1`, avec chemin d'accès forcé (`path-style`).
+- Les clés S3 Supabase donnent un accès complet aux buckets et contournent
+  les politiques RLS : elles ne vivent que dans les variables Render
+  (`sync: false`) et jamais dans Git ni dans le navigateur.
 - L'espace super-admin sait déjà créer des utilisateurs, réinitialiser leur
   mot de passe et les activer/désactiver.
 
 ## Approches envisagées
 
-1. **Boucle de test légère (retenue).** Comptes testeurs via l'administration
-   existante, formulaire de retour intégré, liste admin, cron de maintien en
-   veille depuis le VPS. Aucun risque pour la base, livraison rapide.
+1. **Boucle de test légère, tout sur Render (retenue).** Comptes testeurs via
+   l'administration existante, formulaire de retour intégré, liste admin,
+   moniteur externe gratuit pour maintenir le service éveillé, et Supabase
+   Storage pour les images. Le VPS OCI est arrêté sans être détruit. Aucun
+   risque pour la base, livraison rapide.
 2. **Stockage d'images sur le VPS.** Un service compatible S3 derrière le HTTPS
    du VPS, avec `UPLOADS_DISK=s3` côté Render. Rend les images persistantes,
-   mais ajoute réseau, secrets et tests. À faire seulement si les pièces
-   jointes deviennent importantes.
+   mais garde un serveur à administrer et ajoute réseau, secrets et tests.
+   Écarté au profit de Supabase Storage, déjà présent dans l'infrastructure.
 3. **Tout déplacer sur le VPS.** Site, base et fichiers sur l'instance Oracle.
    Contredit le choix de Render et impose une migration de base risquée, sans
    bénéfice pour les testeurs. Écarté.
+4. **Garder le VPS uniquement pour le ping.** Fonctionne, mais maintient un
+   serveur et sa surface de sécurité pour un seul appel HTTP. Écarté au profit
+   d'un moniteur externe gratuit.
+5. **Render seul sans stockage persistant.** Le plus simple, mais les images
+   disparaissent à chaque redéploiement. Écarté après arbitrage : le stockage
+   Supabase est ajouté maintenant.
 
 ## Design retenu
 
@@ -84,11 +109,49 @@ exploitable pour prioriser les adaptations.
   avis, filtre par statut, actions « marquer lu » et « archiver ». L'admin ne
   supprime pas les avis : ils restent comme historique des tests.
 
+### Stockage des images
+
+- Créer un bucket Supabase privé `fiducia-media` et activer la connexion S3
+  dans les réglages Storage du projet.
+- Générer une paire de clés S3 dans le tableau de bord Supabase. Les saisir
+  uniquement dans Render :
+  - `UPLOADS_DISK=s3`
+  - `AWS_ACCESS_KEY_ID` et `AWS_SECRET_ACCESS_KEY` en `sync: false`
+  - `AWS_DEFAULT_REGION=eu-west-1`
+  - `AWS_BUCKET=fiducia-media`
+  - `AWS_ENDPOINT=https://wifgzyhgtbvnvywdtbck.storage.supabase.co/storage/v1/s3`
+  - `AWS_USE_PATH_STYLE_ENDPOINT=true`
+  - `AWS_URL` vide : les URL sont signées, pas publiques.
+- `FILESYSTEM_DISK` reste `local` : seul le disque d'upload change.
+- `App\Support\Media` et l'accesseur `User::avatarUrl` produisent déjà une URL
+  signée quand le disque est S3 : aucune réécriture des écrans.
+- Les fichiers déjà stockés sur Render ou sur le VPS ne sont pas migrés : les
+  chemins en base pointent vers des objets absents, et les avatars peuvent
+  être redéposés. Aucune donnée comptable n'est concernée.
+- Ajouter un test feature avec `Storage::fake('s3')` : un avatar envoyé par un
+  utilisateur connecté est écrit sur le disque configuré et le chemin relatif
+  est enregistré en base.
+
 ### Maintien en veille
 
-- Tâche cron sur le VPS OCI, toutes les 10 minutes :
-  `curl -fsS https://fiducia-erp.onrender.com/up` avec journalisation locale.
-  Aucun secret dans la tâche, aucun changement de code Render.
+- Moniteur externe gratuit UptimeRobot, créé par le propriétaire : requête
+  `GET` sur `https://fiducia-erp.onrender.com/up` toutes les 5 minutes, avec
+  alerte e-mail en cas d'échec. C'est le mécanisme principal.
+- Filet de sécurité dans le dépôt public : workflow GitHub Actions planifié
+  toutes les 5 minutes (`.github/workflows/keep-render-awake.yml`) qui fait un
+  `curl` sur `/up`. Aucun secret ; GitHub peut retarder une exécution, d'où le
+  doublon avec UptimeRobot.
+- Aucun changement de code Render, aucun serveur à maintenir.
+
+### Sort du VPS OCI
+
+- Arrêter les conteneurs avec `docker compose down` (sans `-v`) dans le
+  répertoire de déploiement : les volumes, la copie de secours et les fichiers
+  restent sur le disque de l'instance.
+- Conserver l'instance et sa clé SSH ; documenter dans le guide technique la
+  commande exacte de redémarrage (`docker compose up -d`).
+- Ne pas supprimer l'instance, ne pas supprimer les volumes, ne pas toucher aux
+  DNS tant que l'arrêt n'a pas été vérifié.
 
 ### Vérification attendue
 
@@ -96,7 +159,12 @@ exploitable pour prioriser les adaptations.
   avis invalide est rejeté ; un invité est redirigé vers la connexion ; un
   super-admin voit la liste ; un utilisateur ordinaire ne peut pas y accéder.
 - Vérification manuelle : envoi d'un avis depuis le navigateur puis lecture
-  dans l'écran admin, et journal du cron montrant des réponses 200.
+  dans l'écran admin, et journal du moniteur montrant des réponses 200.
+- Vérification du stockage : dépôt d'un avatar sur Render, URL signée
+  accessible, puis redéploiement et vérification que l'image est toujours
+  affichée.
+- Vérification de l'arrêt : les conteneurs OCI ne répondent plus, l'instance
+  reste joignable en SSH et les volumes sont toujours présents.
 
 ## Décisions laissées au builder
 
@@ -111,5 +179,6 @@ exploitable pour prioriser les adaptations.
   sans aide.
 - Le propriétaire voit tous les avis dans une seule page et peut les trier.
 - Le site Render répond sans réveil long pendant la période de test.
+- Une image déposée reste accessible après un redéploiement Render.
 - La base Supabase, les trois comptes existants et les secrets ne sont pas
   modifiés.
