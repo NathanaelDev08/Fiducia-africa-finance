@@ -27,7 +27,7 @@
             <p>Suppression des anciens fichiers en cache et du service worker…</p>
             <div class="bar"><span></span></div>
             <p class="small" id="statut">Patientez quelques secondes.</p>
-            <a class="button" href="https://fiducia-erp.duckdns.org/login">Ouvrir la page de connexion</a>
+            <a class="button" href="/login">Ouvrir la page de connexion</a>
         </main>
         <script>
             (async function () {
@@ -53,7 +53,7 @@
 
                 statut.textContent = 'Terminé. Ouverture de la connexion…';
                 setTimeout(function () {
-                    window.location.replace('https://fiducia-erp.duckdns.org/login');
+                    window.location.replace('/login');
                 }, 1200);
             })();
         </script>

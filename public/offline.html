@@ -20,11 +20,11 @@
             <img src="/icons/icon-192.png" alt="">
             <h1>Connexion indisponible</h1>
             <p>Cette page nécessite une connexion internet. Rétablissez votre connexion puis réessayez.</p>
-            <a id="retry-login" href="https://fiducia-erp.duckdns.org/login">Réessayer</a>
+            <a id="retry-login" href="/login">Réessayer</a>
         </main>
         <script>
             (function () {
-                var loginUrl = 'https://fiducia-erp.duckdns.org/login';
+                var loginUrl = '/login';
                 var retryStarted = false;
 
                 async function retryLogin() {

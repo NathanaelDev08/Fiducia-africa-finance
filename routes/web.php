@@ -13,6 +13,17 @@ Route::get('/', function () {
         'phpVersion' => PHP_VERSION]);
 });
 
+// Page de secours : purge le cache et le service worker du navigateur, puis
+// renvoie vers la connexion. Servie par Laravel (et non par nginx) pour que
+// l'en-tête Clear-Site-Data soit toujours envoyé, quel que soit l'hébergeur.
+Route::get('/reparer', function () {
+    return response(file_get_contents(public_path('reparer.html')), 200, [
+        'Content-Type' => 'text/html; charset=UTF-8',
+        'Clear-Site-Data' => '"cache", "storage"',
+        'Cache-Control' => 'no-store',
+    ]);
+})->name('repair');
+
 Route::get('/activation/{user}/{token}', [\App\Http\Controllers\Auth\AccountActivationController::class, 'show'])
     ->middleware('throttle:10,1')
     ->name('activation.show');
