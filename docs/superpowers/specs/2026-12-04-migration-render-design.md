@@ -86,3 +86,23 @@ correctifs de cache/PWA et au correctif `/super-admin`.
 
 - Feu vert pour pousser les 22 commits locaux sur `main`.
 - Acceptation du stockage d'uploads non persistant sur le plan gratuit.
+
+## Résultat de l'exécution (2026-12-04)
+
+- `main` fusionné et poussé : `9579a7b` (22 commits, dont `/super-admin`,
+  retrait du service worker, `/reparer`), puis `5fcd2a7` (`render.yaml` aligné).
+- Variables Render corrigées : `DB_PASSWORD` (18 caractères),
+  `APP_URL=https://fiducia-erp.onrender.com`, `APP_KEY` générée par Render mais
+  préfixée `base64:` (la valeur brute de 44 caractères était refusée par
+  Laravel : `Unsupported cipher or incorrect key length`), plus l'alignement
+  OCI (`SESSION_DRIVER=cookie`, `QUEUE_CONNECTION=sync`, `UPLOADS_DISK=public`,
+  `APP_TIMEZONE=UTC`, etc.).
+- Déploiement `dep-dc987d6q1p3s73cqf7sg` : `live`.
+- Vérifications : `/up` 200, `/login` 200, `POST /login` admin → 302
+  `/dashboard` → 200, idem testeur, `/super-admin` 200, asset JS 200.
+- Performance constatée : tableau de bord ~14 s sur Render contre ~11 s sur OCI
+  (même base Supabase eu-west-1). Le ralentissement est applicatif, pas imputable
+  à Render ; à traiter séparément (requêtes/rendu).
+- Blueprint `fiducia-erp` : `in_sync`, `autoSync` actif. Toute variable gérée
+  doit désormais être modifiée dans `render.yaml`.
+

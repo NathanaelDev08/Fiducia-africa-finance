@@ -17,9 +17,9 @@ les routes, règles métier, accès aux données, authentification et opération
 administratives.
 
 - **Dépôt GitHub :** [NathanaelDev08/Fiducia-africa-finance](https://github.com/NathanaelDev08/Fiducia-africa-finance)
-- **Branche de travail observée :** `feat/free-storage-neon-b2`
+- **Branche déployée :** `main` (le service Render redéploie à chaque push)
 - **Lien unique à communiquer pour la connexion :**
-  [https://fiducia-erp.duckdns.org/login](https://fiducia-erp.duckdns.org/login).
+  [https://fiducia-erp.onrender.com/login](https://fiducia-erp.onrender.com/login).
   Utiliser ce lien comme point d'entrée de l'application.
 - **Contrôle de santé HTTP :** `/up`.
 - **Point d'entrée HTTP :** `public/index.php`; routes web : `routes/web.php` et
@@ -27,8 +27,16 @@ administratives.
 
 Les utilisateurs doivent recevoir uniquement le lien de connexion ci-dessus.
 Cela ne change pas les URLs des pages internes après authentification. La valeur
-`APP_URL` reste le domaine racine `https://fiducia-erp.duckdns.org` (sans `/login`),
-car Laravel l'utilise comme base pour composer les URLs des autres routes.
+`APP_URL` reste le domaine racine `https://fiducia-erp.onrender.com` (sans
+`/login`), car Laravel l'utilise comme base pour composer les URLs des autres
+routes.
+
+Hébergements :
+- **Render (canonique)** : service `fiducia-erp`, plan gratuit, région `oregon`,
+  base Supabase `wifgzyhgtbvnvywdtbck`, schéma `fiducia_erp`.
+- **OCI (secours)** : `https://147-15-142-155.sslip.io/login` fonctionne;
+  l'ancien nom `fiducia-erp.duckdns.org` ne résout plus.
+
 Avant toute intervention, vérifier le commit et l'environnement actifs dans
 GitHub et la console d'hébergement.
 
@@ -145,22 +153,27 @@ sauvegarde restaurable de la production.
 
 ### Configuration Render déclarée dans le dépôt
 
-`render.yaml` déclare un service Web Docker sur le plan gratuit, avec le contrôle
-`/up`. Il fixe `APP_ENV=production`, `APP_DEBUG=false`, le fuseau
-`Africa/Abidjan`, le domaine applicatif configuré et les disques/variables attendus.
-La base PostgreSQL externe et les clés de stockage doivent être configurées comme
-variables secrètes dans la console Render. Le fichier YAML ne contient pas leur
-valeur.
+`render.yaml` déclare un service Web Docker sur le plan gratuit, région `oregon`,
+avec le contrôle `/up`. Il fixe `APP_ENV=production`, `APP_DEBUG=false`,
+`APP_TIMEZONE=UTC`, `APP_URL=https://fiducia-erp.onrender.com`, les sessions en
+cookie, la file en `sync` et les fichiers sur le disque `public`. La base
+PostgreSQL externe est configurée par les variables `DB_*` marquées `sync: false`
+dans la console Render, qui ne contient aucune valeur secrète dans le dépôt.
+
+Un Blueprint Render est relié au dépôt (`autoSync` actif) : tout push sur `main`
+applique `render.yaml` puis redéploie. Toute variable gérée par le Blueprint doit
+donc être modifiée dans le fichier, pas seulement dans le dashboard, sous peine
+d'être écrasée au push suivant.
 
 Ne pas ajouter `/login` à `APP_URL` : le lien de connexion communiqué est
-`https://fiducia-erp.duckdns.org/login`, tandis que `APP_URL` doit rester
-`https://fiducia-erp.duckdns.org`.
+`https://fiducia-erp.onrender.com/login`, tandis que `APP_URL` doit rester
+`https://fiducia-erp.onrender.com`.
 
-Le service déclare des valeurs non synchronisées (`sync: false`) pour certains
-paramètres d'administration, base de données et S3. Un administrateur doit
-confirmer dans Render que chaque variable est renseignée et que son service est
-lié au dépôt et à la branche voulus. Le plan gratuit peut suspendre le service;
-ne pas supposer une disponibilité permanente ou un disque applicatif persistant.
+Le plan gratuit met le service en veille après 15 minutes sans trafic (réveil de
+30 à 90 s) et n'offre pas de disque persistant : les fichiers déposés dans
+`UPLOADS_DISK=public` sont perdus à chaque redéploiement. Un stockage
+S3-compatible ou Supabase Storage est nécessaire pour des pièces jointes
+durables.
 
 ### Autre chemin de déploiement présent (Oracle/Docker)
 
