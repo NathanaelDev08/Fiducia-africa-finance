@@ -2,8 +2,10 @@
 
 namespace App\Providers;
 
+use App\Mail\Transport\AppsScriptTransport;
 use Illuminate\Cache\RateLimiting\Limit;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Mail;
 use Illuminate\Support\Facades\RateLimiter;
 use Illuminate\Support\Facades\URL;
 use Illuminate\Support\ServiceProvider;
@@ -23,6 +25,14 @@ class AppServiceProvider extends ServiceProvider
      */
     public function boot(): void
     {
+        Mail::extend('apps-script', function (array $config): AppsScriptTransport {
+            return new AppsScriptTransport(
+                (string) config('services.google_apps_script.url'),
+                (string) config('services.google_apps_script.token'),
+                (int) config('services.google_apps_script.timeout', 15),
+            );
+        });
+
         // ── SÉCURITÉ : HTTPS forcé en production ──
         if ($this->app->environment('production')) {
             URL::forceScheme('https');

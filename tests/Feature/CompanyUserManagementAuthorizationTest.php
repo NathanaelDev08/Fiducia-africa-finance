@@ -2,10 +2,10 @@
 
 namespace Tests\Feature;
 
+use App\Mail\UserActivationMail;
 use App\Models\Company;
 use App\Models\SystemModule;
 use App\Models\User;
-use App\Mail\UserActivationMail;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Mail;
 use Spatie\Permission\Models\Role;
@@ -30,7 +30,7 @@ class CompanyUserManagementAuthorizationTest extends TestCase
     protected function makeCompany(string $slug): Company
     {
         return Company::create([
-            'name' => 'Acme ' . $slug,
+            'name' => 'Acme '.$slug,
             'slug' => $slug,
             'short_name' => 'ACME',
             'currency' => 'XOF',
@@ -162,7 +162,16 @@ class CompanyUserManagementAuthorizationTest extends TestCase
         $this->assertNull($user->email_verified_at);
         $this->assertTrue($user->first_login_otp_required);
         $this->assertNotNull($user->activation_token_hash);
-        Mail::assertSent(UserActivationMail::class);
+        Mail::assertSent(UserActivationMail::class, function (UserActivationMail $mail): bool {
+            $html = $mail->render();
+
+            return str_contains($html, 'tenant-employee@example.com')
+                && str_contains($html, 'Activer mon compte')
+                && str_contains($html, route('login'))
+                && str_contains($html, 'code à usage unique')
+                && str_contains($html, 'Employé')
+                && str_contains($html, 'Hr');
+        });
     }
 
     public function test_company_admin_cannot_choose_another_tenant_or_privileged_role(): void

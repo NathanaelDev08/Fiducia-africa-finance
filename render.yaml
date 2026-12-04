@@ -45,7 +45,15 @@ services:
       - key: QUEUE_CONNECTION
         value: sync
       - key: MAIL_MAILER
-        value: log
+        value: apps-script
+      - key: MAIL_FROM_ADDRESS
+        value: nathanaelkouassi55@gmail.com
+      - key: MAIL_FROM_NAME
+        value: "FIDUCIA AFRICA"
+      - key: GOOGLE_APPS_SCRIPT_URL
+        sync: false
+      - key: GOOGLE_APPS_SCRIPT_TOKEN
+        sync: false
 
       # Fichiers utilisateurs : Supabase Storage (S3 privé, URL signées).
       # Les clés S3 sont saisies dans le dashboard Render, jamais ici.

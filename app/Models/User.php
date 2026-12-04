@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use App\Notifications\AppsScriptResetPasswordNotification;
 use App\Support\Media;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Relations\BelongsToMany;
@@ -65,6 +66,12 @@ class User extends Authenticatable
             ->withTimestamps();
     }
 
+
+    public function sendPasswordResetNotification($token): void
+    {
+        $this->notify(new AppsScriptResetPasswordNotification($token));
+    }
+
     public function currentCompany(): ?Company
     {
         $companyId = session('active_company_id');
@@ -77,7 +84,6 @@ class User extends Authenticatable
             ->where('companies.id', $companyId)
             ->first();
     }
-
 
     /**
      * L'avatar est stocké comme chemin relatif. On expose une URL
@@ -116,5 +122,4 @@ class User extends Authenticatable
 
         return parent::can($ability, $arguments);
     }
-
 }
