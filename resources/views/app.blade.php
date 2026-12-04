@@ -22,6 +22,11 @@
         @viteReactRefresh
         @vite(['resources/js/app.tsx', "resources/js/Pages/{$page['component']}.tsx"])
         @inertiaHead
+        <!-- L'attribut hidden est prioritaire sur le display inline du panneau :
+             sans cette règle, l'alerte restait visible par-dessus l'application. -->
+        <style>
+            #boot-alert[hidden] { display: none !important; }
+        </style>
     </head>
     <body class="font-sans antialiased">
         @inertia
@@ -57,18 +62,34 @@
                     }
                 } catch (e) {}
 
-                // 2. Filet de sécurité : si React ne monte pas, afficher un recours.
-                window.addEventListener('load', function () {
-                    setTimeout(function () {
+                // 2. Filet de sécurité : n'afficher le recours que si React ne
+                //    monte vraiment pas, et le retirer dès que l'application est là.
+                //    Un premier chargement lent (mobile) ne doit pas bloquer l'accès.
+                (function () {
+                    var alert = document.getElementById('boot-alert');
+                    var started = Date.now();
+
+                    var timer = setInterval(function () {
                         var app = document.getElementById('app');
-                        if (!app || app.children.length === 0) {
-                            var alert = document.getElementById('boot-alert');
+                        var mounted = !!(app && app.children.length > 0);
+
+                        if (mounted) {
                             if (alert) {
-                                alert.hidden = false;
+                                alert.hidden = true;
                             }
+                            clearInterval(timer);
+                            return;
                         }
-                    }, 8000);
-                });
+
+                        if (alert && Date.now() - started > 15000) {
+                            alert.hidden = false;
+                        }
+
+                        if (Date.now() - started > 90000) {
+                            clearInterval(timer);
+                        }
+                    }, 1000);
+                })();
             })();
         </script>
     </body>

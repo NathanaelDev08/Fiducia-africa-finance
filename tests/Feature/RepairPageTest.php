@@ -33,4 +33,19 @@ class RepairPageTest extends TestCase
         $this->assertStringContainsString("href=\"/login\"", $html);
         $this->assertStringContainsString("var loginUrl = '/login';", $html);
     }
+
+    public function test_boot_alert_stays_hidden_when_the_app_mounts(): void
+    {
+        $response = $this->get('/login');
+
+        $response->assertOk();
+
+        $html = $response->getContent();
+
+        // Un display inline écrasait l'attribut hidden : l'alerte recouvrait
+        // l'application même quand React était monté.
+        $this->assertStringContainsString('#boot-alert[hidden] { display: none !important; }', $html);
+        $this->assertMatchesRegularExpression('/id="boot-alert"\s+hidden/', $html);
+        $this->assertStringContainsString('app.children.length > 0', $html);
+    }
 }
