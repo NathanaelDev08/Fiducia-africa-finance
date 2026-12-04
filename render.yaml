@@ -1,13 +1,16 @@
-# Base PostgreSQL externe gratuite (Neon). La base Render gratuite expire
-# 30 jours après sa création : on ne la déclare donc plus ici.
-# Renseignez DATABASE_URL dans le dashboard Render (valeur secrète).
+# Blueprint Render du service fiducia-erp.
+# La base est Supabase (projet wifgzyhgtbvnvywdtbck, schéma fiducia_erp).
+# Les valeurs secrètes sont saisies dans le dashboard (sync: false) et ne
+# doivent jamais figurer dans ce fichier.
 services:
   - type: web
     name: fiducia-erp
     runtime: docker
     dockerfilePath: ./Dockerfile
     plan: free
+    region: oregon
     healthCheckPath: /up
+    autoDeploy: true
     envVars:
       - key: APP_NAME
         value: "FIDUCIA AFRIC"
@@ -15,60 +18,56 @@ services:
         value: production
       - key: APP_DEBUG
         value: "false"
-      - key: APP_TIMEZONE
-        value: Africa/Abidjan
-      - key: APP_LOCALE
-        value: fr
       - key: APP_KEY
         generateValue: true
       - key: APP_URL
-        value: https://fiducia-erp.duckdns.org
+        value: https://fiducia-erp.onrender.com
+      - key: APP_TIMEZONE
+        value: UTC
+      - key: APP_LOCALE
+        value: fr
       - key: LOG_CHANNEL
         value: stderr
       - key: LOG_LEVEL
         value: info
+      - key: BCRYPT_ROUNDS
+        value: "12"
       - key: CACHE_STORE
         value: file
       - key: SESSION_DRIVER
         value: cookie
       - key: SESSION_SECURE_COOKIE
         value: "true"
+      - key: SESSION_SAME_SITE
+        value: lax
+      - key: SESSION_LIFETIME
+        value: "120"
       - key: QUEUE_CONNECTION
         value: sync
       - key: MAIL_MAILER
         value: log
 
-      # Compte admin initial : créé uniquement si ADMIN_PASSWORD est fourni
-      # (12 caractères minimum) sur une base vide.
-      - key: ADMIN_EMAIL
-        sync: false
-      - key: ADMIN_PASSWORD
-        sync: false
-      # Compte de secours, à définir temporairement si l'accès est perdu,
-      # puis à supprimer du dashboard une fois la connexion rétablie.
-      # - key: ADMIN_RESET_PASSWORD
-      #   sync: false
+      # Fichiers utilisateurs : disque local. Le plan gratuit n'offre pas de
+      # disque persistant : les fichiers uploadés sont perdus au redéploiement.
+      # À remplacer par un stockage S3-compatible quand le besoin sera confirmé.
+      - key: FILESYSTEM_DISK
+        value: local
+      - key: UPLOADS_DISK
+        value: public
 
-      # Base de données : connection string Neon (avec -pooler)
+      # Base de données Supabase. Le mot de passe et l'hôte sont saisis dans
+      # le dashboard Render (valeur secrète, jamais dans le dépôt).
       - key: DB_CONNECTION
         value: pgsql
       - key: DB_SCHEMA
         value: fiducia_erp
-      - key: DATABASE_URL
+      - key: DB_HOST
         sync: false
-
-      # Fichiers utilisateurs : bucket S3-compatible (Backblaze B2)
-      - key: UPLOADS_DISK
-        value: s3
-      - key: AWS_ACCESS_KEY_ID
+      - key: DB_PORT
         sync: false
-      - key: AWS_SECRET_ACCESS_KEY
+      - key: DB_DATABASE
         sync: false
-      - key: AWS_DEFAULT_REGION
+      - key: DB_USERNAME
         sync: false
-      - key: AWS_BUCKET
-        value: fiducia-uploads
-      - key: AWS_ENDPOINT
+      - key: DB_PASSWORD
         sync: false
-      - key: AWS_USE_PATH_STYLE_ENDPOINT
-        value: "true"
