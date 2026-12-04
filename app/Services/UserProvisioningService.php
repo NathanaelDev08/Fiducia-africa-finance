@@ -55,36 +55,10 @@ class UserProvisioningService
             throw new \RuntimeException('Un administrateur d’entreprise ne peut pas créer un autre administrateur.');
         }
 
-        $moduleIds = array_values(array_unique(array_filter(array_map('intval', $data['modules'] ?? []))));
-        $modules = SystemModule::query()
-            ->where('is_active', true)
-            ->whereIn('id', $moduleIds)
-            ->get();
-
-        if ($moduleIds === [] || $modules->count() !== count($moduleIds)) {
-            throw new \RuntimeException('Un ou plusieurs modules sont invalides ou inactifs.');
-        }
-
-        $permissions = collect($data['module_permissions'] ?? [])
-            ->keyBy(fn (array $permission) => (int) $permission['module_id']);
-        $moduleSync = [];
-
-        foreach ($modules as $module) {
-            $permission = $permissions->get($module->id, []);
-            $canView = (bool) ($permission['can_view'] ?? true);
-            $moduleSync[$module->id] = [
-                'can_view' => $canView,
-                'can_create' => $canView && (bool) ($permission['can_create'] ?? false),
-                'can_edit' => $canView && (bool) ($permission['can_edit'] ?? false),
-                'can_delete' => $canView && (bool) ($permission['can_delete'] ?? false),
-            ];
-        }
-
-        foreach ($permissions as $moduleId => $_permission) {
-            if (! array_key_exists((int) $moduleId, $moduleSync)) {
-                throw new \RuntimeException('Les permissions doivent correspondre aux modules sélectionnés.');
-            }
-        }
+        $moduleSync = $this->buildModuleSync(
+            $data['modules'] ?? [],
+            $data['module_permissions'] ?? [],
+        );
 
         $user = User::create([
             'name' => $data['name'],
@@ -112,6 +86,34 @@ class UserProvisioningService
         ];
     }
 
+    public function updateUserForCompany(User $user, Company $company, array $data): void
+    {
+        $requestedRole = (string) ($data['role'] ?? '');
+        if (! in_array($requestedRole, self::ASSIGNABLE_ROLES, true) || $requestedRole === 'admin-company') {
+            throw new \RuntimeException('Le rôle demandé ne peut pas être attribué.');
+        }
+
+        if (! $user->companies()->where('companies.id', $company->id)->exists()) {
+            throw new \RuntimeException('L’utilisateur n’appartient pas à cette entreprise.');
+        }
+
+        $moduleSync = $this->buildModuleSync(
+            $data['modules'] ?? [],
+            $data['module_permissions'] ?? [],
+        );
+
+        DB::transaction(function () use ($user, $company, $data, $requestedRole, $moduleSync): void {
+            $user->update(['name' => $data['name']]);
+            $user->companies()->updateExistingPivot($company->id, [
+                'role' => $requestedRole,
+                'is_active' => true,
+            ]);
+            $role = Role::firstOrCreate(['name' => $requestedRole, 'guard_name' => 'web']);
+            $user->syncRoles([$role]);
+            $user->modules()->sync($moduleSync);
+        });
+    }
+
     public function sendInvitation(array $provisioned, string $invitedBy): bool
     {
         return $this->activation->send(
@@ -126,6 +128,42 @@ class UserProvisioningService
         $token = $this->activation->issue($user);
 
         return $this->activation->send($user, $token, $invitedBy);
+    }
+
+    private function buildModuleSync(array $moduleIds, array $modulePermissions): array
+    {
+        $moduleIds = array_values(array_unique(array_filter(array_map('intval', $moduleIds))));
+        $modules = SystemModule::query()
+            ->where('is_active', true)
+            ->whereIn('id', $moduleIds)
+            ->get();
+
+        if ($moduleIds === [] || $modules->count() !== count($moduleIds)) {
+            throw new \RuntimeException('Un ou plusieurs modules sont invalides ou inactifs.');
+        }
+
+        $permissions = collect($modulePermissions)
+            ->keyBy(fn (array $permission) => (int) $permission['module_id']);
+        $moduleSync = [];
+
+        foreach ($modules as $module) {
+            $permission = $permissions->get($module->id, []);
+            $canView = (bool) ($permission['can_view'] ?? true);
+            $moduleSync[$module->id] = [
+                'can_view' => $canView,
+                'can_create' => $canView && (bool) ($permission['can_create'] ?? false),
+                'can_edit' => $canView && (bool) ($permission['can_edit'] ?? false),
+                'can_delete' => $canView && (bool) ($permission['can_delete'] ?? false),
+            ];
+        }
+
+        foreach ($permissions as $moduleId => $_permission) {
+            if (! array_key_exists((int) $moduleId, $moduleSync)) {
+                throw new \RuntimeException('Les permissions doivent correspondre aux modules sélectionnés.');
+            }
+        }
+
+        return $moduleSync;
     }
 
     private function isCompanyAdminFor(User $user, Company $company): bool

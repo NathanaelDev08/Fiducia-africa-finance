@@ -93,6 +93,35 @@ class UserManagementController extends Controller
         );
     }
 
+    public function updateForCompany(Request $request, User $user)
+    {
+        $company = $this->activeCompany($request);
+        $this->authorizeCompanyAdmin($request->user(), $company);
+        $this->assertCompanyMember($user, $company);
+        abort_if(
+            $user->companies()->where('companies.id', '!=', $company->id)->exists(),
+            409,
+            'Les permissions de ce compte sont partagées avec une autre entreprise et ne peuvent pas être modifiées ici.',
+        );
+
+        $validated = $request->validate([
+            'name' => ['required', 'string', 'max:255'],
+            'role' => ['required', 'string', Rule::in(self::COMPANY_ROLES)],
+            'modules' => ['required', 'array', 'min:1'],
+            'modules.*' => ['required', 'integer', 'distinct', 'exists:system_modules,id'],
+            'module_permissions' => ['sometimes', 'array'],
+            'module_permissions.*.module_id' => ['required_with:module_permissions', 'integer', 'distinct', 'exists:system_modules,id'],
+            'module_permissions.*.can_view' => ['sometimes', 'boolean'],
+            'module_permissions.*.can_create' => ['sometimes', 'boolean'],
+            'module_permissions.*.can_edit' => ['sometimes', 'boolean'],
+            'module_permissions.*.can_delete' => ['sometimes', 'boolean'],
+        ]);
+
+        $this->service->updateUserForCompany($user, $company, $validated);
+
+        return back()->with('success', 'Utilisateur et accès mis à jour.');
+    }
+
     public function resendActivation(User $user)
     {
         abort_if($user->email_verified_at, 409, 'Ce compte est déjà activé.');

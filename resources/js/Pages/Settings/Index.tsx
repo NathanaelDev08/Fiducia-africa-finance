@@ -615,8 +615,9 @@ function GeneralSection({ settings, company }: any) {
 
 function UserManagementSection({ users, company, modules }: any) {
     const [showForm, setShowForm] = useState(false);
+    const [editingUserId, setEditingUserId] = useState<number | null>(null);
     const [view, setView] = useState<ViewMode>('list');
-    const { data, setData, post, processing, errors } = useForm({
+    const { data, setData, post, put, processing, errors } = useForm({
         name: '',
         email: '',
         role: 'employee',
@@ -644,20 +645,77 @@ function UserManagementSection({ users, company, modules }: any) {
         setData('module_permissions', nextPermissions);
     };
 
+    const startEditing = (user: any) => {
+        const permissions = (user.modules || []).map((module: any) => ({
+            module_id: module.id,
+            can_view: Boolean(module.pivot?.can_view),
+            can_create: Boolean(module.pivot?.can_create),
+            can_edit: Boolean(module.pivot?.can_edit),
+            can_delete: Boolean(module.pivot?.can_delete),
+        }));
+
+        setData({
+            name: user.name,
+            email: user.email,
+            role: ['accountant', 'hr-manager', 'payroll-manager', 'tax-manager', 'commercial', 'auditor', 'manager', 'employee'].includes(user.pivot?.role)
+                ? user.pivot.role
+                : 'manager',
+            modules: permissions.map((permission: any) => permission.module_id),
+            module_permissions: permissions,
+        });
+        setEditingUserId(user.id);
+        setShowForm(true);
+    };
+
+    const selectAllModuleActions = () => {
+        const permissions = modules.map((module: any) => ({
+            module_id: module.id,
+            can_view: true,
+            can_create: true,
+            can_edit: true,
+            can_delete: true,
+        }));
+        setData({
+            ...data,
+            modules: permissions.map((permission: any) => permission.module_id),
+            module_permissions: permissions,
+        });
+    };
+
+    const closeForm = () => {
+        setShowForm(false);
+        setEditingUserId(null);
+        setData({
+            name: '',
+            email: '',
+            role: 'employee',
+            modules: [],
+            module_permissions: [],
+        });
+    };
+
     const submit = (e: any) => {
         e.preventDefault();
+        if (editingUserId !== null) {
+            put(`/parametrage/users/${editingUserId}`, {
+                onSuccess: closeForm,
+            });
+            return;
+        }
+
         post('/parametrage/users', {
-            onSuccess: () => {
-                setShowForm(false);
-                setData({
-                    name: '',
-                    email: '',
-                    role: 'employee',
-                    modules: [],
-                    module_permissions: [],
-                });
-            },
+            onSuccess: closeForm,
         });
+    };
+
+    const toggleForm = () => {
+        if (showForm) {
+            closeForm();
+            return;
+        }
+
+        setEditingUserId(null);
+        setShowForm(true);
     };
 
     return (
@@ -679,7 +737,7 @@ function UserManagementSection({ users, company, modules }: any) {
                         <ViewSwitcher value={view} onChange={setView} />
                         <button
                             type="button"
-                            onClick={() => setShowForm(!showForm)}
+                            onClick={toggleForm}
                             aria-expanded={showForm}
                             className="inline-flex items-center gap-2 rounded-lg bg-[#1a3a6a] px-4 py-2.5 text-sm font-semibold text-white shadow-sm transition hover:bg-[#142d52] focus:outline-none focus:ring-2 focus:ring-blue-300 focus:ring-offset-2"
                         >
@@ -699,9 +757,14 @@ function UserManagementSection({ users, company, modules }: any) {
 
                 {showForm && (
                     <form onSubmit={submit} className="space-y-7 border-b border-slate-200 bg-slate-50 p-5 sm:p-7">
-                        <div className="border-b border-slate-200 pb-5">
-                            <h3 className="text-base font-semibold text-slate-900">Créer un compte utilisateur</h3>
-                            <p className="mt-1 text-sm text-slate-500">Renseignez les informations du compte et choisissez ses accès.</p>
+                        <div className="flex flex-col gap-3 border-b border-slate-200 pb-5 sm:flex-row sm:items-start sm:justify-between">
+                            <div>
+                                <h3 className="text-base font-semibold text-slate-900">{editingUserId ? 'Modifier un compte utilisateur' : 'Créer un compte utilisateur'}</h3>
+                                <p className="mt-1 text-sm text-slate-500">Renseignez les informations du compte et choisissez ses accès.</p>
+                            </div>
+                            <button type="button" onClick={selectAllModuleActions} className="rounded-lg border border-blue-200 bg-white px-3 py-2 text-sm font-semibold text-[#1a3a6a] transition hover:bg-blue-50">
+                                Tous les modules et actions
+                            </button>
                         </div>
 
                         <div className="grid grid-cols-1 gap-5 sm:grid-cols-2">
@@ -709,10 +772,15 @@ function UserManagementSection({ users, company, modules }: any) {
                                 <label htmlFor="managed-user-name" className="mb-1.5 block text-sm font-semibold text-slate-700">Nom complet <span className="text-rose-600">*</span></label>
                                 <input id="managed-user-name" value={data.name} onChange={(e) => setData('name', e.target.value)} required autoComplete="name" className="w-full rounded-lg border border-slate-300 bg-white px-3.5 py-2.5 text-sm text-slate-900 shadow-sm transition placeholder:text-slate-400 focus:border-[#1a3a6a] focus:outline-none focus:ring-2 focus:ring-blue-100" />
                             </div>
-                            <div>
+                            {editingUserId ? (
+                                <div>
+                                    <label htmlFor="managed-user-email" className="mb-1.5 block text-sm font-semibold text-slate-700">Adresse e-mail</label>
+                                    <input id="managed-user-email" value={data.email} readOnly className="w-full cursor-not-allowed rounded-lg border border-slate-200 bg-slate-100 px-3.5 py-2.5 text-sm text-slate-600 shadow-sm" />
+                                </div>
+                            ) : <div>
                                 <label htmlFor="managed-user-email" className="mb-1.5 block text-sm font-semibold text-slate-700">Adresse e-mail <span className="text-rose-600">*</span></label>
                                 <input id="managed-user-email" type="email" value={data.email} onChange={(e) => setData('email', e.target.value)} required autoComplete="email" className="w-full rounded-lg border border-slate-300 bg-white px-3.5 py-2.5 text-sm text-slate-900 shadow-sm transition placeholder:text-slate-400 focus:border-[#1a3a6a] focus:outline-none focus:ring-2 focus:ring-blue-100" />
-                            </div>
+                            </div>}
                             <div>
                                 <label htmlFor="managed-user-role" className="mb-1.5 block text-sm font-semibold text-slate-700">Rôle <span className="text-rose-600">*</span></label>
                                 <select id="managed-user-role" value={data.role} onChange={(e) => setData('role', e.target.value)} className="w-full rounded-lg border border-slate-300 bg-white px-3.5 py-2.5 text-sm text-slate-900 shadow-sm transition focus:border-[#1a3a6a] focus:outline-none focus:ring-2 focus:ring-blue-100">
@@ -816,12 +884,14 @@ function UserManagementSection({ users, company, modules }: any) {
                                 <path d="M10 13.25v-3.5m0-3h.01M18 10a8 8 0 1 1-16 0 8 8 0 0 1 16 0Z" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" />
                             </svg>
                             <p className="leading-6">
-                                L’utilisateur recevra un lien d’activation temporaire pour définir son mot de passe, puis un code e-mail lors de sa première connexion.
+                                {editingUserId
+                                    ? 'Le rôle Super Admin ne peut pas être attribué depuis cette interface. Les modifications remplacent les accès actuels et réactivent l’accès de l’utilisateur à cette entreprise.'
+                                    : 'L’utilisateur recevra un lien d’activation temporaire pour définir son mot de passe, puis un code e-mail lors de sa première connexion.'}
                             </p>
                         </div>
 
                         <div className="flex flex-col-reverse gap-3 border-t border-slate-200 pt-5 sm:flex-row sm:justify-end">
-                            <button type="button" onClick={() => setShowForm(false)} className="rounded-lg border border-slate-300 bg-white px-4 py-2.5 text-sm font-semibold text-slate-700 transition hover:bg-slate-100 focus:outline-none focus:ring-2 focus:ring-slate-300 focus:ring-offset-2">Annuler</button>
+                            <button type="button" onClick={closeForm} className="rounded-lg border border-slate-300 bg-white px-4 py-2.5 text-sm font-semibold text-slate-700 transition hover:bg-slate-100 focus:outline-none focus:ring-2 focus:ring-slate-300 focus:ring-offset-2">Annuler</button>
                             <button disabled={processing} className="inline-flex items-center justify-center gap-2 rounded-lg bg-[#1a3a6a] px-5 py-2.5 text-sm font-semibold text-white shadow-sm transition hover:bg-[#142d52] focus:outline-none focus:ring-2 focus:ring-blue-300 focus:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-50">
                                 {processing && (
                                     <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" className="h-4 w-4 animate-spin">
@@ -829,7 +899,7 @@ function UserManagementSection({ users, company, modules }: any) {
                                         <path d="M21 12a9 9 0 0 0-9-9" stroke="currentColor" strokeWidth="3" strokeLinecap="round" />
                                     </svg>
                                 )}
-                                Créer + envoyer l'email
+                                {editingUserId ? 'Enregistrer les modifications' : "Créer + envoyer l'email"}
                             </button>
                         </div>
                     </form>
@@ -871,6 +941,7 @@ function UserManagementSection({ users, company, modules }: any) {
                                             </span>
                                         </td>
                                         <td className="px-4 py-3 space-x-2">
+                                            <button type="button" onClick={() => startEditing(u)} className="text-sm text-[#1a3a6a] hover:underline">Modifier les accès</button>
                                             {u.email_verified_at
                                                 ? <button type="button" onClick={() => router.post('/parametrage/users/' + u.id + '/reset-password')} className="text-sm text-orange-600 hover:underline">Réinitialiser le mot de passe</button>
                                                 : <button type="button" onClick={() => router.post('/parametrage/users/' + u.id + '/resend-activation')} className="text-sm text-orange-600 hover:underline">Renvoyer l’invitation</button>}
@@ -909,6 +980,7 @@ function UserManagementSection({ users, company, modules }: any) {
                                         {(!u.modules || u.modules.length === 0) && <span className="text-xs text-gray-400">Aucun module</span>}
                                     </div>
                                     <div className="mt-3 flex gap-3 border-t border-gray-100 pt-2 text-xs dark:border-gray-700">
+                                        <button type="button" onClick={() => startEditing(u)} className="text-[#1a3a6a] hover:underline">Modifier les accès</button>
                                         {u.email_verified_at
                                             ? <button type="button" onClick={() => router.post('/parametrage/users/' + u.id + '/reset-password')} className="text-orange-600 hover:underline">Réinitialiser le mot de passe</button>
                                             : <button type="button" onClick={() => router.post('/parametrage/users/' + u.id + '/resend-activation')} className="text-orange-600 hover:underline">Renvoyer l’invitation</button>}

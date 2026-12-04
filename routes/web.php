@@ -339,6 +339,7 @@ Route::middleware(['auth'])->prefix('parametrage')->name('settings.')->group(fun
     Route::post('/support-requests/{supportRequest}/deny', [SupportAccessRequestController::class, 'deny'])->name('support-requests.deny');
     Route::post('/support-requests/{supportRequest}/revoke', [SupportAccessRequestController::class, 'revoke'])->name('support-requests.revoke');
     Route::post('/users', [UserManagementController::class, 'storeForCompany'])->name('users.store');
+    Route::put('/users/{user}', [UserManagementController::class, 'updateForCompany'])->name('users.update');
     Route::post('/users/{user}/toggle', [UserManagementController::class, 'toggleForCompany'])->name('users.toggle');
     Route::post('/users/{user}/reset-password', [UserManagementController::class, 'resetPasswordForCompany'])->name('users.reset');
     Route::post('/users/{user}/resend-activation', [UserManagementController::class, 'resendActivationForCompany'])->name('users.resend-activation');

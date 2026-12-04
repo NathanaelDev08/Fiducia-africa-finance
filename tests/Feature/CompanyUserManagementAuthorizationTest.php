@@ -217,4 +217,129 @@ class CompanyUserManagementAuthorizationTest extends TestCase
             'is_active' => true,
         ]);
     }
+
+    public function test_company_admin_can_edit_member_and_grant_all_selected_module_actions_without_super_admin(): void
+    {
+        $company = $this->makeCompany('acme-edit-member');
+        $companyAdmin = User::factory()->create(['email' => 'tenant-admin-edit@example.com']);
+        $companyAdmin->companies()->attach($company->id, ['role' => 'admin', 'is_active' => true]);
+        $companyAdmin->assignRole('admin-company');
+
+        $member = User::factory()->create(['email' => 'existing-member@example.com']);
+        $member->companies()->attach($company->id, ['role' => 'employee', 'is_active' => false]);
+        $member->assignRole('super-admin');
+
+        $hr = $this->makeModule('hr');
+        $accounting = $this->makeModule('accounting');
+
+        $this->actingAs($companyAdmin)
+            ->put("/parametrage/users/{$member->id}", [
+                'name' => 'KOKO ANGE INONCENT',
+                'role' => 'manager',
+                'modules' => [$hr->id, $accounting->id],
+                'module_permissions' => [
+                    [
+                        'module_id' => $hr->id,
+                        'can_view' => true,
+                        'can_create' => true,
+                        'can_edit' => true,
+                        'can_delete' => true,
+                    ],
+                    [
+                        'module_id' => $accounting->id,
+                        'can_view' => true,
+                        'can_create' => true,
+                        'can_edit' => true,
+                        'can_delete' => true,
+                    ],
+                ],
+            ])
+            ->assertRedirect()
+            ->assertSessionHasNoErrors();
+
+        $member->refresh();
+        $this->assertSame('KOKO ANGE INONCENT', $member->name);
+        $this->assertTrue($member->hasRole('manager'));
+        $this->assertFalse($member->hasRole('super-admin'));
+        $this->assertDatabaseHas('company_user', [
+            'company_id' => $company->id,
+            'user_id' => $member->id,
+            'role' => 'manager',
+            'is_active' => true,
+        ]);
+
+        foreach ([$hr, $accounting] as $module) {
+            $pivot = $member->modules()->where('system_modules.id', $module->id)->first()?->pivot;
+            $this->assertNotNull($pivot);
+            $this->assertTrue((bool) $pivot->can_view);
+            $this->assertTrue((bool) $pivot->can_create);
+            $this->assertTrue((bool) $pivot->can_edit);
+            $this->assertTrue((bool) $pivot->can_delete);
+        }
+    }
+
+    public function test_company_admin_cannot_edit_member_from_another_tenant(): void
+    {
+        $company = $this->makeCompany('acme-edit-own');
+        $otherCompany = $this->makeCompany('acme-edit-other');
+        $companyAdmin = User::factory()->create(['email' => 'tenant-admin-edit-scope@example.com']);
+        $companyAdmin->companies()->attach($company->id, ['role' => 'admin', 'is_active' => true]);
+        $companyAdmin->assignRole('admin-company');
+        $member = User::factory()->create([
+            'name' => 'Unchanged member',
+            'email' => 'other-tenant-edit@example.com',
+        ]);
+        $member->companies()->attach($otherCompany->id, ['role' => 'employee', 'is_active' => true]);
+        $member->assignRole('super-admin');
+
+        $this->actingAs($companyAdmin)
+            ->put("/parametrage/users/{$member->id}", [
+                'name' => 'Unauthorized change',
+                'role' => 'manager',
+                'modules' => [$this->makeModule('hr')->id],
+            ])
+            ->assertNotFound();
+
+        $this->assertSame('Unchanged member', $member->fresh()->name);
+        $this->assertTrue($member->fresh()->hasRole('super-admin'));
+    }
+
+    public function test_company_admin_cannot_edit_a_shared_account_or_assign_super_admin(): void
+    {
+        $company = $this->makeCompany('acme-edit-shared');
+        $otherCompany = $this->makeCompany('acme-edit-shared-other');
+        $companyAdmin = User::factory()->create(['email' => 'tenant-admin-shared@example.com']);
+        $companyAdmin->companies()->attach($company->id, ['role' => 'admin', 'is_active' => true]);
+        $companyAdmin->assignRole('admin-company');
+        $member = User::factory()->create(['email' => 'shared-member@example.com']);
+        $member->companies()->attach([
+            $company->id => ['role' => 'employee', 'is_active' => true],
+            $otherCompany->id => ['role' => 'employee', 'is_active' => true],
+        ]);
+        $member->assignRole('employee');
+        $module = $this->makeModule('hr');
+
+        $this->actingAs($companyAdmin)
+            ->put("/parametrage/users/{$member->id}", [
+                'name' => 'Shared user',
+                'role' => 'manager',
+                'modules' => [$module->id],
+            ])
+            ->assertStatus(409);
+
+        $singleCompanyMember = User::factory()->create(['email' => 'single-company-member@example.com']);
+        $singleCompanyMember->companies()->attach($company->id, ['role' => 'employee', 'is_active' => true]);
+        $singleCompanyMember->assignRole('employee');
+
+        $this->actingAs($companyAdmin)
+            ->put("/parametrage/users/{$singleCompanyMember->id}", [
+                'name' => 'Shared user',
+                'role' => 'super-admin',
+                'modules' => [$module->id],
+            ])
+            ->assertSessionHasErrors('role');
+
+        $this->assertSame('employee', $member->fresh()->getRoleNames()->first());
+        $this->assertSame('employee', $singleCompanyMember->fresh()->getRoleNames()->first());
+    }
 }
