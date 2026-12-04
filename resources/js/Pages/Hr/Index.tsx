@@ -1,7 +1,7 @@
 import ErpLayout from '@/Layouts/ErpLayout';
 import { Head, Link, router } from '@inertiajs/react';
 import { useState, useEffect, Fragment } from 'react';
-import { Users, UserRoundCheck, UserRoundX } from 'lucide-react';
+import { CalendarDays, Download, FileText, Plus, RotateCcw, Search, Trash2, Users, UserRoundCheck, UserRoundX } from 'lucide-react';
 import SummaryCard from '@/Components/SummaryCard';
 import TabBar from '@/Components/TabBar';
 
@@ -40,11 +40,11 @@ export default function Index(p:Props){
   return (
     <ErpLayout>
       <Head title="Ressources Humaines"/>
-      <div className="py-6"><div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-        <div className="mb-6"><h1 className="text-2xl font-bold text-gray-900"> Ressources Humaines</h1>
-        <p className="text-sm text-gray-500 mt-1">CRUD complet : Employés, Contrats, Congés, Documents, Référentiels</p></div>
+      <div className="py-8"><div className="mx-auto w-full max-w-screen-2xl px-4 sm:px-6 lg:px-8">
+        <div className="mb-7"><h1 className="text-3xl font-bold tracking-tight text-slate-900">Ressources Humaines</h1>
+        <p className="mt-2 max-w-3xl text-sm text-slate-600 sm:text-base">Gérez les employés, les contrats, les congés et les documents de votre entreprise.</p></div>
         <TabBar tabs={tabs} activeKey={tab} onChange={setTab} ariaLabel="Navigation des ressources humaines" />
-        <div className="bg-white rounded-b-lg shadow-sm p-6">
+        <div className="rounded-b-2xl border border-t-0 border-slate-200 bg-white p-4 shadow-sm sm:p-6 lg:p-8">
           {tab==='employes'&&<EmployesTab {...p}/>}
           {tab==='contrats'&&<ContratsTab contracts={contracts} allEmployees={p.allEmployees} contractTypes={p.contractTypes} cnpsEmployeeRate={p.cnpsEmployeeRate}/>}
           {tab==='conges'&&<CongesTab leaves={leaves} allEmployees={p.allEmployees} leaveBalances={p.leaveBalances}/>}
@@ -281,20 +281,164 @@ function LeaveModal({allEmployees,onClose}:{allEmployees:any[];onClose:()=>void}
 function DocumentsTab({documents = [],allEmployees}:{documents?:Doc[];allEmployees:any[]}){
   const [modal,setModal]=useState(false);
   const [del,setDel]=useState<Doc|null>(null);
-  return (<div>
-    <div className="flex justify-end mb-4"><button onClick={()=>setModal(true)} className="bg-indigo-600 hover:bg-indigo-700 text-white text-sm py-2 px-4 rounded-md"> Ajouter document</button></div>
-    <div className="overflow-x-auto"><table className="w-full text-sm">
-      <thead className="bg-gray-50 border-b"><tr>
-        <th className="p-3 text-left text-xs text-gray-600 uppercase">Employé</th><th className="p-3 text-left text-xs text-gray-600 uppercase">Type</th>
-        <th className="p-3 text-left text-xs text-gray-600 uppercase">Nom</th><th className="p-3 text-left text-xs text-gray-600 uppercase">Expiration</th>
-        <th className="p-3 text-center text-xs text-gray-600 uppercase">Fichier</th><th className="p-3 text-right text-xs text-gray-600 uppercase">Actions</th></tr></thead>
-      <tbody className="divide-y">{documents.length===0?<tr><td colSpan={6} className="p-8 text-center text-gray-500">Aucun document.</td></tr>:documents.map(d=>(
-        <tr key={d.id} className="hover:bg-gray-50">
-          <td className="p-3 font-medium">{d.employee.full_name}</td><td className="p-3 text-xs">{d.document_type}</td>
-          <td className="p-3">{d.name}</td><td className="p-3 text-xs">{d.expires_at?new Date(d.expires_at).toLocaleDateString('fr-FR'):'—'}</td>
-          <td className="p-3 text-center">{d.file_url?<a href={d.file_url} target="_blank" rel="noopener noreferrer" className="text-indigo-600 hover:underline text-xs"> Télécharger</a>:<span className="text-xs text-gray-400">—</span>}</td>
-          <td className="p-3 text-right"><button onClick={()=>setDel(d)} className="text-red-600 hover:underline text-xs">Supprimer</button></td>
-        </tr>))}</tbody></table></div>
+  const [search,setSearch]=useState('');
+  const [typeFilter,setTypeFilter]=useState('');
+  const documentTypes=Array.from(new Set(documents.map(document=>document.document_type))).sort((a,b)=>a.localeCompare(b,'fr'));
+  const query=search.trim().toLocaleLowerCase('fr');
+  const filteredDocuments=documents.filter(document=>{
+    const matchesSearch=!query||[
+      document.employee.full_name,
+      document.employee.matricule,
+      document.document_type,
+      document.name,
+    ].some(value=>value.toLocaleLowerCase('fr').includes(query));
+    return matchesSearch&&(!typeFilter||document.document_type===typeFilter);
+  });
+  const canAddDocument=allEmployees.length>0;
+
+  return (<div className="space-y-6">
+    <div className="flex flex-col gap-5 xl:flex-row xl:items-end xl:justify-between">
+      <div className="flex items-start gap-4">
+        <span className="flex h-12 w-12 shrink-0 items-center justify-center rounded-xl bg-blue-50 text-[#1a3a6a]">
+          <FileText aria-hidden="true" className="h-6 w-6"/>
+        </span>
+        <div>
+          <h2 className="text-xl font-bold tracking-tight text-slate-900">Documents du personnel</h2>
+          <p className="mt-1 max-w-2xl text-sm leading-6 text-slate-600">Retrouvez les pièces administratives de vos employés et suivez leurs dates d’expiration.</p>
+          <span className="mt-3 inline-flex rounded-full bg-slate-100 px-3 py-1 text-xs font-semibold text-slate-700" aria-live="polite">
+            {documents.length} document{documents.length===1?'':'s'}
+          </span>
+        </div>
+      </div>
+
+      {documents.length>0&&<div className="flex flex-col gap-3 sm:flex-row sm:items-center">
+        <label className="relative block min-w-0 flex-1 sm:min-w-64">
+          <span className="sr-only">Rechercher un document</span>
+          <Search aria-hidden="true" className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400"/>
+          <input
+            type="search"
+            value={search}
+            onChange={event=>setSearch(event.target.value)}
+            placeholder="Employé, type ou nom..."
+            className="w-full rounded-lg border border-slate-300 bg-white py-2.5 pl-9 pr-3 text-sm text-slate-900 shadow-sm placeholder:text-slate-400 focus:border-[#1a3a6a] focus:outline-none focus:ring-2 focus:ring-blue-100"
+          />
+        </label>
+        <label className="block">
+          <span className="sr-only">Filtrer par type de document</span>
+          <select
+            value={typeFilter}
+            onChange={event=>setTypeFilter(event.target.value)}
+            className="w-full rounded-lg border border-slate-300 bg-white px-3 py-2.5 text-sm text-slate-700 shadow-sm focus:border-[#1a3a6a] focus:outline-none focus:ring-2 focus:ring-blue-100 sm:w-48"
+          >
+            <option value="">Tous les types</option>
+            {documentTypes.map(type=><option key={type} value={type}>{type}</option>)}
+          </select>
+        </label>
+        <button
+          type="button"
+          onClick={()=>setModal(true)}
+          disabled={!canAddDocument}
+          title={canAddDocument?'Ajouter un document':'Ajoutez d’abord un employé actif'}
+          className="inline-flex items-center justify-center gap-2 rounded-lg bg-[#1a3a6a] px-4 py-2.5 text-sm font-semibold text-white shadow-sm transition hover:bg-[#142d52] focus:outline-none focus:ring-2 focus:ring-blue-300 focus:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-50"
+        >
+          <Plus aria-hidden="true" className="h-4 w-4"/>
+          Ajouter un document
+        </button>
+      </div>}
+    </div>
+
+    {documents.length===0?(
+      <div className="rounded-2xl border-2 border-dashed border-slate-200 bg-slate-50 px-5 py-12 text-center sm:px-8">
+        <span className="mx-auto flex h-14 w-14 items-center justify-center rounded-2xl bg-white text-[#1a3a6a] shadow-sm ring-1 ring-slate-200">
+          <FileText aria-hidden="true" className="h-7 w-7"/>
+        </span>
+        <h3 className="mt-4 text-lg font-semibold text-slate-900">Aucun document pour le moment</h3>
+        <p className="mx-auto mt-2 max-w-lg text-sm leading-6 text-slate-600">
+          {canAddDocument
+            ? 'Ajoutez une pièce administrative pour la retrouver ici et suivre sa date d’expiration.'
+            : 'Ajoutez d’abord un employé actif pour pouvoir lui associer un document.'}
+        </p>
+        {canAddDocument&&<button
+          type="button"
+          onClick={()=>setModal(true)}
+          className="mt-5 inline-flex items-center gap-2 rounded-lg bg-[#1a3a6a] px-5 py-2.5 text-sm font-semibold text-white shadow-sm transition hover:bg-[#142d52] focus:outline-none focus:ring-2 focus:ring-blue-300 focus:ring-offset-2"
+        >
+          <Plus aria-hidden="true" className="h-4 w-4"/>
+          Ajouter le premier document
+        </button>}
+      </div>
+    ):filteredDocuments.length===0?(
+      <div className="rounded-2xl border border-slate-200 bg-slate-50 px-5 py-10 text-center sm:px-8">
+        <Search aria-hidden="true" className="mx-auto h-8 w-8 text-slate-400"/>
+        <h3 className="mt-3 text-base font-semibold text-slate-900">Aucun résultat</h3>
+        <p className="mt-1 text-sm text-slate-600">Aucun document ne correspond à cette recherche ou à ce type.</p>
+        <button
+          type="button"
+          onClick={()=>{setSearch('');setTypeFilter('');}}
+          className="mt-4 inline-flex items-center gap-2 rounded-lg border border-slate-300 bg-white px-4 py-2 text-sm font-semibold text-slate-700 transition hover:bg-slate-100 focus:outline-none focus:ring-2 focus:ring-slate-300 focus:ring-offset-2"
+        >
+          <RotateCcw aria-hidden="true" className="h-4 w-4"/>
+          Effacer les filtres
+        </button>
+      </div>
+    ):(
+      <div className="overflow-hidden rounded-xl border border-slate-200">
+        <div className="overflow-x-auto">
+          <table className="w-full min-w-[760px] text-sm">
+            <thead className="border-b border-slate-200 bg-slate-50">
+              <tr>
+                <th scope="col" className="px-5 py-3.5 text-left text-xs font-semibold uppercase tracking-wider text-slate-600">Employé</th>
+                <th scope="col" className="px-5 py-3.5 text-left text-xs font-semibold uppercase tracking-wider text-slate-600">Type</th>
+                <th scope="col" className="px-5 py-3.5 text-left text-xs font-semibold uppercase tracking-wider text-slate-600">Nom du document</th>
+                <th scope="col" className="px-5 py-3.5 text-left text-xs font-semibold uppercase tracking-wider text-slate-600">Expiration</th>
+                <th scope="col" className="px-5 py-3.5 text-center text-xs font-semibold uppercase tracking-wider text-slate-600">Fichier</th>
+                <th scope="col" className="px-5 py-3.5 text-right text-xs font-semibold uppercase tracking-wider text-slate-600">Actions</th>
+              </tr>
+            </thead>
+            <tbody className="divide-y divide-slate-100 bg-white">
+              {filteredDocuments.map(document=>(
+                <tr key={document.id} className="transition-colors hover:bg-slate-50">
+                  <td className="px-5 py-4">
+                    <span className="block font-semibold text-slate-900">{document.employee.full_name}</span>
+                    <span className="mt-0.5 block text-xs text-slate-500">{document.employee.matricule}</span>
+                  </td>
+                  <td className="px-5 py-4">
+                    <span className="inline-flex rounded-full bg-blue-50 px-2.5 py-1 text-xs font-semibold text-[#1a3a6a]">{document.document_type}</span>
+                  </td>
+                  <td className="px-5 py-4 font-medium text-slate-800">{document.name}</td>
+                  <td className="px-5 py-4 text-slate-600">
+                    {document.expires_at?(
+                      <span className="inline-flex items-center gap-2">
+                        <CalendarDays aria-hidden="true" className="h-4 w-4 text-slate-400"/>
+                        {new Date(document.expires_at).toLocaleDateString('fr-FR')}
+                      </span>
+                    ):'—'}
+                  </td>
+                  <td className="px-5 py-4 text-center">
+                    {document.file_url?(
+                      <a href={document.file_url} target="_blank" rel="noopener noreferrer" aria-label={`Télécharger ${document.name}`} className="inline-flex items-center gap-2 rounded-lg px-3 py-2 text-sm font-semibold text-[#1a3a6a] transition hover:bg-blue-50 focus:outline-none focus:ring-2 focus:ring-blue-300">
+                        <Download aria-hidden="true" className="h-4 w-4"/>
+                        Télécharger
+                      </a>
+                    ):<span className="text-sm text-slate-400">Aucun fichier</span>}
+                  </td>
+                  <td className="px-5 py-4 text-right">
+                    <button type="button" onClick={()=>setDel(document)} aria-label={`Supprimer ${document.name}`} className="inline-flex items-center gap-2 rounded-lg px-3 py-2 text-sm font-semibold text-rose-700 transition hover:bg-rose-50 focus:outline-none focus:ring-2 focus:ring-rose-300">
+                      <Trash2 aria-hidden="true" className="h-4 w-4"/>
+                      Supprimer
+                    </button>
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+        <div className="border-t border-slate-200 bg-white px-5 py-3 text-sm text-slate-500" aria-live="polite">
+          {filteredDocuments.length} résultat{filteredDocuments.length===1?'':'s'}
+        </div>
+      </div>
+    )}
+
     {modal&&<DocumentModal allEmployees={allEmployees} onClose={()=>setModal(false)}/>}
     {del&&<ConfirmDelete label={del.name} onClose={()=>setDel(null)} onConfirm={()=>router.delete(route('hr.documents.destroy',del.id))}/>}
   </div>);

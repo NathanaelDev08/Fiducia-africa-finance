@@ -71,11 +71,17 @@ export default function ErpLayout({ children }: PropsWithChildren) {
         }`;
 
     return (
-        <div className="erp-shell flex h-[100dvh] min-h-0 overflow-hidden bg-gray-100 dark:bg-gray-900">
+        <div className="erp-shell flex h-[100dvh] min-h-0 overflow-hidden bg-slate-50 dark:bg-gray-900">
             <SystemFeedback />
             {/* Sidebar */}
-            <aside className="hidden min-h-0 w-72 shrink-0 flex-col border-r border-gray-200 bg-white dark:border-gray-700 dark:bg-gray-800 lg:flex">
-                <nav className="erp-sidebar-nav flex-1 space-y-1 overflow-y-auto px-3 py-5">
+            <aside className="hidden min-h-0 w-72 shrink-0 flex-col border-r border-slate-200 bg-white dark:border-gray-700 dark:bg-gray-800 lg:flex">
+                <div className="border-b border-slate-200 px-5 py-5 dark:border-gray-700">
+                    <p className="text-xs font-semibold uppercase tracking-[0.16em] text-slate-400 dark:text-gray-500">Espace de travail</p>
+                    <p className="mt-1 truncate text-sm font-semibold text-slate-700 dark:text-gray-200">
+                        {currentCompany?.name || 'FIDUCIA AFRICA'}
+                    </p>
+                </div>
+                <nav aria-label="Navigation principale" className="erp-sidebar-nav flex-1 space-y-1 overflow-y-auto px-3 py-5">
                     {menuItems.map((item) => {
                         const itemPath = new URL(item.href, window.location.origin).pathname;
                         const isActive = itemPath === '/dashboard'
@@ -97,7 +103,7 @@ export default function ErpLayout({ children }: PropsWithChildren) {
 
             {/* Main */}
             <div className="flex min-h-0 min-w-0 flex-1 flex-col">
-                <header className="sticky top-0 z-30 border-b border-gray-200 bg-white shadow-sm dark:border-gray-700 dark:bg-gray-800">
+                <header className="sticky top-0 z-30 border-b border-slate-200 bg-white/95 shadow-sm backdrop-blur dark:border-gray-700 dark:bg-gray-800/95">
                     {supportSession && (
                         <div className="flex flex-wrap items-center justify-between gap-2 bg-amber-50 px-4 py-2 text-sm text-amber-950 dark:bg-amber-950 dark:text-amber-100 sm:px-6 lg:px-8">
                             <span>
@@ -308,7 +314,7 @@ export default function ErpLayout({ children }: PropsWithChildren) {
                     )}
                 </header>
 
-                <main scroll-region className="erp-main min-h-0 min-w-0 flex-1 overflow-y-auto overscroll-y-contain p-2 sm:p-4 lg:p-6">
+                <main scroll-region className="erp-main min-h-0 min-w-0 flex-1 overflow-y-auto overscroll-y-contain p-3 sm:p-5 lg:p-7">
                     <div key={page.url} className="erp-page-transition">{children}</div>
                 </main>
             </div>

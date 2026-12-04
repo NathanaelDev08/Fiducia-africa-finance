@@ -637,37 +637,60 @@ function UserManagementSection({ users, company, modules }: any) {
 
     return (
         <div className="space-y-6">
-            <div className="bg-white rounded-lg shadow">
-                <div className="flex items-center justify-between px-6 py-4 border-b border-gray-200">
+            <div className="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm">
+                <div className="flex flex-col gap-4 border-b border-slate-200 px-5 py-5 sm:flex-row sm:items-center sm:justify-between sm:px-6">
                     <div className="flex items-center gap-3">
-                        <span className="text-2xl"></span>
+                        <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-blue-50 text-[#1a3a6a]">
+                            <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" className="h-5 w-5">
+                                <path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2m16-11a4 4 0 0 1 0 8m4 3v-2a4 4 0 0 0-3-3.87M9 11a4 4 0 1 0 0-8 4 4 0 0 0 0 8Z" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" />
+                            </svg>
+                        </span>
                         <div>
-                            <h2 className="text-lg font-semibold text-gray-800">Gestion des utilisateurs ({users.length})</h2>
-                            <p className="text-sm text-gray-500">Créer des comptes et attribuer les modules</p>
+                            <h2 className="text-lg font-semibold text-slate-900">Gestion des utilisateurs ({users.length})</h2>
+                            <p className="mt-0.5 text-sm text-slate-500">Créer des comptes et attribuer les modules</p>
                         </div>
                     </div>
-                    <div className="flex items-center gap-3">
+                    <div className="flex flex-wrap items-center gap-3">
                         <ViewSwitcher value={view} onChange={setView} />
-                        <button type="button" onClick={() => setShowForm(!showForm)} className="px-4 py-2 text-sm font-medium text-white bg-gray-900 rounded-md hover:bg-gray-800">
-                            {showForm ? 'Fermer' : '+ Nouvel utilisateur'}
+                        <button
+                            type="button"
+                            onClick={() => setShowForm(!showForm)}
+                            aria-expanded={showForm}
+                            className="inline-flex items-center gap-2 rounded-lg bg-[#1a3a6a] px-4 py-2.5 text-sm font-semibold text-white shadow-sm transition hover:bg-[#142d52] focus:outline-none focus:ring-2 focus:ring-blue-300 focus:ring-offset-2"
+                        >
+                            {showForm ? (
+                                'Fermer'
+                            ) : (
+                                <>
+                                    <svg aria-hidden="true" viewBox="0 0 20 20" fill="none" className="h-4 w-4">
+                                        <path d="M10 4v12M4 10h12" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" />
+                                    </svg>
+                                    Nouvel utilisateur
+                                </>
+                            )}
                         </button>
                     </div>
                 </div>
 
                 {showForm && (
-                    <form onSubmit={submit} className="p-6 space-y-4 border-b border-gray-200">
-                        <div className="grid grid-cols-2 gap-4">
+                    <form onSubmit={submit} className="space-y-7 border-b border-slate-200 bg-slate-50 p-5 sm:p-7">
+                        <div className="border-b border-slate-200 pb-5">
+                            <h3 className="text-base font-semibold text-slate-900">Créer un compte utilisateur</h3>
+                            <p className="mt-1 text-sm text-slate-500">Renseignez les informations du compte et choisissez ses accès.</p>
+                        </div>
+
+                        <div className="grid grid-cols-1 gap-5 sm:grid-cols-2">
                             <div>
-                                <label className="block mb-1 text-sm font-medium">Nom *</label>
-                                <input value={data.name} onChange={(e) => setData('name', e.target.value)} required className="w-full px-3 py-2 border-gray-300 rounded-md" />
+                                <label htmlFor="managed-user-name" className="mb-1.5 block text-sm font-semibold text-slate-700">Nom complet <span className="text-rose-600">*</span></label>
+                                <input id="managed-user-name" value={data.name} onChange={(e) => setData('name', e.target.value)} required autoComplete="name" className="w-full rounded-lg border border-slate-300 bg-white px-3.5 py-2.5 text-sm text-slate-900 shadow-sm transition placeholder:text-slate-400 focus:border-[#1a3a6a] focus:outline-none focus:ring-2 focus:ring-blue-100" />
                             </div>
                             <div>
-                                <label className="block mb-1 text-sm font-medium">Email *</label>
-                                <input type="email" value={data.email} onChange={(e) => setData('email', e.target.value)} required className="w-full px-3 py-2 border-gray-300 rounded-md" />
+                                <label htmlFor="managed-user-email" className="mb-1.5 block text-sm font-semibold text-slate-700">Adresse e-mail <span className="text-rose-600">*</span></label>
+                                <input id="managed-user-email" type="email" value={data.email} onChange={(e) => setData('email', e.target.value)} required autoComplete="email" className="w-full rounded-lg border border-slate-300 bg-white px-3.5 py-2.5 text-sm text-slate-900 shadow-sm transition placeholder:text-slate-400 focus:border-[#1a3a6a] focus:outline-none focus:ring-2 focus:ring-blue-100" />
                             </div>
                             <div>
-                                <label className="block mb-1 text-sm font-medium">Rôle *</label>
-                                <select value={data.role} onChange={(e) => setData('role', e.target.value)} className="w-full px-3 py-2 border-gray-300 rounded-md">
+                                <label htmlFor="managed-user-role" className="mb-1.5 block text-sm font-semibold text-slate-700">Rôle <span className="text-rose-600">*</span></label>
+                                <select id="managed-user-role" value={data.role} onChange={(e) => setData('role', e.target.value)} className="w-full rounded-lg border border-slate-300 bg-white px-3.5 py-2.5 text-sm text-slate-900 shadow-sm transition focus:border-[#1a3a6a] focus:outline-none focus:ring-2 focus:ring-blue-100">
                                     <option value="accountant">Comptable</option>
                                     <option value="payroll-manager">Gestionnaire de Paie</option>
                                     <option value="tax-manager">Fiscaliste</option>
@@ -681,23 +704,45 @@ function UserManagementSection({ users, company, modules }: any) {
                         </div>
 
                         <div>
-                            <label className="block mb-2 text-sm font-medium"> Modules autorisés *</label>
-                            <div className="grid grid-cols-1 gap-3 md:grid-cols-2">
+                            <div className="mb-3 flex flex-col gap-2 sm:flex-row sm:items-end sm:justify-between">
+                                <div>
+                                    <h4 className="text-sm font-semibold text-slate-900">Modules autorisés <span className="text-rose-600">*</span></h4>
+                                    <p className="mt-1 text-sm text-slate-500">Sélectionnez les modules et les actions permises pour ce compte.</p>
+                                </div>
+                                <span className="w-fit rounded-full bg-white px-3 py-1 text-xs font-semibold text-slate-600 ring-1 ring-inset ring-slate-200">
+                                    {data.module_permissions.length} sélectionné{data.module_permissions.length === 1 ? '' : 's'}
+                                </span>
+                            </div>
+                            <div className="grid grid-cols-1 gap-3 lg:grid-cols-2">
                                 {modules.map((m: any) => {
                                     const selected = data.module_permissions.some((item: any) => item.module_id === m.id);
                                     const permissions = data.module_permissions.find((item: any) => item.module_id === m.id) || { can_view: true, can_create: false, can_edit: false, can_delete: false };
 
                                     return (
-                                        <div key={m.id} className={'rounded border p-3 ' + (selected ? 'border-gray-900 bg-gray-50' : 'border-gray-200')}>
-                                            <label className="flex cursor-pointer items-center gap-2 text-sm font-medium">
-                                                <input type="checkbox" checked={selected} onChange={() => toggleModule(m)} />
+                                        <div
+                                            key={m.id}
+                                            className={`rounded-xl border p-4 transition-colors ${
+                                                selected
+                                                    ? 'border-[#1a3a6a] bg-blue-50/70 shadow-sm'
+                                                    : 'border-slate-200 bg-white hover:border-slate-300 hover:bg-slate-50'
+                                            }`}
+                                        >
+                                            <label className="flex cursor-pointer items-center gap-3 text-sm font-semibold text-slate-800">
+                                                <input type="checkbox" checked={selected} onChange={() => toggleModule(m)} className="h-4 w-4 rounded border-slate-300 accent-[#1a3a6a] focus:ring-2 focus:ring-blue-200" />
                                                 <span>{m.name}</span>
                                             </label>
                                             {selected && (
-                                                <div className="mt-3 flex flex-wrap gap-2 text-xs">
+                                                <div className="mt-3 flex flex-wrap gap-2 border-t border-blue-100 pt-3">
                                                     {['can_view','can_create','can_edit','can_delete'].map((perm) => (
-                                                        <label key={perm} className="flex items-center gap-1 rounded border bg-white px-2 py-1">
-                                                            <input type="checkbox" checked={Boolean(permissions[perm])} onChange={(e) => togglePermission(m.id, perm, e.target.checked)} />
+                                                        <label
+                                                            key={perm}
+                                                            className={`inline-flex cursor-pointer items-center gap-2 rounded-lg border px-3 py-2 text-xs font-medium transition-colors ${
+                                                                permissions[perm]
+                                                                    ? 'border-blue-200 bg-white text-[#1a3a6a]'
+                                                                    : 'border-slate-200 bg-slate-50 text-slate-600 hover:bg-white'
+                                                            }`}
+                                                        >
+                                                            <input type="checkbox" checked={Boolean(permissions[perm])} onChange={(e) => togglePermission(m.id, perm, e.target.checked)} className="h-3.5 w-3.5 rounded border-slate-300 accent-[#1a3a6a] focus:ring-2 focus:ring-blue-200" />
                                                             <span>{perm === 'can_view' ? 'Voir' : perm === 'can_create' ? 'Créer' : perm === 'can_edit' ? 'Modifier' : 'Supprimer'}</span>
                                                         </label>
                                                     ))}
@@ -710,13 +755,24 @@ function UserManagementSection({ users, company, modules }: any) {
                             {errors.modules && <p className="mt-1 text-sm text-red-600">{errors.modules}</p>}
                         </div>
 
-                        <div className="p-3 text-sm text-blue-800 border border-blue-200 rounded-md bg-blue-50">
-                             L’utilisateur recevra un lien d’activation temporaire pour définir son mot de passe, puis un code e-mail lors de sa première connexion.
+                        <div className="flex gap-3 rounded-xl border border-blue-200 bg-blue-50 p-4 text-sm text-blue-900">
+                            <svg aria-hidden="true" viewBox="0 0 20 20" fill="none" className="mt-0.5 h-5 w-5 shrink-0 text-[#1a3a6a]">
+                                <path d="M10 13.25v-3.5m0-3h.01M18 10a8 8 0 1 1-16 0 8 8 0 0 1 16 0Z" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" />
+                            </svg>
+                            <p className="leading-6">
+                                L’utilisateur recevra un lien d’activation temporaire pour définir son mot de passe, puis un code e-mail lors de sa première connexion.
+                            </p>
                         </div>
 
-                        <div className="flex justify-end gap-2">
-                            <button type="button" onClick={() => setShowForm(false)} className="px-4 py-2 text-gray-700 border border-gray-300 rounded-md hover:bg-gray-50">Annuler</button>
-                            <button disabled={processing} className="px-4 py-2 text-white bg-gray-900 rounded-md disabled:opacity-50">
+                        <div className="flex flex-col-reverse gap-3 border-t border-slate-200 pt-5 sm:flex-row sm:justify-end">
+                            <button type="button" onClick={() => setShowForm(false)} className="rounded-lg border border-slate-300 bg-white px-4 py-2.5 text-sm font-semibold text-slate-700 transition hover:bg-slate-100 focus:outline-none focus:ring-2 focus:ring-slate-300 focus:ring-offset-2">Annuler</button>
+                            <button disabled={processing} className="inline-flex items-center justify-center gap-2 rounded-lg bg-[#1a3a6a] px-5 py-2.5 text-sm font-semibold text-white shadow-sm transition hover:bg-[#142d52] focus:outline-none focus:ring-2 focus:ring-blue-300 focus:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-50">
+                                {processing && (
+                                    <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" className="h-4 w-4 animate-spin">
+                                        <circle cx="12" cy="12" r="9" stroke="currentColor" strokeOpacity="0.25" strokeWidth="3" />
+                                        <path d="M21 12a9 9 0 0 0-9-9" stroke="currentColor" strokeWidth="3" strokeLinecap="round" />
+                                    </svg>
+                                )}
                                 Créer + envoyer l'email
                             </button>
                         </div>

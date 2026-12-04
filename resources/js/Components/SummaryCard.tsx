@@ -27,13 +27,15 @@ export default function SummaryCard({
                 {detail != null && <p className="mt-1 text-xs text-gray-500 dark:text-gray-400">{detail}</p>}
             </div>
             {Icon && (
-                <span className="shrink-0 rounded-lg bg-gray-100 p-2.5 text-gray-600 dark:bg-gray-700 dark:text-gray-300">
+                <span className="shrink-0 rounded-xl bg-brand-navy/5 p-3 text-brand-navy dark:bg-brand-gold/10 dark:text-brand-gold-light">
                     <Icon aria-hidden="true" size={18} />
                 </span>
             )}
         </div>
     );
-    const className = 'rounded-xl border border-gray-200 bg-white p-4 shadow-sm dark:border-gray-700 dark:bg-gray-800 sm:p-5';
+    const className = `rounded-xl border border-slate-200 bg-white p-4 shadow-sm dark:border-gray-700 dark:bg-gray-800 sm:p-5 ${
+        href ? 'transition duration-200 hover:-translate-y-0.5 hover:border-brand-navy/20 hover:shadow-md' : ''
+    }`;
 
     return href ? (
         <Link href={href} className={`${className} block transition hover:shadow-md focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-gray-400`}>
