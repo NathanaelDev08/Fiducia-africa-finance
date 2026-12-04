@@ -5,6 +5,31 @@ import { Head, Link, router, useForm } from '@inertiajs/react';
 import ViewSwitcher, { ViewMode } from '@/Components/ViewSwitcher';
 import KanbanBoard from '@/Components/KanbanBoard';
 import TabBar from '@/Components/TabBar';
+import { Activity, Banknote, Building2, Calculator, FileText, Landmark, LayoutGrid, Package, Receipt, Settings as SettingsIcon, ShoppingCart, Users, Wallet } from 'lucide-react';
+import type { LucideIcon } from 'lucide-react';
+
+const moduleIcons: Record<string, LucideIcon> = {
+    'Tableau de bord': Activity,
+    'Ressources Humaines': Users,
+    Paie: Banknote,
+    Comptabilité: Calculator,
+    'Ventes & Facturation': FileText,
+    Achats: ShoppingCart,
+    'Stock & Inventaire': Package,
+    Trésorerie: Landmark,
+    Caisse: Wallet,
+    Fiscalité: Receipt,
+    Immobilisations: Building2,
+    Rapports: Activity,
+    Paramétrage: SettingsIcon,
+};
+
+const modulePermissions = [
+    { key: 'can_view', label: 'Voir' },
+    { key: 'can_create', label: 'Créer' },
+    { key: 'can_edit', label: 'Modifier' },
+    { key: 'can_delete', label: 'Supprimer' },
+];
 
 export default function SettingsIndex(props: any) {
     const {
@@ -713,46 +738,77 @@ function UserManagementSection({ users, company, modules }: any) {
                                     {data.module_permissions.length} sélectionné{data.module_permissions.length === 1 ? '' : 's'}
                                 </span>
                             </div>
-                            <div className="grid grid-cols-1 gap-3 lg:grid-cols-2">
+                            <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
                                 {modules.map((m: any) => {
                                     const selected = data.module_permissions.some((item: any) => item.module_id === m.id);
                                     const permissions = data.module_permissions.find((item: any) => item.module_id === m.id) || { can_view: true, can_create: false, can_edit: false, can_delete: false };
+                                    const ModuleIcon = moduleIcons[m.name] || LayoutGrid;
 
                                     return (
                                         <div
                                             key={m.id}
-                                            className={`rounded-xl border p-4 transition-colors ${
+                                            className={`rounded-2xl border p-4 transition-all duration-200 sm:p-5 ${
                                                 selected
-                                                    ? 'border-[#1a3a6a] bg-blue-50/70 shadow-sm'
-                                                    : 'border-slate-200 bg-white hover:border-slate-300 hover:bg-slate-50'
+                                                    ? 'border-blue-300 bg-gradient-to-br from-blue-50 to-white shadow-sm ring-1 ring-blue-100'
+                                                    : 'border-slate-200 bg-white hover:border-slate-300 hover:shadow-sm'
                                             }`}
                                         >
-                                            <label className="flex cursor-pointer items-center gap-3 text-sm font-semibold text-slate-800">
-                                                <input type="checkbox" checked={selected} onChange={() => toggleModule(m)} className="h-4 w-4 rounded border-slate-300 accent-[#1a3a6a] focus:ring-2 focus:ring-blue-200" />
-                                                <span>{m.name}</span>
-                                            </label>
+                                            <div className="flex items-center justify-between gap-3">
+                                                <div className="flex min-w-0 items-center gap-3">
+                                                    <span className={`flex h-11 w-11 shrink-0 items-center justify-center rounded-xl ${
+                                                        selected ? 'bg-[#1a3a6a] text-white' : 'bg-slate-100 text-slate-600'
+                                                    }`}>
+                                                        <ModuleIcon aria-hidden="true" className="h-5 w-5" />
+                                                    </span>
+                                                    <div className="min-w-0">
+                                                        <h5 className="truncate text-sm font-semibold text-slate-900">{m.name}</h5>
+                                                        <p className="mt-0.5 text-sm text-slate-500">
+                                                            {selected ? 'Accès activé' : 'Module non sélectionné'}
+                                                        </p>
+                                                    </div>
+                                                </div>
+                                                <div className="flex shrink-0 items-center gap-2">
+                                                    <span className={`hidden rounded-full px-2.5 py-1 text-xs font-semibold sm:inline-flex ${
+                                                        selected ? 'bg-blue-100 text-[#1a3a6a]' : 'bg-slate-100 text-slate-500'
+                                                    }`}>
+                                                        {selected ? 'Actif' : 'Inactif'}
+                                                    </span>
+                                                    <label className="flex cursor-pointer items-center">
+                                                        <input
+                                                            type="checkbox"
+                                                            checked={selected}
+                                                            onChange={() => toggleModule(m)}
+                                                            aria-label={`${selected ? 'Désactiver' : 'Activer'} le module ${m.name}`}
+                                                            className="h-5 w-5 rounded border-slate-300 accent-[#1a3a6a] focus:ring-2 focus:ring-blue-200"
+                                                        />
+                                                    </label>
+                                                </div>
+                                            </div>
                                             {selected && (
-                                                <div className="mt-3 flex flex-wrap gap-2 border-t border-blue-100 pt-3">
-                                                    {['can_view','can_create','can_edit','can_delete'].map((perm) => (
-                                                        <label
-                                                            key={perm}
-                                                            className={`inline-flex cursor-pointer items-center gap-2 rounded-lg border px-3 py-2 text-xs font-medium transition-colors ${
-                                                                permissions[perm]
-                                                                    ? 'border-blue-200 bg-white text-[#1a3a6a]'
-                                                                    : 'border-slate-200 bg-slate-50 text-slate-600 hover:bg-white'
-                                                            }`}
-                                                        >
-                                                            <input type="checkbox" checked={Boolean(permissions[perm])} onChange={(e) => togglePermission(m.id, perm, e.target.checked)} className="h-3.5 w-3.5 rounded border-slate-300 accent-[#1a3a6a] focus:ring-2 focus:ring-blue-200" />
-                                                            <span>{perm === 'can_view' ? 'Voir' : perm === 'can_create' ? 'Créer' : perm === 'can_edit' ? 'Modifier' : 'Supprimer'}</span>
-                                                        </label>
-                                                    ))}
+                                                <div className="mt-4 border-t border-slate-200/80 pt-4">
+                                                    <p className="mb-2.5 text-xs font-semibold uppercase tracking-wide text-slate-500">Actions autorisées</p>
+                                                    <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
+                                                        {modulePermissions.map(({ key: perm, label }) => (
+                                                            <label
+                                                                key={perm}
+                                                                className={`flex min-h-11 cursor-pointer items-center gap-2 rounded-lg border px-3 py-2 text-sm font-medium transition-colors ${
+                                                                    permissions[perm]
+                                                                        ? 'border-blue-200 bg-blue-50 text-[#1a3a6a] ring-1 ring-inset ring-blue-100'
+                                                                        : 'border-slate-200 bg-white text-slate-600 hover:border-slate-300 hover:bg-slate-50'
+                                                                }`}
+                                                            >
+                                                                <input type="checkbox" checked={Boolean(permissions[perm])} onChange={(e) => togglePermission(m.id, perm, e.target.checked)} className="h-4 w-4 shrink-0 rounded border-slate-300 accent-[#1a3a6a] focus:ring-2 focus:ring-blue-200" />
+                                                                <span>{label}</span>
+                                                            </label>
+                                                        ))}
+                                                    </div>
                                                 </div>
                                             )}
                                         </div>
                                     );
                                 })}
                             </div>
-                            {errors.modules && <p className="mt-1 text-sm text-red-600">{errors.modules}</p>}
+                            {errors.modules && <p className="mt-3 rounded-lg border border-rose-200 bg-rose-50 px-3 py-2 text-sm text-rose-700">{errors.modules}</p>}
                         </div>
 
                         <div className="flex gap-3 rounded-xl border border-blue-200 bg-blue-50 p-4 text-sm text-blue-900">
