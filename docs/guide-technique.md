@@ -139,7 +139,9 @@ ne pas modifier directement la base de production comme substitut à une migrati
   schéma réellement configuré avant une migration ou une restauration.
 - `config/filesystems.php` choisit le disque d'upload via `UPLOADS_DISK`.
   Le disque S3 utilise des identifiants et un endpoint fournis par variables
-  d'environnement et garde les objets privés par défaut.
+  d'environnement et garde les objets privés par défaut. En production, les
+  avatars et photos employés sont destinés au bucket Supabase privé
+  `fiducia-media` (protocole S3, URL signées).
 - Le système utilise également des sessions, cache, jobs et mails configurés
   par les variables Laravel (`SESSION_DRIVER`, `CACHE_STORE`,
   `QUEUE_CONNECTION`, `MAIL_MAILER`, etc.).
@@ -170,10 +172,25 @@ Ne pas ajouter `/login` à `APP_URL` : le lien de connexion communiqué est
 `https://fiducia-erp.onrender.com`.
 
 Le plan gratuit met le service en veille après 15 minutes sans trafic (réveil de
-30 à 90 s) et n'offre pas de disque persistant : les fichiers déposés dans
-`UPLOADS_DISK=public` sont perdus à chaque redéploiement. Un stockage
-S3-compatible ou Supabase Storage est nécessaire pour des pièces jointes
-durables.
+30 à 90 s) et n'offre pas de disque persistant : les fichiers déposés sur un
+disque local seraient perdus à chaque redéploiement. Le stockage retenu est donc
+**Supabase Storage**, bucket privé `fiducia-media` :
+
+- endpoint S3 : `https://wifgzyhgtbvnvywdtbck.storage.supabase.co/storage/v1/s3`
+- région : `eu-west-1`, chemin forcé (`AWS_USE_PATH_STYLE_ENDPOINT=true`)
+- `FILESYSTEM_DISK=local` reste inchangé ; seul `UPLOADS_DISK=s3` bascule les
+  fichiers utilisateurs
+- `AWS_ACCESS_KEY_ID` et `AWS_SECRET_ACCESS_KEY` sont saisis uniquement dans le
+  dashboard Render (`sync: false`), jamais dans Git ni dans le navigateur
+- les objets restent privés et sont servis par URL signée temporaire
+  (`X-Amz-Signature`) ; ne pas ajouter `AWS_URL`
+- `UPLOADS_DISK` ne passe à `s3` qu'après création du bucket et des clés ; sinon
+  les uploads échouent
+
+Rotation des clés S3 : générer une nouvelle paire dans Supabase → Storage →
+Settings → S3, remplacer les deux variables dans Render, redéployer, vérifier un
+dépôt d'avatar, puis révoquer l'ancienne paire dans Supabase. Les objets déjà
+stockés restent lisibles tant que le bucket et le chemin ne changent pas.
 
 ### Autre chemin de déploiement présent (Oracle/Docker)
 

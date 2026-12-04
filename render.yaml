@@ -47,13 +47,26 @@ services:
       - key: MAIL_MAILER
         value: log
 
-      # Fichiers utilisateurs : disque local. Le plan gratuit n'offre pas de
-      # disque persistant : les fichiers uploadés sont perdus au redéploiement.
-      # À remplacer par un stockage S3-compatible quand le besoin sera confirmé.
+      # Fichiers utilisateurs : Supabase Storage (S3 privé, URL signées).
+      # Les clés S3 sont saisies dans le dashboard Render, jamais ici.
+      # Bascule en deux temps : UPLOADS_DISK reste "public" tant que le bucket
+      # et les clés ne sont pas créés, puis passe à "s3".
       - key: FILESYSTEM_DISK
         value: local
       - key: UPLOADS_DISK
         value: public
+      - key: AWS_DEFAULT_REGION
+        value: eu-west-1
+      - key: AWS_BUCKET
+        value: fiducia-media
+      - key: AWS_ENDPOINT
+        value: https://wifgzyhgtbvnvywdtbck.storage.supabase.co/storage/v1/s3
+      - key: AWS_USE_PATH_STYLE_ENDPOINT
+        value: "true"
+      - key: AWS_ACCESS_KEY_ID
+        sync: false
+      - key: AWS_SECRET_ACCESS_KEY
+        sync: false
 
       # Base de données Supabase. Le mot de passe et l'hôte sont saisis dans
       # le dashboard Render (valeur secrète, jamais dans le dépôt).
