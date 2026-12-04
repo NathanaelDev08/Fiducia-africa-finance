@@ -101,6 +101,15 @@ export default function Login({ status }: { status?: string }) {
                             )}
                         </div>
 
+                        <div className="-mt-2 text-right">
+                            <Link
+                                href={route('password.request')}
+                                className="text-sm text-blue-600 hover:text-blue-800"
+                            >
+                                Mot de passe oublié ?
+                            </Link>
+                        </div>
+
                         {/* Se souvenir de moi */}
                         <div className="flex items-center justify-between">
                             <label className="flex items-center">
