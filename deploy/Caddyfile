@@ -38,6 +38,14 @@ erp.fiducia-africa.com {
 # Adresse de secours : le DNS sslip.io renvoie directement l'IP de l'instance.
 # Elle ne dépend pas de DuckDNS (utile si le DNS de l'opérateur bloque ce domaine).
 147-15-142-155.sslip.io {
+	# Page de réparation servie sans Laravel (image de secours plus ancienne).
+	@reparer path /reparer /reparer.html
+	rewrite @reparer /reparer.html
+	header @reparer {
+		Clear-Site-Data "\"cache\", \"storage\""
+		Cache-Control "no-store"
+	}
+
 	encode zstd gzip
 
 	reverse_proxy app:8080 {
