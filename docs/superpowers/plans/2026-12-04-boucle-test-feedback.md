@@ -48,7 +48,7 @@ seul stockage de fichiers, le VPS OCI est arrêté sans être détruit.
 
 ---
 
-## Tâche 0 — Committer le design et ce plan
+## Task 0 — Committer le design et ce plan
 
 ```bash
 git add docs/superpowers/specs/2026-12-04-boucle-test-feedback-design.md \
@@ -62,7 +62,7 @@ disponible pour les agents d'implémentation et pour l'historique.
 
 ---
 
-## Tâche 1 — Table `feedback`, modèle et soumission
+## Task 1 — Table `feedback`, modèle et soumission
 
 **Fichiers :**
 - `database/migrations/2026_12_04_000001_create_feedback_table.php`
@@ -349,7 +349,7 @@ Attendu : 5 tests passent.
 
 ---
 
-## Tâche 2 — Formulaire « Donner mon avis » et navigation
+## Task 2 — Formulaire « Donner mon avis » et navigation
 
 **Fichiers :**
 - `resources/js/Pages/Feedback/Index.tsx`
@@ -398,7 +398,7 @@ Attendu : `tsc` et Vite passent sans erreur.
 
 ---
 
-## Tâche 3 — Liste super-admin et changement de statut
+## Task 3 — Liste super-admin et changement de statut
 
 **Fichiers :**
 - `app/Http/Controllers/SuperAdmin/FeedbackController.php`
@@ -514,7 +514,7 @@ Attendu : 6 tests passent, build TypeScript OK.
 
 ---
 
-## Tâche 4 — Stockage Supabase (S3 privé + URL signées)
+## Task 4 — Stockage Supabase (S3 privé + URL signées)
 
 > **Ordre critique :** ne pas pousser `UPLOADS_DISK=s3` avant que le bucket et
 > les clés S3 existent. Un déploiement avec `s3` mais sans clés valides casse
@@ -653,7 +653,7 @@ Après déploiement, vérification manuelle :
 
 ---
 
-## Tâche 5 — Comptes testeurs et guide
+## Task 5 — Comptes testeurs et guide
 
 **Fichiers :**
 - `app/Console/Commands/CreateTestUsers.php`
@@ -811,7 +811,7 @@ git commit -m "feat(test): comptes testeurs et guide de prise en main"
 
 ---
 
-## Tâche 6 — Maintien en veille : GitHub Actions + UptimeRobot
+## Task 6 — Maintien en veille : GitHub Actions + UptimeRobot
 
 **Fichiers :**
 - `.github/workflows/keep-render-awake.yml`
@@ -869,7 +869,7 @@ filet de sécurité. Les deux sont volontairement redondants.
 
 ---
 
-## Tâche 7 — Arrêter le VPS OCI sans le détruire
+## Task 7 — Arrêter le VPS OCI sans le détruire
 
 > **Ne pas exécuter cette tâche avant la 5.4** : le conteneur OCI sert à créer
 > les comptes testeurs avec le pilote PostgreSQL.
@@ -929,7 +929,7 @@ git commit -m "docs(oci): consigner l'arrêt du secours et sa procédure de red�
 
 ---
 
-## Tâche 8 — Vérification finale et déploiement
+## Task 8 — Vérification finale et déploiement
 
 ### 8.1 Vérifications locales
 

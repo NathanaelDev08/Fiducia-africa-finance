@@ -31,6 +31,9 @@ export default function Dashboard({ auth, stats, recentCompanies }: any) {
                         <Link href="/super-admin/support-users" className="rounded bg-gray-900 px-4 py-2 text-white hover:bg-gray-800">
                             Comptes Support
                         </Link>
+                        <Link href="/super-admin/feedback" className="rounded bg-emerald-600 px-4 py-2 text-white hover:bg-emerald-700">
+                            Avis testeurs
+                        </Link>
                     </div>
                 </div>
 
