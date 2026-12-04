@@ -7,7 +7,7 @@ import { PageProps } from '@/types';
 import {
     LayoutDashboard, BookOpen, Users, Wallet, Landmark, BarChart3, User, Building2,
     LogOut, Menu, X, ChevronDown, ShoppingCart, ShoppingBag, Package, Boxes, Banknote,
-    Bell, Upload, Search, Check, Settings, FileText
+    Bell, Upload, Search, Check, Settings, FileText, MessageSquare
 } from 'lucide-react';
 
 interface Company { id: number; name: string; role: string; }
@@ -54,6 +54,7 @@ export default function ErpLayout({ children }: PropsWithChildren) {
         { name: 'Trésorerie', href: route('treasury.index'), icon: Banknote },
         { name: 'Documents', href: route('documents.index'), icon: FileText },
         { name: 'Paramétrage', href: route('settings.index'), icon: Settings },
+        { name: 'Donner mon avis', href: route('feedback.index'), icon: MessageSquare },
     ];
 
     const menuLinkClass = (isActive: boolean) =>
