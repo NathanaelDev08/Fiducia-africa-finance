@@ -13,7 +13,7 @@ la gestion des secrets, le déploiement et les sauvegardes.
 ## Accès à l'application
 
 Utilisez toujours ce lien pour vous connecter :
-[https://fiducia-erp.duckdns.org/login](https://fiducia-erp.duckdns.org/login).
+[https://fiducia-erp.onrender.com/login](https://fiducia-erp.onrender.com/login).
 
 ## Démarrage local rapide
 
