@@ -122,8 +122,9 @@ export default function ErpLayout({ children }: PropsWithChildren) {
                             </button>
                         </div>
                     )}
-                    <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-                        <div className="flex h-16 items-center justify-between gap-2 sm:gap-4">
+                    {/* Réduit le retrait à gauche et garde 32 px entre le logo et l'entreprise sur grand écran. */}
+                    <div className="mx-auto max-w-7xl pl-3 pr-4 sm:pl-4 sm:pr-6 lg:pl-6 lg:pr-8">
+                        <div className="flex h-16 items-center justify-between gap-2 sm:gap-4 lg:gap-8">
                             <div className="flex items-center lg:hidden">
                                 <button
                                     type="button"
@@ -144,10 +145,11 @@ export default function ErpLayout({ children }: PropsWithChildren) {
                                 title="Accueil"
                                 className="flex shrink-0 items-center rounded-md focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-navy"
                             >
+                                {/* Logo de 48 px, largeur naturelle conservée pour éviter toute déformation. */}
                                 <img
                                     src="/images/logo.png"
                                     alt=""
-                                    className="h-10 max-h-10 w-10 max-w-10 object-contain"
+                                    className="h-12 max-h-14 w-auto max-w-[9rem] object-contain"
                                 />
                             </Link>
 
