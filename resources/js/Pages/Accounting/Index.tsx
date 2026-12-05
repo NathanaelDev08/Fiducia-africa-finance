@@ -28,7 +28,7 @@ export default function Index({accounts=[],journals=[],fiscalYears=[],periods=[]
   return (
     <ErpLayout>
       <Head title="Comptabilité"/>
-      <div className="py-6"><div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+      <div className="accounting-page py-6"><div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
         <div className="mb-6"><h1 className="text-2xl font-bold text-gray-900"> Comptabilité</h1>
         <p className="text-sm text-gray-500 mt-1">Écritures, comptes, journaux, exercices, périodes et grand livre</p></div>
 

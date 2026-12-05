@@ -145,7 +145,7 @@ export default function CreateEcriture({ journals, accounts, activeTab, errors }
     return (
         <ErpLayout>
             <Head title="Nouvelle Écriture" />
-            <div className="py-2">
+            <div className="accounting-page py-2">
                 <h1 className="text-2xl font-bold text-gray-900 dark:text-gray-100 mb-6">Nouvelle Écriture Comptable</h1>
                 <Tabs tabs={tabs} />
 

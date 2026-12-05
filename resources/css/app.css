@@ -50,6 +50,21 @@ main .overflow-x-auto {
     background-color: #111827;
 }
 
+.accounting-page {
+    font-size: 1.0625rem;
+    line-height: 1.65rem;
+}
+
+#app .accounting-page .text-xs {
+    font-size: 1rem;
+    line-height: 1.5rem;
+}
+
+#app .accounting-page .text-sm {
+    font-size: 1.0625rem;
+    line-height: 1.65rem;
+}
+
 .erp-main h1 {
     color: #0f172a;
     letter-spacing: -0.025em;

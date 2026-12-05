@@ -13,14 +13,18 @@ class AccountingPolicy
      */
     public function viewAny(User $user): bool
     {
-        return $user->hasAnyRole([
-            'super-admin',
-            'admin-company',
-            'accountant',
-            'auditor',
-            'tax-manager',
-            'manager',
-        ]);
+        return $user->companies()
+            ->wherePivot('is_active', true)
+            ->wherePivotIn('role', ['admin', 'accountant', 'auditor', 'tax-manager', 'manager'])
+            ->exists()
+            || $user->hasAnyRole([
+                'super-admin',
+                'admin-company',
+                'accountant',
+                'auditor',
+                'tax-manager',
+                'manager',
+            ]);
     }
 
     /**
@@ -50,18 +54,14 @@ class AccountingPolicy
      */
     public function create(User $user): bool
     {
-        $roles = collect($user->getRoleNames())->map(fn ($role) => strtolower((string) $role))->all();
-
-        if (in_array('super-admin', $roles, true)
-            || in_array('admin-company', $roles, true)
-            || in_array('accountant', $roles, true)) {
+        if ($user->companies()
+            ->wherePivot('is_active', true)
+            ->wherePivotIn('role', ['admin', 'accountant'])
+            ->exists()) {
             return true;
         }
 
-        $companyRoles = $user->companies()->pluck('company_user.role')->filter()->map(fn ($role) => strtolower((string) $role))->all();
-
-        return in_array('admin', $companyRoles, true)
-            || in_array('accountant', $companyRoles, true);
+        return $user->hasAnyRole(['super-admin', 'admin-company', 'accountant']);
     }
 
     /**

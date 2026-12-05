@@ -487,6 +487,26 @@ class BulkFormsIntegrationTest extends TestCase
         $this->get('/rapports/bilan')->assertRedirect('/rapports?tab=bilan');
     }
 
+    public function test_accounting_pages_allow_active_company_admin_role_without_a_global_role(): void
+    {
+        $this->get('/comptabilite')
+            ->assertOk()
+            ->assertInertia(fn (Assert $page) => $page
+                ->component('Accounting/Index', false)
+                ->has('entries')
+                ->has('accounts')
+                ->has('journals')
+            );
+
+        $this->get('/comptabilite/ecritures/nouvelle')
+            ->assertOk()
+            ->assertInertia(fn (Assert $page) => $page
+                ->component('Accounting/CreateEcriture', false)
+                ->has('journals')
+                ->has('accounts')
+            );
+    }
+
     private function lineItems(int $count, int $quantity, int $unitPrice): array
     {
         return array_map(

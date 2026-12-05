@@ -116,8 +116,11 @@ class User extends Authenticatable
         $targetClass = is_object($target) ? get_class($target) : (string) $target;
 
         if ($ability === 'create' && ($targetClass === 'App\\Modules\\Accounting\\Models\\AccountingEntry' || $targetClass === App\Modules\Accounting\Models\AccountingEntry::class)) {
-            return $this->hasAnyRole(['super-admin', 'admin-company', 'accountant'])
-                || $this->companies()->pluck('company_user.role')->contains(fn ($role) => in_array(strtolower((string) $role), ['admin', 'accountant'], true));
+            return $this->companies()
+                    ->wherePivot('is_active', true)
+                    ->wherePivotIn('role', ['admin', 'accountant'])
+                    ->exists()
+                || $this->hasAnyRole(['super-admin', 'admin-company', 'accountant']);
         }
 
         return parent::can($ability, $arguments);
