@@ -41,11 +41,11 @@ jobs:
       - name: Audit JavaScript dependencies
         run: npm audit
 
+      - name: Build frontend
+        run: npm run build
+
       - name: Run Laravel tests
         run: php artisan test --compact
         env:
           APP_ENV: testing
           APP_KEY: base64:AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA=
-
-      - name: Build frontend
-        run: npm run build
