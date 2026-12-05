@@ -9,7 +9,7 @@ export PORT="${PORT:-8080}"
 envsubst '${PORT}' < /etc/nginx/http.d/default.conf.template > /etc/nginx/http.d/default.conf
 
 # S'assurer que les dossiers storage existent
-mkdir -p storage/framework/{cache,sessions,views,testing}
+mkdir -p storage/framework/cache/data storage/framework/sessions storage/framework/views storage/framework/testing
 mkdir -p storage/logs
 mkdir -p storage/app/public
 chown -R www-data:www-data storage bootstrap/cache
@@ -41,5 +41,9 @@ if [ "$APP_ENV" = "production" ]; then
     php artisan route:cache || true
     php artisan view:cache || true
 fi
+
+# Artisan runs as root above and may create cache files that PHP-FPM cannot update.
+chown -R www-data:www-data storage bootstrap/cache
+chmod -R 775 storage bootstrap/cache
 
 exec /usr/bin/supervisord -c /etc/supervisord.conf
