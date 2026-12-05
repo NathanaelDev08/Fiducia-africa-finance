@@ -63,6 +63,16 @@ class SecurityTest extends TestCase
     }
 
     #[Test]
+    public function responses_include_security_headers(): void
+    {
+        $this->get('/login')
+            ->assertOk()
+            ->assertHeader('X-Frame-Options', 'DENY')
+            ->assertHeader('X-Content-Type-Options', 'nosniff')
+            ->assertHeader('Referrer-Policy', 'strict-origin-when-cross-origin');
+    }
+
+    #[Test]
     public function user_cannot_access_other_company_data()
     {
         $user = User::create(['name' => 'Test User', 'email' => 'test@example.com', 'password' => bcrypt('password')]);
