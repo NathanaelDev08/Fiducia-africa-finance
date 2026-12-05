@@ -85,11 +85,12 @@ class HrCrudController extends Controller
             'reason' => 'nullable|string',
         ]);
         $days = \Carbon\Carbon::parse($data['start_date'])->diffInDays(\Carbon\Carbon::parse($data['end_date'])) + 1;
-        Leave::create(array_merge($data, [
+        $leave = Leave::create(array_merge($data, [
             'company_id' => $company->id,
             'days_count' => $days,
             'status' => 'pending',
         ]));
+        activity()->performedOn($leave)->causedBy(auth()->user())->log('Création demande de congé');
         return back()->with('success', 'Demande de congé créée.');
     }
 
@@ -97,6 +98,7 @@ class HrCrudController extends Controller
     {
         if ($leave->company_id !== $this->company($request)->id) abort(403);
         $leave->update(['status' => 'approved', 'approved_by' => auth()->id(), 'approved_at' => now()]);
+        activity()->performedOn($leave)->causedBy(auth()->user())->log('Approbation demande de congé');
 
         // Le congé pris peut faire repasser le solde acquis sous le seuil d'alerte :
         // on réarme l'alerte pour qu'un futur franchissement du seuil déclenche un nouvel email.
@@ -112,12 +114,14 @@ class HrCrudController extends Controller
     {
         if ($leave->company_id !== $this->company($request)->id) abort(403);
         $leave->update(['status' => 'rejected', 'approved_by' => auth()->id(), 'approved_at' => now()]);
+        activity()->performedOn($leave)->causedBy(auth()->user())->log('Rejet demande de congé');
         return back()->with('success', 'Congé rejeté.');
     }
 
     public function destroyLeave(Request $request, Leave $leave)
     {
         if ($leave->company_id !== $this->company($request)->id) abort(403);
+        activity()->performedOn($leave)->causedBy(auth()->user())->log('Suppression demande de congé');
         $leave->delete();
         return back()->with('success', 'Congé supprimé.');
     }

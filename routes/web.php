@@ -82,6 +82,7 @@ Route::middleware(['auth', 'support.account'])->prefix('support')->name('support
 
 Route::middleware(['auth', 'verified'])->group(function () {
     Route::get('/dashboard', ErpDashboardController::class)->name('dashboard');
+    Route::patch('/dashboard/preferences', [ErpDashboardController::class, 'updatePreferences'])->name('dashboard.preferences');
 
     // Comptabilité
     Route::get('/comptabilite', [ComptabiliteController::class, 'ecritures'])->name('accounting.index');
@@ -279,6 +280,7 @@ Route::middleware(['auth'])->prefix('stock')->name('inventory.')->group(function
 Route::middleware(['auth'])->prefix('tresorerie')->name('treasury.')->group(function () {
     Route::get('/', [TreasuryController::class, 'index'])->name('index');
     Route::post('/statements', [TreasuryController::class, 'storeStatement'])->name('store');
+    Route::post('/statements/import', [TreasuryController::class, 'importStatement'])->name('import');
     Route::delete('/statements/{statement}', [TreasuryController::class, 'destroyStatement'])->name('destroy');
     Route::post('/statements/{statement}/reconcile', [TreasuryController::class, 'reconcile'])->name('reconcile');
     Route::post('/lines', [TreasuryController::class, 'storeLine'])->name('lines.store');
@@ -300,6 +302,9 @@ Route::middleware(['auth'])->group(function () {
     Route::post('/devises', [SystemController::class, 'storeRate'])->name('currencies.store');
     Route::delete('/devises/{rate}', [SystemController::class, 'destroyRate'])->name('currencies.destroy');
     Route::get('/notifications', [SystemController::class, 'notifications'])->name('notifications.index');
+    Route::post('/notifications/read-all', [SystemController::class, 'markNotificationsRead'])->name('notifications.read-all');
+    Route::post('/notifications/{notification}/read', [SystemController::class, 'markNotificationRead'])->name('notifications.read');
+    Route::get('/audit', [SystemController::class, 'audit'])->name('audit.index');
     Route::get('/imports', [SystemController::class, 'importIndex'])->name('import.index');
     Route::post('/imports/employees', [SystemController::class, 'importEmployees'])->name('import.employees');
     Route::post('/imports/journal', [SystemController::class, 'importJournal'])->name('import.journal');

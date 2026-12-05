@@ -1,5 +1,6 @@
 import ErpLayout from '@/Layouts/ErpLayout';
 import { Head, Link, router } from '@inertiajs/react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import {
     ArrowDownLeft,
     ArrowRight,
@@ -93,6 +94,7 @@ interface Props {
     recentReceipts?: ReceiptRow[];
     recentPurchases?: PurchaseRow[];
     alerts?: DashboardAlert[];
+    dashboardPreferences?: { metrics?: string[] };
 }
 
 const toNumber = (value: MetricValue) => Number(value) || 0;
@@ -167,8 +169,15 @@ export default function Dashboard({
     recentInvoices = [], 
     recentReceipts = [], 
     recentPurchases = [], 
-    alerts = [] 
+    alerts = [],
+    dashboardPreferences = {},
 }: Props) {
+    const [isRefreshing, setIsRefreshing] = useState(false);
+    const [showMetricSettings, setShowMetricSettings] = useState(false);
+    const [selectedMetrics, setSelectedMetrics] = useState<string[]>(
+        dashboardPreferences.metrics ?? []
+    );
+    const refreshInProgress = useRef(false);
     const payload = erpData ?? {};
     const effectiveCompany = payload.company ?? company ?? {};
     const effectiveMetrics = payload.metrics ?? metrics ?? {};
@@ -196,24 +205,41 @@ export default function Dashboard({
     };
 
     const cards = [
-        { label: "Chiffre d'affaires HT (année)", value: `${fmt(m.revenue)} ${currency}`, icon: TrendingUp, valueClassName: 'text-emerald-700 dark:text-emerald-400' },
-        { label: 'Achats / Dépenses HT (année)', value: `${fmt(m.expenses)} ${currency}`, icon: TrendingDown, valueClassName: 'text-rose-700 dark:text-rose-400' },
-        { label: 'Trésorerie', value: `${fmt(m.cash)} ${currency}`, icon: Wallet },
-        { label: 'Factures en attente', value: `${fmt(m.invoices_pending)} (${fmt(m.invoices_pending_total)} ${currency})`, icon: Clock3, valueClassName: 'text-amber-700 dark:text-amber-400' },
-        { label: 'Reçus encaissés', value: `${fmt(m.receipts_count)} (${fmt(m.receipts_total)} ${currency})`, icon: Receipt },
-        { label: 'Employés actifs', value: fmt(m.employees), icon: Users },
-        ...(m.receivables != null ? [{ label: 'Créances clients', value: `${fmt(m.receivables)} ${currency}`, icon: ArrowDownLeft }] : []),
-        ...(m.payables != null ? [{ label: 'Dettes fournisseurs', value: `${fmt(m.payables)} ${currency}`, icon: ArrowUpRight }] : []),
+        { id: 'revenue', label: "Chiffre d'affaires HT (année)", value: `${fmt(m.revenue)} ${currency}`, icon: TrendingUp, valueClassName: 'text-emerald-700 dark:text-emerald-400' },
+        { id: 'expenses', label: 'Achats / Dépenses HT (année)', value: `${fmt(m.expenses)} ${currency}`, icon: TrendingDown, valueClassName: 'text-rose-700 dark:text-rose-400' },
+        { id: 'cash', label: 'Trésorerie', value: `${fmt(m.cash)} ${currency}`, icon: Wallet },
+        { id: 'pending_invoices', label: 'Factures en attente', value: `${fmt(m.invoices_pending)} (${fmt(m.invoices_pending_total)} ${currency})`, icon: Clock3, valueClassName: 'text-amber-700 dark:text-amber-400' },
+        { id: 'receipts', label: 'Reçus encaissés', value: `${fmt(m.receipts_count)} (${fmt(m.receipts_total)} ${currency})`, icon: Receipt },
+        { id: 'employees', label: 'Employés actifs', value: fmt(m.employees), icon: Users },
+        ...(m.receivables != null ? [{ id: 'receivables', label: 'Créances clients', value: `${fmt(m.receivables)} ${currency}`, icon: ArrowDownLeft }] : []),
+        ...(m.payables != null ? [{ id: 'payables', label: 'Dettes fournisseurs', value: `${fmt(m.payables)} ${currency}`, icon: ArrowUpRight }] : []),
     ];
+    const visibleCards = selectedMetrics.length === 0
+        ? cards
+        : cards.filter((card) => selectedMetrics.includes(card.id));
 
     const hasRecentActivity =
         invoiceRows.length + receiptRows.length + purchaseRows.length > 0
         || [m.revenue, m.expenses, m.cash, m.invoices_pending, m.receipts_count, m.employees, m.receivables, m.payables]
             .some((value) => toNumber(value) !== 0);
 
-    const refreshDashboard = () => {
-        router.get(route('dashboard'), {}, { preserveState: true, preserveScroll: true, replace: true });
-    };
+    const refreshDashboard = useCallback(() => {
+        if (document.hidden || refreshInProgress.current) return;
+
+        refreshInProgress.current = true;
+        setIsRefreshing(true);
+        router.reload({
+            onFinish: () => {
+                refreshInProgress.current = false;
+                setIsRefreshing(false);
+            },
+        });
+    }, []);
+
+    useEffect(() => {
+        const intervalId = window.setInterval(refreshDashboard, 30_000);
+        return () => window.clearInterval(intervalId);
+    }, [refreshDashboard]);
 
     const quickActions = [
         { title: 'Ventes', description: 'Clients et facturation', href: route('sales.index'), icon: ShoppingBag },
@@ -233,16 +259,62 @@ export default function Dashboard({
                             <h1 className="text-2xl font-bold text-slate-950 dark:text-gray-100 sm:text-3xl">{effectiveCompany.name || 'Tableau de bord'}</h1>
                             <p className="mt-2 text-sm text-slate-600 dark:text-gray-300">Suivez l’activité, la trésorerie et les opérations récentes de votre entreprise.</p>
                             <p className="mt-1 text-xs text-slate-500 dark:text-gray-400">Actualisé le {updatedAt}</p>
+                            <p className="mt-1 text-xs text-slate-500 dark:text-gray-400">Actualisation automatique toutes les 30 secondes lorsque l’onglet est actif.</p>
                         </div>
-                        <button
-                            type="button"
-                            onClick={refreshDashboard}
-                            className="inline-flex min-h-11 shrink-0 items-center justify-center gap-2 rounded-lg border border-slate-300 bg-white px-4 py-2.5 text-sm font-semibold text-slate-700 shadow-sm hover:border-slate-400 hover:bg-slate-50 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-navy dark:border-gray-600 dark:bg-gray-800 dark:text-gray-100 dark:hover:bg-gray-700"
-                        >
-                            <RefreshCw aria-hidden="true" className="h-4 w-4" />
-                            Actualiser
-                        </button>
+                        <div className="flex shrink-0 items-center gap-2">
+                            <button
+                                type="button"
+                                onClick={() => setShowMetricSettings((value) => !value)}
+                                className="inline-flex min-h-11 items-center justify-center rounded-lg border border-slate-300 bg-white px-4 py-2.5 text-sm font-semibold text-slate-700 shadow-sm hover:bg-slate-50 dark:border-gray-600 dark:bg-gray-800 dark:text-gray-100"
+                            >
+                                Personnaliser
+                            </button>
+                            <button
+                                type="button"
+                                onClick={refreshDashboard}
+                                disabled={isRefreshing}
+                                className="inline-flex min-h-11 shrink-0 items-center justify-center gap-2 rounded-lg border border-slate-300 bg-white px-4 py-2.5 text-sm font-semibold text-slate-700 shadow-sm hover:border-slate-400 hover:bg-slate-50 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-navy dark:border-gray-600 dark:bg-gray-800 dark:text-gray-100 dark:hover:bg-gray-700"
+                            >
+                                <RefreshCw aria-hidden="true" className={`h-4 w-4 ${isRefreshing ? 'animate-spin' : ''}`} />
+                                {isRefreshing ? 'Actualisation...' : 'Actualiser'}
+                            </button>
+                        </div>
                     </div>
+
+                    {showMetricSettings && (
+                        <section className="mb-7 rounded-xl border border-slate-200 bg-white p-4 shadow-sm dark:border-gray-700 dark:bg-gray-800">
+                            <div className="mb-3 flex items-center justify-between gap-3">
+                                <div>
+                                    <h2 className="text-sm font-bold text-slate-900 dark:text-gray-100">Indicateurs affichés</h2>
+                                    <p className="mt-1 text-xs text-slate-500 dark:text-gray-400">Aucune sélection affiche tous les indicateurs.</p>
+                                </div>
+                                <button
+                                    type="button"
+                                    onClick={() => router.patch(route('dashboard.preferences'), { metrics: selectedMetrics }, {
+                                        preserveScroll: true,
+                                        onSuccess: () => setShowMetricSettings(false),
+                                    })}
+                                    className="rounded-lg bg-brand-navy px-3 py-2 text-sm font-semibold text-white"
+                                >
+                                    Enregistrer
+                                </button>
+                            </div>
+                            <div className="flex flex-wrap gap-2">
+                                {cards.map((card) => (
+                                    <label key={card.id} className="inline-flex cursor-pointer items-center gap-2 rounded-lg border border-slate-200 px-3 py-2 text-sm dark:border-gray-600">
+                                        <input
+                                            type="checkbox"
+                                            checked={selectedMetrics.includes(card.id)}
+                                            onChange={(event) => setSelectedMetrics((current) => event.target.checked
+                                                ? [...current, card.id]
+                                                : current.filter((id) => id !== card.id))}
+                                        />
+                                        {card.label}
+                                    </label>
+                                ))}
+                            </div>
+                        </section>
+                    )}
 
                     {alertMessages.length > 0 && (
                         <section aria-labelledby="dashboard-alerts" className="mb-7 rounded-xl border border-amber-300 bg-amber-50 p-4 sm:p-5 dark:border-amber-800 dark:bg-amber-950/30">
@@ -263,7 +335,7 @@ export default function Dashboard({
                             </div>
                         </div>
                         <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
-                        {cards.map((c) => (
+                        {visibleCards.map((c) => (
                             <SummaryCard key={c.label} label={c.label} value={c.value} icon={c.icon} valueClassName={'valueClassName' in c ? c.valueClassName : undefined} />
                         ))}
                         </div>

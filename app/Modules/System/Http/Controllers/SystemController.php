@@ -41,7 +41,57 @@ class SystemController extends Controller
     {
         $alerts = app(AlertService::class)->build($this->company($request));
         $high = collect($alerts)->where('severity','high')->count();
+
+        if ($request->expectsJson()) {
+            return response()->json([
+                'alerts' => $alerts,
+                'high_count' => $high,
+                'unread_count' => $request->user()->unreadNotifications()->count(),
+            ]);
+        }
+
         return Inertia::render('System/Notifications', ['alerts'=>$alerts,'high_count'=>$high]);
+    }
+
+    public function markNotificationRead(Request $request, string $notification)
+    {
+        $item = $request->user()->notifications()->whereKey($notification)->firstOrFail();
+        $item->markAsRead();
+
+        return response()->json(['success' => true]);
+    }
+
+    public function markNotificationsRead(Request $request)
+    {
+        $request->user()->unreadNotifications()->update(['read_at' => now()]);
+
+        return response()->json(['success' => true]);
+    }
+
+    public function audit(Request $request)
+    {
+        $company = $this->company($request);
+        $userIds = $company->users()->pluck('users.id');
+
+        $activities = \Spatie\Activitylog\Models\Activity::query()
+            ->where(function ($query) use ($userIds) {
+                $query->whereIn('causer_id', $userIds)
+                    ->orWhereNull('causer_id');
+            })
+            ->latest()
+            ->limit(200)
+            ->get()
+            ->map(fn ($activity) => [
+                'id' => $activity->id,
+                'description' => $activity->description,
+                'log_name' => $activity->log_name,
+                'causer' => $activity->causer?->name ?? 'Système',
+                'subject_type' => class_basename((string) $activity->subject_type),
+                'created_at' => $activity->created_at?->toISOString(),
+                'properties' => $activity->properties?->toArray() ?? [],
+            ]);
+
+        return Inertia::render('System/Audit', ['activities' => $activities]);
     }
 
     /* ===== RECHERCHE GLOBALE (JSON) ===== */

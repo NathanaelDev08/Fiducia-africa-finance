@@ -41,24 +41,12 @@
 
         <script>
             (function () {
-                // 1. Purge un éventuel service worker hérité (une seule fois par session).
+                // 1. Active la PWA sans mettre les données métier en cache.
                 try {
-                    if ('serviceWorker' in navigator && !sessionStorage.getItem('fiducia-sw-clean')) {
-                        navigator.serviceWorker.getRegistrations().then(function (regs) {
-                            if (!regs.length) {
-                                return;
-                            }
-
-                            sessionStorage.setItem('fiducia-sw-clean', '1');
-
-                            Promise.all(regs.map(function (r) { return r.unregister(); }))
-                                .then(function () { return window.caches ? caches.keys() : []; })
-                                .then(function (keys) {
-                                    return Promise.all(keys.map(function (k) { return caches.delete(k); }));
-                                })
-                                .then(function () { window.location.reload(); })
-                                .catch(function () {});
-                        }).catch(function () {});
+                    if ('serviceWorker' in navigator) {
+                        window.addEventListener('load', function () {
+                            navigator.serviceWorker.register('/sw.js').catch(function () {});
+                        });
                     }
                 } catch (e) {}
 

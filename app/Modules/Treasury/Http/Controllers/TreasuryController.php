@@ -118,6 +118,102 @@ class TreasuryController extends Controller
         return back()->with('success', 'Relevé créé.');
     }
 
+    public function importStatement(Request $request)
+    {
+        $company = $this->company($request);
+        $data = $request->validate([
+            'file' => ['required', 'file', 'mimes:csv,txt', 'max:5120'],
+            'account_id' => ['nullable', \Illuminate\Validation\Rule::exists('accounts', 'id')->where('company_id', $company->id)],
+        ]);
+
+        $handle = fopen($request->file('file')->getRealPath(), 'r');
+        if (!$handle) {
+            return back()->with('error', 'Impossible de lire le fichier.');
+        }
+
+        $headers = array_map(fn ($header) => strtolower(trim((string) $header)), fgetcsv($handle) ?: []);
+        $dateIndex = $this->findHeaderIndex($headers, ['date', 'transaction_date', 'date_transaction']);
+        $referenceIndex = $this->findHeaderIndex($headers, ['reference', 'ref']);
+        $descriptionIndex = $this->findHeaderIndex($headers, ['description', 'libelle', 'label']);
+        $debitIndex = $this->findHeaderIndex($headers, ['debit', 'withdrawal']);
+        $creditIndex = $this->findHeaderIndex($headers, ['credit', 'deposit']);
+
+        if ($dateIndex === null) {
+            fclose($handle);
+            return back()->with('error', 'La colonne date est obligatoire.');
+        }
+
+        $firstDate = null;
+        $lastDate = null;
+        $opening = 0.0;
+        $closing = 0.0;
+        $lines = [];
+
+        while (($row = fgetcsv($handle)) !== false) {
+            $dateValue = trim((string) ($row[$dateIndex] ?? ''));
+            if ($dateValue === '') continue;
+
+            try {
+                $date = \Carbon\Carbon::parse(str_replace('/', '-', $dateValue))->toDateString();
+            } catch (\Throwable $exception) {
+                continue;
+            }
+
+            $firstDate ??= $date;
+            $lastDate = $date;
+            $debit = $this->parseAmount($row[$debitIndex] ?? 0);
+            $credit = $this->parseAmount($row[$creditIndex] ?? 0);
+            $closing += $credit - $debit;
+            $lines[] = [
+                'transaction_date' => $date,
+                'reference' => $referenceIndex === null ? null : trim((string) ($row[$referenceIndex] ?? '')),
+                'description' => $descriptionIndex === null ? null : trim((string) ($row[$descriptionIndex] ?? '')),
+                'debit' => $debit,
+                'credit' => $credit,
+                'status' => 'unmatched',
+            ];
+        }
+        fclose($handle);
+
+        if ($firstDate === null) {
+            return back()->with('error', 'Aucune opération valide trouvée dans le fichier.');
+        }
+
+        $statement = BankStatement::create([
+            'company_id' => $company->id,
+            'account_id' => $data['account_id'] ?? null,
+            'period_start' => $firstDate,
+            'period_end' => $lastDate,
+            'opening_balance' => $opening,
+            'closing_balance' => $opening + $closing,
+            'status' => 'draft',
+        ]);
+
+        foreach ($lines as $line) {
+            $statement->lines()->create($line);
+        }
+
+        activity()->performedOn($statement)->causedBy(auth()->user())
+            ->withProperties(['lines_imported' => count($lines)])
+            ->log('Import relevé bancaire');
+
+        return back()->with('success', count($lines) . ' ligne(s) importée(s).');
+    }
+
+    private function findHeaderIndex(array $headers, array $names): ?int
+    {
+        foreach ($headers as $index => $header) {
+            if (in_array($header, $names, true)) return $index;
+        }
+        return null;
+    }
+
+    private function parseAmount(mixed $value): float
+    {
+        $normalized = str_replace([' ', "\u{00a0}", ','], ['', '', '.'], trim((string) $value));
+        return is_numeric($normalized) ? (float) $normalized : 0.0;
+    }
+
     public function destroyStatement(Request $request, BankStatement $statement)
     {
         if ($statement->company_id !== $this->company($request)->id) abort(403);

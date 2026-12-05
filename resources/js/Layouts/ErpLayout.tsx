@@ -25,10 +25,16 @@ export default function ErpLayout({ children }: PropsWithChildren) {
     const avatar = (auth.user as any).avatar_url as string | undefined;
 
     useEffect(() => {
-        fetch(route('companies.index'), { headers: { Accept: 'application/json' } })
-            .then(r => r.json()).then(setCompanies).catch(() => {});
-        fetch(route('notifications.index'), { headers: { Accept: 'application/json' } })
-            .then(r => r.json()).then(d => setNotifCount(d?.high_count || 0)).catch(() => {});
+        const refreshSharedData = () => {
+            fetch(route('companies.index'), { headers: { Accept: 'application/json' } })
+                .then(r => r.json()).then(setCompanies).catch(() => {});
+            fetch(route('notifications.index'), { headers: { Accept: 'application/json' } })
+                .then(r => r.json()).then(d => setNotifCount(d?.high_count || d?.unread_count || 0)).catch(() => {});
+        };
+
+        refreshSharedData();
+        const intervalId = window.setInterval(refreshSharedData, 30_000);
+        return () => window.clearInterval(intervalId);
     }, []);
 
     useEffect(() => {
@@ -54,6 +60,7 @@ export default function ErpLayout({ children }: PropsWithChildren) {
         { name: 'Trésorerie', href: route('treasury.index'), icon: Banknote },
         { name: 'Documents', href: route('documents.index'), icon: FileText },
         { name: 'Paramétrage', href: route('settings.index'), icon: Settings },
+        { name: 'Historique d’audit', href: route('audit.index'), icon: FileText },
         { name: 'Donner mon avis', href: route('feedback.index'), icon: MessageSquare },
     ];
 
@@ -124,8 +131,10 @@ export default function ErpLayout({ children }: PropsWithChildren) {
                                     aria-expanded={showingNavigationDropdown}
                                     aria-controls="mobile-navigation"
                                     onClick={() => setShowingNavigationDropdown(!showingNavigationDropdown)}
-                                    className="inline-flex items-center justify-center p-2 rounded-md text-gray-400 hover:text-gray-500 hover:bg-gray-100 dark:hover:bg-gray-700">
-                                    {showingNavigationDropdown ? <X className="h-6 w-6" /> : <Menu className="h-6 w-6" />}
+                                    className="inline-flex h-11 w-11 items-center justify-center rounded-xl text-slate-600 transition-colors hover:bg-slate-100 hover:text-slate-900 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-navy/30 dark:text-gray-300 dark:hover:bg-gray-700 dark:hover:text-white">
+                                    {showingNavigationDropdown
+                                        ? <X aria-hidden="true" className="h-6 w-6" />
+                                        : <Menu aria-hidden="true" className="h-6 w-6" />}
                                 </button>
                             </div>
 
@@ -138,7 +147,7 @@ export default function ErpLayout({ children }: PropsWithChildren) {
                                 <img
                                     src="/images/logo.png"
                                     alt=""
-                                    className="h-10 w-10 object-contain sm:h-12 sm:w-12 lg:h-14 lg:w-14"
+                                    className="h-10 max-h-10 w-10 max-w-10 object-contain"
                                 />
                             </Link>
 
@@ -149,16 +158,17 @@ export default function ErpLayout({ children }: PropsWithChildren) {
                                             <button
                                                 type="button"
                                                 title={currentCompany ? `Entreprise active : ${currentCompany.name}` : "Changer d'entreprise"}
-                                                className="flex min-w-0 max-w-[30vw] items-center gap-2 rounded-lg px-2 py-1.5 text-left hover:bg-gray-100 dark:hover:bg-gray-700 sm:max-w-[260px] sm:gap-3 sm:px-3 sm:py-2"
+                                                aria-label={currentCompany ? `Entreprise active : ${currentCompany.name}. Ouvrir le menu des entreprises` : "Ouvrir le menu des entreprises"}
+                                                className="inline-flex min-w-0 max-w-20 items-center gap-2 rounded-xl px-2 py-2 text-left transition-colors hover:bg-slate-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-navy/30 dark:hover:bg-gray-700 sm:max-w-[260px] sm:gap-3 sm:px-3"
                                             >
-                                                <Building2 className="h-5 w-5 shrink-0 text-brand-gold" />
-                                                <span className="min-w-0">
-                                                    <span className="block text-xs text-gray-500 dark:text-gray-400">Entreprise active</span>
-                                                    <span className="block truncate text-sm font-semibold text-gray-800 dark:text-gray-100">
+                                                <Building2 aria-hidden="true" className="h-5 w-5 shrink-0 text-brand-navy dark:text-gray-200" />
+                                                <span className="hidden min-w-0 sm:block">
+                                                    <span className="block text-xs font-medium text-slate-600 dark:text-gray-300">Entreprise active</span>
+                                                    <span className="block truncate text-sm font-medium text-slate-800 dark:text-gray-100">
                                                         {currentCompany?.name || 'FIDUCIA AFRICA'}
                                                     </span>
                                                 </span>
-                                                <ChevronDown className="h-3 w-3 shrink-0 text-gray-500" />
+                                                <ChevronDown aria-hidden="true" className="h-4 w-4 shrink-0 text-slate-500 dark:text-gray-400" />
                                             </button>
                                         </Dropdown.Trigger>
                                         <Dropdown.Content>
@@ -181,27 +191,36 @@ export default function ErpLayout({ children }: PropsWithChildren) {
                                         </Dropdown.Content>
                                     </Dropdown>
                                 ) : (
-                                    <div className="flex min-w-0 items-center gap-2 px-2 py-1.5">
-                                        <Building2 className="h-5 w-5 shrink-0 text-brand-gold" />
-                                        <span className="min-w-0">
-                                            <span className="block text-xs text-gray-500 dark:text-gray-400">Entreprise active</span>
-                                            <span className="block truncate text-sm font-semibold text-gray-800 dark:text-gray-100">{currentCompany?.name || 'FIDUCIA AFRICA'}</span>
+                                    <div className="flex min-w-0 items-center gap-2 rounded-xl px-2 py-2 sm:gap-3">
+                                        <Building2 aria-hidden="true" className="h-5 w-5 shrink-0 text-brand-navy dark:text-gray-200" />
+                                        <span className="sr-only sm:hidden">Entreprise active : {currentCompany?.name || 'FIDUCIA AFRICA'}</span>
+                                        <span className="hidden min-w-0 sm:block">
+                                            <span className="block text-xs font-medium text-slate-600 dark:text-gray-300">Entreprise active</span>
+                                            <span className="block truncate text-sm font-medium text-slate-800 dark:text-gray-100">{currentCompany?.name || 'FIDUCIA AFRICA'}</span>
                                         </span>
                                     </div>
                                 )}
 
-                                <div className="flex shrink-0 items-center gap-1 sm:gap-2 lg:gap-3">
+                                <div className="flex shrink-0 items-center gap-1 sm:gap-3 lg:gap-6">
                                 {/* Recherche */}
-                                <Link href={route('search')} title="Recherche globale (Ctrl+K)"
-                                    className="p-2 rounded-full text-gray-500 hover:text-gray-700 hover:bg-gray-100 dark:text-gray-400 dark:hover:text-gray-200 dark:hover:bg-gray-700">
-                                    <Search className="h-5 w-5" />
+                                <Link
+                                    href={route('search')}
+                                    title="Recherche globale (Ctrl+K)"
+                                    aria-label="Recherche globale"
+                                    className="inline-flex h-10 w-10 items-center justify-center rounded-full text-slate-600 transition-colors hover:bg-slate-100 hover:text-slate-900 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-navy/30 dark:text-gray-300 dark:hover:bg-gray-700 dark:hover:text-white"
+                                >
+                                    <Search aria-hidden="true" className="h-5 w-5 stroke-[1.8]" />
                                 </Link>
                                 {/* Notifications + badge */}
-                                <Link href={route('notifications.index')} title="Notifications"
-                                    className="p-2 rounded-full text-gray-500 hover:text-gray-700 hover:bg-gray-100 dark:text-gray-400 dark:hover:text-gray-200 dark:hover:bg-gray-700 relative">
-                                    <Bell className="h-5 w-5" />
+                                <Link
+                                    href={route('notifications.index')}
+                                    title="Notifications"
+                                    aria-label={notifCount > 0 ? `Notifications (${notifCount})` : 'Notifications'}
+                                    className="relative inline-flex h-10 w-10 items-center justify-center rounded-full text-slate-600 transition-colors hover:bg-slate-100 hover:text-slate-900 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-navy/30 dark:text-gray-300 dark:hover:bg-gray-700 dark:hover:text-white"
+                                >
+                                    <Bell aria-hidden="true" className="h-5 w-5 stroke-[1.8]" />
                                     {notifCount > 0 && (
-                                        <span className="absolute top-0 right-0 inline-flex items-center justify-center px-1.5 py-0.5 text-xs font-bold leading-none text-white bg-red-500 rounded-full">
+                                        <span aria-hidden="true" className="absolute -right-0.5 -top-0.5 inline-flex min-h-4 min-w-4 items-center justify-center rounded-full bg-red-500 px-1 text-xs font-bold leading-none text-white">
                                             {notifCount > 9 ? '9+' : notifCount}
                                         </span>
                                     )}
@@ -210,17 +229,22 @@ export default function ErpLayout({ children }: PropsWithChildren) {
                                 {/* Dropdown utilisateur */}
                                 <Dropdown>
                                     <Dropdown.Trigger>
-                                        <span className="inline-flex rounded-md">
-                                            <button type="button" className="inline-flex items-center px-2 py-1.5 border border-transparent text-sm leading-4 font-medium rounded-md text-gray-700 dark:text-gray-200 bg-white dark:bg-gray-800 hover:bg-gray-50 dark:hover:bg-gray-700 focus:outline-none transition">
+                                        <span className="inline-flex rounded-xl">
+                                            <button
+                                                type="button"
+                                                aria-label={`Menu du profil de ${auth.user.name}`}
+                                                title={auth.user.name}
+                                                className="inline-flex min-h-10 items-center gap-2 rounded-xl border border-transparent px-2.5 py-1.5 text-sm font-medium text-slate-700 transition-colors hover:bg-slate-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-navy/30 dark:text-gray-200 dark:hover:bg-gray-700"
+                                            >
                                                 {avatar ? (
-                                                    <img src={avatar} alt={auth.user.name} className="h-8 w-8 rounded-full mr-2 object-cover" />
+                                                    <img src={avatar} alt="" className="h-8 w-8 shrink-0 rounded-full object-cover" />
                                                 ) : (
-                                                    <div className="h-8 w-8 rounded-full mr-2 bg-brand-navy text-white flex items-center justify-center text-sm font-bold">
+                                                    <span aria-hidden="true" className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-brand-navy text-sm font-bold text-white">
                                                         {auth.user.name.charAt(0).toUpperCase()}
-                                                    </div>
+                                                    </span>
                                                 )}
-                                                <span className="hidden sm:inline">{auth.user.name}</span>
-                                                <ChevronDown className="ml-2 h-4 w-4" />
+                                                <span className="hidden max-w-40 truncate font-medium sm:inline">{auth.user.name}</span>
+                                                <ChevronDown aria-hidden="true" className="h-4 w-4 shrink-0 text-slate-500 dark:text-gray-400" />
                                             </button>
                                         </span>
                                     </Dropdown.Trigger>
@@ -274,7 +298,7 @@ export default function ErpLayout({ children }: PropsWithChildren) {
                                     </button>
                                 </div>
                                 <div className="flex items-center gap-2 border-b border-gray-100 px-5 py-3 dark:border-gray-700">
-                                    <Building2 className="h-5 w-5 shrink-0 text-brand-gold" />
+                                    <Building2 aria-hidden="true" className="h-5 w-5 shrink-0 text-brand-navy dark:text-gray-200" />
                                     <span className="truncate text-sm font-semibold text-gray-800 dark:text-gray-100">
                                         {currentCompany?.name || 'FIDUCIA AFRICA'}
                                     </span>

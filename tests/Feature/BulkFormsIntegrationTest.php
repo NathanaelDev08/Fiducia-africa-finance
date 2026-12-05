@@ -16,6 +16,8 @@ use App\Modules\Sales\Models\Client;
 use App\Modules\Sales\Models\SalesInvoice;
 use App\Modules\Sales\Models\SalesOrder;
 use App\Modules\Treasury\Models\CashRegister;
+use App\Modules\Treasury\Models\BankStatement;
+use App\Modules\Treasury\Models\BankStatementLine;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\Storage;
@@ -268,6 +270,31 @@ class BulkFormsIntegrationTest extends TestCase
         $this->get('/tresorerie/cash/export/json?register_id='.$register->id)
             ->assertOk()
             ->assertJsonCount(130);
+    }
+
+    public function test_bank_statement_csv_import_persists_lines(): void
+    {
+        $rows = [
+            ['date', 'reference', 'description', 'debit', 'credit'],
+            ['2026-12-01', 'BAN-001', 'Retrait guichet', '50000', '0'],
+            ['2026-12-02', 'BAN-002', 'Versement client', '0', '125000'],
+        ];
+
+        $this->from('/tresorerie?tab=statements')
+            ->post('/tresorerie/statements/import', [
+                'file' => $this->csvUpload('statement.csv', $rows),
+            ])
+            ->assertRedirect('/tresorerie?tab=statements')
+            ->assertSessionHas('success', '2 ligne(s) importée(s).');
+
+        $statement = BankStatement::where('company_id', $this->company->id)->firstOrFail();
+        $this->assertDatabaseCount('bank_statement_lines', 2);
+        $this->assertSame(2, $statement->lines()->count());
+        $this->assertDatabaseHas('bank_statement_lines', [
+            'bank_statement_id' => $statement->id,
+            'reference' => 'BAN-002',
+            'credit' => 125000,
+        ]);
     }
 
     public function test_sales_and_purchasing_multi_line_forms_persist_calculated_totals(): void

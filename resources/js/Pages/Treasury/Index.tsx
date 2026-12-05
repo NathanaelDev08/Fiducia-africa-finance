@@ -46,8 +46,16 @@ export default function Index(p: Readonly<Props>){
 function StatementsTab({statements,bankAccounts}: Readonly<{statements:Statement[];bankAccounts:any[]}>){
   const [modal,setModal]=useState(false);
   const [del,setDel]=useState<Statement|null>(null);
+  const [importing,setImporting]=useState(false);
+  const importFile=(file:File)=>{setImporting(true);router.post(route('treasury.import'),{file},{forceFormData:true,onFinish:()=>setImporting(false)});};
   return (<div>
-    <div className="flex justify-end mb-4"><button type="button" onClick={()=>setModal(true)} className="px-4 py-2 text-sm text-white bg-indigo-600 rounded-md hover:bg-indigo-700">+ Relevé</button></div>
+    <div className="flex justify-end gap-2 mb-4">
+      <label className={`px-4 py-2 text-sm text-white rounded-md cursor-pointer ${importing?'bg-gray-400':'bg-emerald-600 hover:bg-emerald-700'}`}>
+        {importing?'Importation...':'Importer CSV'}
+        <input type="file" accept=".csv,.txt" className="hidden" disabled={importing} onChange={(event)=>event.target.files?.[0]&&importFile(event.target.files[0])}/>
+      </label>
+      <button type="button" onClick={()=>setModal(true)} className="px-4 py-2 text-sm text-white bg-indigo-600 rounded-md hover:bg-indigo-700">+ Relevé</button>
+    </div>
     <div className="overflow-x-auto"><table className="w-full text-sm">
       <thead className="border-b bg-gray-50"><tr>
         <th className="p-2 text-xs text-left text-gray-600 uppercase">Compte</th><th className="p-2 text-xs text-left text-gray-600 uppercase">Du</th>
