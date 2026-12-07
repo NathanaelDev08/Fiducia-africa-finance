@@ -134,7 +134,38 @@ class ProductionLoadTest extends Command
                 ->whereIn('entry_number', $entryNumbers)
                 ->pluck('id', 'entry_number');
 
+            $journalEntries = [];
+            foreach ($entryNumbers as $entryNumber) {
+                $accountingEntryId = $ids->get($entryNumber);
+                if (! $accountingEntryId) {
+                    continue;
+                }
+                $number = (int) substr($entryNumber, 3);
+                $journalEntries[] = [
+                    'company_id' => $company->id,
+                    'journal_id' => $journalId,
+                    'entry_date' => '2026-12-01',
+                    'reference' => "[CHARGE TEST] {$number}",
+                    'description' => "[CHARGE TEST] Écriture factice {$number}",
+                    'status' => 'posted',
+                    'source_type' => 'load_test',
+                    'source_id' => $accountingEntryId,
+                    'total_debit' => 1000,
+                    'total_credit' => 1000,
+                    'created_at' => now(),
+                    'updated_at' => now(),
+                ];
+            }
+            DB::table('journal_entries')->insert($journalEntries);
+
+            $journalIds = DB::table('journal_entries')
+                ->where('company_id', $company->id)
+                ->where('source_type', 'load_test')
+                ->whereIn('source_id', $ids->values())
+                ->pluck('id', 'source_id');
+
             $lines = [];
+            $journalLines = [];
             foreach ($entryNumbers as $entryNumber) {
                 $entryId = $ids->get($entryNumber);
                 if (! $entryId) {
@@ -162,10 +193,34 @@ class ProductionLoadTest extends Command
                     'created_at' => now(),
                     'updated_at' => now(),
                 ];
+                $journalEntryId = $journalIds->get($entryId);
+                if ($journalEntryId) {
+                    $journalLines[] = [
+                        'journal_entry_id' => $journalEntryId,
+                        'account_id' => $accountId,
+                        'description' => '[CHARGE TEST] Débit',
+                        'debit' => 1000,
+                        'credit' => 0,
+                        'created_at' => now(),
+                        'updated_at' => now(),
+                    ];
+                    $journalLines[] = [
+                        'journal_entry_id' => $journalEntryId,
+                        'account_id' => $accountId,
+                        'description' => '[CHARGE TEST] Crédit',
+                        'debit' => 0,
+                        'credit' => 1000,
+                        'created_at' => now(),
+                        'updated_at' => now(),
+                    ];
+                }
             }
 
             foreach (array_chunk($lines, 1000) as $lineBatch) {
                 DB::table('accounting_entry_lines')->insert($lineBatch);
+            }
+            foreach (array_chunk($journalLines, 1000) as $lineBatch) {
+                DB::table('journal_items')->insert($lineBatch);
             }
 
             $bar->advance();

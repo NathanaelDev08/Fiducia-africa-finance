@@ -24,7 +24,7 @@ class ComptabiliteController extends Controller
 
         $entries = $company ? JournalEntry::where('company_id', $company->id)
             ->with(['journal', 'items'])
-            ->latest('entry_date')->latest('id')->take(50)->get()
+            ->latest('entry_date')->latest('id')->take(200)->get()
             ->map(fn ($e) => [
                 'id' => $e->id,
                 'entry_date' => $e->entry_date->toDateString(),
