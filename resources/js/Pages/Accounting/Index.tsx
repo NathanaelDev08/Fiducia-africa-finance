@@ -1,5 +1,5 @@
 import ErpLayout from '@/Layouts/ErpLayout';
-import { Head, router } from '@inertiajs/react';
+import { Head, Link, router } from '@inertiajs/react';
 import { useState } from 'react';
 import ViewSwitcher, { ViewMode } from '@/Components/ViewSwitcher';
 import KanbanBoard from '@/Components/KanbanBoard';
@@ -10,12 +10,22 @@ interface Journal { id:number; code:string; name:string; type:string; is_active:
 interface FiscalYear { id:number; name:string; start_date:string; end_date:string; status:string; }
 interface Period { id:number; name:string; start_date:string; end_date:string; status:string; fiscal_year_name:string; }
 interface Entry { id:number; entry_date:string; reference:string|null; description:string; journal:string|null; period:string|null; status:string; total_debit:number; total_credit:number; }
-interface Props { accounts:Account[]; journals:Journal[]; fiscalYears:FiscalYear[]; periods:Period[]; entries:Entry[]; chartAccount:any; initialTab:string; }
+interface EntryPaginator {
+  data: Entry[];
+  current_page: number;
+  last_page: number;
+  per_page: number;
+  total: number;
+  from: number|null;
+  to: number|null;
+  links?: Array<{ url:string|null; label:string; active:boolean }>;
+}
+interface Props { accounts:Account[]; journals:Journal[]; fiscalYears:FiscalYear[]; periods:Period[]; entries:EntryPaginator; chartAccount:any; initialTab:string; }
 
 type TabKey='ecritures'|'accounts'|'journals'|'fiscalYears'|'periods'|'grandLivre';
 const formatMoney=(v:number)=>(v||0).toLocaleString('fr-FR')+' FCFA';
 
-export default function Index({accounts=[],journals=[],fiscalYears=[],periods=[],entries=[],initialTab}:Props){
+export default function Index({accounts=[],journals=[],fiscalYears=[],periods=[],entries={data:[],current_page:1,last_page:1,per_page:25,total:0,from:null,to:null},initialTab}:Props){
   const [tab,setTab]=useState<TabKey>((initialTab as TabKey)||'ecritures');
   const tabs=[
     {key:'ecritures' as TabKey,label:'Écritures'},
@@ -35,7 +45,7 @@ export default function Index({accounts=[],journals=[],fiscalYears=[],periods=[]
         <TabBar tabs={tabs} activeKey={tab} onChange={setTab} ariaLabel="Navigation comptable" />
 
         <div className="bg-white rounded-b-lg shadow-sm p-6">
-          {tab==='ecritures'&&<EcrituresTab data={entries}/>}
+          {tab==='ecritures'&&<EcrituresTab paginator={entries}/>}
           {tab==='accounts'&&<AccountsTab data={accounts}/>}
           {tab==='journals'&&<JournalsTab data={journals}/>}
           {tab==='fiscalYears'&&<FiscalYearsTab data={fiscalYears}/>}
@@ -46,8 +56,19 @@ export default function Index({accounts=[],journals=[],fiscalYears=[],periods=[]
   );
 }
 
-function EcrituresTab({data}:{data:Entry[]}){
+function EcrituresTab({paginator}:{paginator:EntryPaginator}){
   const [view,setView]=useState<ViewMode>('list');
+  const [search,setSearch]=useState('');
+  const data=paginator.data;
+
+  const applySearch=(value:string)=>{
+    setSearch(value);
+    router.get(route('accounting.index'), { tab: 'ecritures', search: value }, {
+      preserveState: true,
+      replace: true,
+      preserveScroll: true,
+    });
+  };
 
   const validateEntry=(e:Entry)=>{
     if(!confirm(`Verrouiller l'écriture "${e.description}" ?\n\nUne fois verrouillée (validée), elle ne pourra plus jamais être modifiée : seule une contre-passation permettra de l'annuler. Cette action est irréversible.`))return;
@@ -62,7 +83,16 @@ function EcrituresTab({data}:{data:Entry[]}){
 
   return (<div>
     <div className="flex justify-between items-center mb-4">
-      <ViewSwitcher value={view} onChange={setView}/>
+      <div className="flex items-center gap-3">
+        <ViewSwitcher value={view} onChange={setView}/>
+        <input
+          type="search"
+          value={search}
+          onChange={(event)=>applySearch(event.target.value)}
+          placeholder="Rechercher une écriture..."
+          className="w-64 rounded-md border-gray-300 text-sm"
+        />
+      </div>
       <a href={route('accounting.ecritures.create')} className="bg-indigo-600 hover:bg-indigo-700 text-white text-sm py-2 px-4 rounded-md">+ Nouvelle écriture</a>
     </div>
     {view==='list'?(
@@ -120,6 +150,44 @@ function EcrituresTab({data}:{data:Entry[]}){
       )}
     />
     )}
+    <div className="mt-4 flex flex-wrap items-center justify-between gap-3 border-t border-gray-100 pt-4">
+      <p className="text-sm text-gray-600">
+        {paginator.total > 0
+          ? `${paginator.from}-${paginator.to} sur ${paginator.total.toLocaleString('fr-FR')} écritures`
+          : 'Aucune écriture'}
+      </p>
+      {paginator.last_page > 1 && (
+        <nav aria-label="Pagination des écritures" className="flex items-center gap-2">
+          <button
+            type="button"
+            disabled={paginator.current_page <= 1}
+            onClick={() => router.get(route('accounting.index'), {
+              tab: 'ecritures',
+              search,
+              page: paginator.current_page - 1,
+            }, { preserveState: true, preserveScroll: true })}
+            className="rounded-md border border-gray-300 px-3 py-2 text-sm disabled:cursor-not-allowed disabled:opacity-40"
+          >
+            Précédent
+          </button>
+          <span className="px-2 text-sm text-gray-700">
+            Page {paginator.current_page} / {paginator.last_page}
+          </span>
+          <button
+            type="button"
+            disabled={paginator.current_page >= paginator.last_page}
+            onClick={() => router.get(route('accounting.index'), {
+              tab: 'ecritures',
+              search,
+              page: paginator.current_page + 1,
+            }, { preserveState: true, preserveScroll: true })}
+            className="rounded-md border border-gray-300 px-3 py-2 text-sm disabled:cursor-not-allowed disabled:opacity-40"
+          >
+            Suivant
+          </button>
+        </nav>
+      )}
+    </div>
   </div>);
 }
 

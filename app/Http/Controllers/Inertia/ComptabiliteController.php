@@ -22,10 +22,28 @@ class ComptabiliteController extends Controller
         $this->authorize('viewAny', AccountingEntry::class);
         $company = app()->bound('current_company') ? app('current_company') : null;
 
-        $entries = $company ? JournalEntry::where('company_id', $company->id)
-            ->with(['journal', 'items'])
-            ->latest('entry_date')->latest('id')->take(200)->get()
-            ->map(fn ($e) => [
+        $entriesQuery = $company ? JournalEntry::where('company_id', $company->id)
+            ->with(['journal', 'items']) : null;
+
+        $search = trim((string) $request->query('search', ''));
+        if ($entriesQuery && $search !== '') {
+            $normalizedSearch = strtolower($search);
+            $entriesQuery->where(function ($query) use ($normalizedSearch) {
+                $query->whereRaw('LOWER(reference) LIKE ?', ["%{$normalizedSearch}%"])
+                    ->orWhereRaw('LOWER(description) LIKE ?', ["%{$normalizedSearch}%"])
+                    ->orWhereHas('journal', fn ($journalQuery) => $journalQuery
+                        ->whereRaw('LOWER(code) LIKE ?', ["%{$normalizedSearch}%"])
+                        ->orWhereRaw('LOWER(name) LIKE ?', ["%{$normalizedSearch}%"]));
+            });
+        }
+
+        $entries = $entriesQuery
+            ? $entriesQuery->latest('entry_date')->latest('id')
+                ->paginate(25)
+                ->withQueryString()
+            : null;
+
+        $entryData = $entries ? $entries->through(fn ($e) => [
                 'id' => $e->id,
                 'entry_date' => $e->entry_date->toDateString(),
                 'reference' => $e->reference,
@@ -34,7 +52,15 @@ class ComptabiliteController extends Controller
                 'status' => $e->status,
                 'total_debit' => (float) $e->items->sum('debit'),
                 'total_credit' => (float) $e->items->sum('credit'),
-            ]) : collect();
+            ]) : [
+                'data' => [],
+                'current_page' => 1,
+                'last_page' => 1,
+                'per_page' => 25,
+                'total' => 0,
+                'from' => null,
+                'to' => null,
+            ];
 
         $chart = $company ? ChartAccount::where('company_id', $company->id)->first() : null;
 
@@ -76,7 +102,7 @@ class ComptabiliteController extends Controller
             'journals' => $journals,
             'fiscalYears' => $fiscalYears,
             'periods' => $periods,
-            'entries' => $entries,
+            'entries' => $entryData,
             'chartAccount' => $chart ? ['id' => $chart->id, 'name' => $chart->name] : null,
             'initialTab' => $request->query('tab', 'ecritures'),
         ]);
