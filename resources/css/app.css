@@ -23,8 +23,33 @@ body {
     line-height: 1.55rem;
 }
 
+#app .text-base {
+    font-size: 1.0625rem;
+    line-height: 1.65rem;
+}
+
+#app .text-lg {
+    font-size: 1.125rem;
+    line-height: 1.75rem;
+}
+
 #app {
     min-height: 100dvh;
+}
+
+.erp-shell {
+    font-size: 1.0625rem;
+}
+
+.erp-shell input,
+.erp-shell select,
+.erp-shell textarea,
+.erp-shell button {
+    font-size: 1rem;
+}
+
+.erp-shell table {
+    font-size: 1rem;
 }
 
 main {
