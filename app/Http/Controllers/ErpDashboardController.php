@@ -6,6 +6,7 @@ use App\Modules\Reporting\Services\DashboardService;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Schema;
+use Illuminate\Support\Facades\Cache;
 use Inertia\Inertia;
 use Inertia\Response;
 
@@ -19,7 +20,11 @@ class ErpDashboardController extends Controller
 
         $data = null;
         if ($company) {
-            $data = $service->getOverview($company);
+            $data = Cache::remember(
+                "dashboard.overview.{$company->id}",
+                now()->addSeconds(5),
+                fn (): array => $service->getOverview($company)
+            );
         }
 
         $dashboardPreferences = [];

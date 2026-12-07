@@ -62,18 +62,43 @@ class TaxController extends Controller
         $table = $this->declarationsTable();
         if ($table) {
             try {
-                $declarations = DB::table($table)
-                    ->where('company_id', $company->id)
-                    ->orderByDesc('year')->orderByDesc('month')
-                    ->limit(60)->get()->map(fn ($d) => [
+                $query = DB::table($table)->where('company_id', $company->id);
+                $columns = Schema::getColumnListing($table);
+
+                if (in_array('year', $columns, true)) {
+                    $query->orderByDesc('year');
+                    if (in_array('month', $columns, true)) {
+                        $query->orderByDesc('month');
+                    }
+                } elseif (in_array('period', $columns, true)) {
+                    $query->orderByDesc('period');
+                } elseif (in_array('period_start', $columns, true)) {
+                    $query->orderByDesc('period_start');
+                }
+
+                $declarations = $query->limit(60)->get()->map(function ($d) {
+                    $year = $d->year ?? null;
+                    $month = $d->month ?? null;
+                    if ((! $year || ! $month) && preg_match('/^(\d{4})-(\d{2})$/', (string) ($d->period ?? ''), $matches)) {
+                        $year = (int) $matches[1];
+                        $month = (int) $matches[2];
+                    }
+
+                    return [
                         'id' => $d->id,
-                        'tax_name' => $d->tax_name ?? ($d->name ?? 'Déclaration'),
-                        'year' => $d->year ?? null,
-                        'month' => $d->month ?? null,
+                        'tax_name' => $d->tax_name ?? ($d->name ?? match ($d->type ?? null) {
+                            'vat' => 'Déclaration TVA',
+                            'tax_on_salaries' => 'Impôt sur les salaires',
+                            'corporate_income_tax' => 'Impôt sur les sociétés',
+                            default => 'Déclaration',
+                        }),
+                        'year' => $year,
+                        'month' => $month,
                         'base_amount' => (float) ($d->base_amount ?? $d->taxable_amount ?? 0),
                         'tax_amount' => (float) ($d->tax_amount ?? $d->vat_amount ?? $d->total_vat ?? $d->vat_due ?? 0),
                         'status' => $d->status ?? 'pending',
-                    ]);
+                    ];
+                });
             } catch (\Throwable $e) {}
         }
 
@@ -81,9 +106,15 @@ class TaxController extends Controller
         $deadlines = collect();
         if (Schema::hasTable('fiscal_deadlines')) {
             try {
-                $deadlines = DB::table('fiscal_deadlines')
-                    ->where('company_id', $company->id)
-                    ->orderBy('deadline_date')->limit(30)->get()->map(fn ($d) => [
+                $query = DB::table('fiscal_deadlines')->where('company_id', $company->id);
+                $deadlineColumns = Schema::getColumnListing('fiscal_deadlines');
+                if (in_array('deadline_date', $deadlineColumns, true)) {
+                    $query->orderBy('deadline_date');
+                } elseif (in_array('due_date', $deadlineColumns, true)) {
+                    $query->orderBy('due_date');
+                }
+
+                $deadlines = $query->limit(30)->get()->map(fn ($d) => [
                         'id' => $d->id,
                         'name' => $d->name,
                         'deadline_date' => $d->deadline_date ?? ($d->due_date ?? null),

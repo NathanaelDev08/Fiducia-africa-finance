@@ -54,17 +54,10 @@ class ProductionLoadTest extends Command
         ]);
         $chartId = DB::table('chart_accounts')->where('company_id', $company->id)->value('id');
 
-        $accountId = DB::table('accounts')->insertGetId([
-            'company_id' => $company->id,
-            'chart_account_id' => $chartId,
-            'number' => '999999',
-            'name' => '[CHARGE TEST] Compte',
-            'class_number' => 9,
-            'type' => 'misc',
-            'is_active' => true,
-            'created_at' => now(),
-            'updated_at' => now(),
-        ]);
+        $expenseAccountId = $this->createAccount($company->id, $chartId, '600000', '[CHARGE TEST] Charges', 6, 'expense');
+        $bankAccountId = $this->createAccount($company->id, $chartId, '521000', '[CHARGE TEST] Banque', 5, 'bank');
+        $receivableAccountId = $this->createAccount($company->id, $chartId, '411000', '[CHARGE TEST] Client', 4, 'customer');
+        $revenueAccountId = $this->createAccount($company->id, $chartId, '701000', '[CHARGE TEST] Produits', 7, 'revenue');
 
         $fiscalYearId = DB::table('fiscal_years')->insertGetId([
             'company_id' => $company->id,
@@ -120,7 +113,7 @@ class ProductionLoadTest extends Command
                     'reference' => "[CHARGE TEST] {$number}",
                     'entry_date' => '2026-12-01',
                     'description' => "[CHARGE TEST] Écriture factice {$number}",
-                    'status' => 'draft',
+                    'status' => 'validated',
                     'is_locked' => false,
                     'created_at' => now(),
                     'updated_at' => now(),
@@ -141,6 +134,7 @@ class ProductionLoadTest extends Command
                     continue;
                 }
                 $number = (int) substr($entryNumber, 3);
+                $isExpense = $number <= intdiv($rows, 2);
                 $journalEntries[] = [
                     'company_id' => $company->id,
                     'journal_id' => $journalId,
@@ -171,10 +165,14 @@ class ProductionLoadTest extends Command
                 if (! $entryId) {
                     continue;
                 }
+                $number = (int) substr($entryNumber, 3);
+                $isExpense = $number <= intdiv($rows, 2);
+                $debitAccountId = $isExpense ? $expenseAccountId : $receivableAccountId;
+                $creditAccountId = $isExpense ? $bankAccountId : $revenueAccountId;
                 $lines[] = [
                     'company_id' => $company->id,
                     'entry_id' => $entryId,
-                    'account_id' => $accountId,
+                    'account_id' => $debitAccountId,
                     'description' => '[CHARGE TEST] Débit',
                     'debit' => 1000,
                     'credit' => 0,
@@ -185,7 +183,7 @@ class ProductionLoadTest extends Command
                 $lines[] = [
                     'company_id' => $company->id,
                     'entry_id' => $entryId,
-                    'account_id' => $accountId,
+                    'account_id' => $creditAccountId,
                     'description' => '[CHARGE TEST] Crédit',
                     'debit' => 0,
                     'credit' => 1000,
@@ -197,7 +195,7 @@ class ProductionLoadTest extends Command
                 if ($journalEntryId) {
                     $journalLines[] = [
                         'journal_entry_id' => $journalEntryId,
-                        'account_id' => $accountId,
+                        'account_id' => $debitAccountId,
                         'description' => '[CHARGE TEST] Débit',
                         'debit' => 1000,
                         'credit' => 0,
@@ -206,7 +204,7 @@ class ProductionLoadTest extends Command
                     ];
                     $journalLines[] = [
                         'journal_entry_id' => $journalEntryId,
-                        'account_id' => $accountId,
+                        'account_id' => $creditAccountId,
                         'description' => '[CHARGE TEST] Crédit',
                         'debit' => 0,
                         'credit' => 1000,
@@ -291,5 +289,43 @@ class ProductionLoadTest extends Command
         }
 
         return self::SUCCESS;
+    }
+
+    private function createAccount(
+        int $companyId,
+        int $chartId,
+        string $number,
+        string $name,
+        int $classNumber,
+        string $type
+    ): int {
+        $existingId = DB::table('accounts')
+            ->where('company_id', $companyId)
+            ->where('chart_account_id', $chartId)
+            ->where('number', $number)
+            ->value('id');
+
+        if ($existingId) {
+            return (int) $existingId;
+        }
+
+        return DB::table('accounts')->insertGetId([
+            'company_id' => $companyId,
+            'chart_account_id' => $chartId,
+            'number' => $number,
+            'name' => $name,
+            'class_number' => $classNumber,
+            'type' => $type,
+            'is_active' => true,
+            'is_reconcilable' => $classNumber === 4,
+            'is_bank_account' => $classNumber === 5,
+            'is_cash_account' => false,
+            'is_auxiliary' => false,
+            'is_tax_account' => false,
+            'opening_balance' => 0,
+            'sort_order' => $classNumber,
+            'created_at' => now(),
+            'updated_at' => now(),
+        ]);
     }
 }
