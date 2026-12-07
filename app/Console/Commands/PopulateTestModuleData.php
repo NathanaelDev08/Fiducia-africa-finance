@@ -18,6 +18,7 @@ class PopulateTestModuleData extends Command
     protected $description = 'Populate the isolated test company with sample data for business modules';
 
     private int $companyId;
+    private array $columnCache = [];
 
     public function handle(): int
     {
@@ -88,10 +89,7 @@ class PopulateTestModuleData extends Command
             ['001', 'Awa', 'Koné', 650000],
             ['002', 'Moussa', 'Traoré', 720000],
         ] as [$suffix, $firstName, $lastName, $salary]) {
-            $employeeId = $this->insertOnce('employees', [
-                'company_id' => $this->companyId,
-                'matricule' => $this->code("EMP-{$suffix}"),
-            ], [
+            $employeeValues = [
                 'first_name' => $firstName,
                 'last_name' => $lastName,
                 'email' => "demo-{$this->companyId}-{$suffix}@example.invalid",
@@ -99,11 +97,23 @@ class PopulateTestModuleData extends Command
                 'hire_date' => now()->subMonths(8)->toDateString(),
                 'department_id' => $departmentId,
                 'position_id' => $positionId,
+                'professional_category' => 'Employé',
+                'cnps_number' => $this->code("CNPS-{$suffix}"),
+                'bank_name' => 'Banque de démonstration',
+                'bank_account' => '0000000000',
                 'status' => 'active',
                 'base_salary' => $salary,
                 'salary' => $salary,
                 'payment_method' => 'bank',
-            ]);
+            ];
+            $employeeId = $this->insertOnce('employees', [
+                'company_id' => $this->companyId,
+                'matricule' => $this->code("EMP-{$suffix}"),
+            ], $employeeValues);
+            $this->updateDemoRow('employees', [
+                'id' => $employeeId,
+                'company_id' => $this->companyId,
+            ], $employeeValues);
 
             $employees[] = ['id' => $employeeId, 'salary' => $salary, 'suffix' => $suffix];
 
@@ -147,7 +157,7 @@ class PopulateTestModuleData extends Command
             'notes' => '[DÉMO] Données fictives de démonstration',
         ]);
 
-        $basePayItemId = $this->insertOnce('pay_items', [
+        $this->insertOnce('pay_items', [
             'company_id' => $this->companyId,
             'code' => $this->code('PAY-BASE'),
         ], [
@@ -161,6 +171,43 @@ class PopulateTestModuleData extends Command
             'display_order' => 1,
             'is_active' => true,
         ]);
+        $transportPayItemId = $this->insertOnce('pay_items', [
+            'company_id' => $this->companyId,
+            'code' => $this->code('PAY-TRANSPORT'),
+        ], [
+            'name' => '[DÉMO] Prime de transport',
+            'type' => 'earning',
+            'calculation_method' => 'fixed',
+            'base_type' => 'custom',
+            'is_taxable' => true,
+            'is_subject_to_contributions' => true,
+            'is_visible_on_payslip' => true,
+            'display_order' => 2,
+            'is_active' => true,
+        ]);
+        $payslipPayItems = [
+            ['code' => 'PAY-CNPS-EMP', 'name' => '[DÉMO] Cotisation CNPS salariale', 'type' => 'employee_contribution', 'rate' => 4.25, 'order' => 10],
+            ['code' => 'PAY-ITS', 'name' => '[DÉMO] Impôt sur salaire', 'type' => 'tax', 'rate' => 5, 'order' => 20],
+            ['code' => 'PAY-CNPS-ER', 'name' => '[DÉMO] Cotisation CNPS patronale', 'type' => 'employer_contribution', 'rate' => 7.7, 'order' => 30],
+            ['code' => 'PAY-AT', 'name' => '[DÉMO] Accidents du travail', 'type' => 'employer_contribution', 'rate' => 2, 'order' => 31],
+        ];
+        foreach ($payslipPayItems as &$item) {
+            $item['id'] = $this->insertOnce('pay_items', [
+                'company_id' => $this->companyId,
+                'code' => $this->code($item['code']),
+            ], [
+                'name' => $item['name'],
+                'type' => $item['type'],
+                'calculation_method' => 'percentage_base',
+                'base_type' => 'base_salary',
+                'is_taxable' => false,
+                'is_subject_to_contributions' => false,
+                'is_visible_on_payslip' => true,
+                'display_order' => $item['order'],
+                'is_active' => true,
+            ]);
+        }
+        unset($item);
 
         $contributionId = $this->insertOnce('social_contributions', [
             'code' => $this->code('CNPS'),
@@ -181,12 +228,14 @@ class PopulateTestModuleData extends Command
 
         foreach ($employees as $employee) {
             $gross = $employee['salary'] + 60000;
-            $deductions = (int) round($gross * 0.0925);
+            $employeeCnps = (int) round($gross * 0.0425);
+            $incomeTax = (int) round($gross * 0.05);
+            $deductions = $employeeCnps + $incomeTax;
+            $employerCnps = (int) round($gross * 0.077);
+            $workAccident = (int) round($gross * 0.02);
+            $employerContributions = $employerCnps + $workAccident;
             $net = $gross - $deductions;
-            $payslipId = $this->insertOnce('payslips', [
-                'pay_run_id' => $payRunId,
-                'employee_id' => $employee['id'],
-            ], [
+            $payslipValues = [
                 'company_id' => $this->companyId,
                 'status' => 'calculated',
                 'period_start' => $start,
@@ -196,21 +245,73 @@ class PopulateTestModuleData extends Command
                 'total_earnings' => $gross,
                 'total_deductions' => $deductions,
                 'net_salary' => $net,
-                'employer_contributions' => (int) round($gross * 0.097),
-            ]);
+                'employer_contributions' => $employerContributions,
+                'taxable_income' => $gross - $employeeCnps,
+                'income_tax' => $incomeTax,
+            ];
+            $payslipId = $this->insertOnce('payslips', [
+                'pay_run_id' => $payRunId,
+                'employee_id' => $employee['id'],
+            ], $payslipValues);
+            $this->updateDemoRow('payslips', [
+                'id' => $payslipId,
+                'company_id' => $this->companyId,
+            ], $payslipValues);
 
-            $this->insertOnce('payslip_items', [
+            $legacyBaseLine = DB::table('payslip_items')
+                ->where('payslip_id', $payslipId)
+                ->where('name', '[DÉMO] Salaire de base')
+                ->first();
+            if ($legacyBaseLine) {
+                DB::table('payslip_items')
+                    ->where('id', $legacyBaseLine->id)
+                    ->where('payslip_id', $payslipId)
+                    ->update([
+                        'pay_item_id' => $transportPayItemId,
+                        'name' => '[DÉMO] Prime de transport',
+                        'updated_at' => now(),
+                    ]);
+            }
+
+            $transportLineIdentity = [
                 'payslip_id' => $payslipId,
-                'name' => '[DÉMO] Salaire de base',
-            ], [
-                'pay_item_id' => $basePayItemId,
+                'name' => '[DÉMO] Prime de transport',
+            ];
+            $transportLineValues = [
+                'pay_item_id' => $transportPayItemId,
                 'type' => 'earning',
-                'base_amount' => $employee['salary'],
-                'rate' => 100,
-                'amount' => $employee['salary'],
+                'base_amount' => 60000,
+                'rate' => null,
+                'amount' => 60000,
                 'is_earning' => true,
-                'display_order' => 1,
-            ]);
+                'display_order' => 2,
+            ];
+            $this->insertOnce('payslip_items', $transportLineIdentity, $transportLineValues);
+            $this->updateDemoRow('payslip_items', $transportLineIdentity, $transportLineValues);
+
+            foreach ($payslipPayItems as $item) {
+                $amount = match ($item['code']) {
+                    'PAY-CNPS-EMP' => $employeeCnps,
+                    'PAY-ITS' => $incomeTax,
+                    'PAY-CNPS-ER' => $employerCnps,
+                    'PAY-AT' => $workAccident,
+                };
+                $lineIdentity = [
+                    'payslip_id' => $payslipId,
+                    'name' => $item['name'],
+                ];
+                $lineValues = [
+                    'pay_item_id' => $item['id'],
+                    'type' => $item['type'],
+                    'base_amount' => $gross,
+                    'rate' => $item['rate'],
+                    'amount' => $amount,
+                    'is_earning' => false,
+                    'display_order' => $item['order'],
+                ];
+                $this->insertOnce('payslip_items', $lineIdentity, $lineValues);
+                $this->updateDemoRow('payslip_items', $lineIdentity, $lineValues);
+            }
         }
     }
 
@@ -651,11 +752,7 @@ class PopulateTestModuleData extends Command
 
     private function insertOnce(string $table, array $identity, array $values): int
     {
-        if (! Schema::hasTable($table)) {
-            throw new RuntimeException("Required demo module table [{$table}] is missing.");
-        }
-
-        $columns = Schema::getColumnListing($table);
+        $columns = $this->columns($table);
         foreach (array_keys($identity) as $column) {
             if (! in_array($column, $columns, true)) {
                 throw new RuntimeException("Identity column [{$table}.{$column}] is missing.");
@@ -676,6 +773,30 @@ class PopulateTestModuleData extends Command
         }
 
         return (int) DB::table($table)->insertGetId($row);
+    }
+
+    private function updateDemoRow(string $table, array $identity, array $values): void
+    {
+        $columns = $this->columns($table);
+        $row = array_intersect_key($values, array_flip($columns));
+        if (in_array('updated_at', $columns, true)) {
+            $row['updated_at'] = now();
+        }
+
+        DB::table($table)->where($identity)->update($row);
+    }
+
+    private function columns(string $table): array
+    {
+        if (! array_key_exists($table, $this->columnCache)) {
+            if (! Schema::hasTable($table)) {
+                throw new RuntimeException("Required demo module table [{$table}] is missing.");
+            }
+
+            $this->columnCache[$table] = Schema::getColumnListing($table);
+        }
+
+        return $this->columnCache[$table];
     }
 
     private function code(string $value): string

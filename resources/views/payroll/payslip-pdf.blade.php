@@ -21,8 +21,8 @@
             background: #fff;
             color: #1a1a1a;
             font-family: Helvetica, Arial, sans-serif;
-            line-height: 1.3;
-            font-size: 9px;
+            line-height: 1.4;
+            font-size: 10px;
         }
 
         table { width: 100%; border-collapse: collapse; table-layout: fixed; }
@@ -38,57 +38,57 @@
         .top-header td { vertical-align: top; }
         .brand-name { font-size: 20px; font-weight: bold; color: #0f6d5c; }
         .brand-name .accent { color: #1a1a1a; }
-        .brand-lines { font-size: 7.5px; color: #444; margin-top: 3px; line-height: 1.5; }
+        .brand-lines { font-size: 8.5px; color: #444; margin-top: 4px; line-height: 1.55; }
         .doc-title-block { text-align: right; }
         .doc-title { font-size: 18px; font-weight: bold; color: #0f6d5c; letter-spacing: 0.5px; }
-        .doc-meta { font-size: 8px; color: #333; margin-top: 4px; line-height: 1.6; }
+        .doc-meta { font-size: 9px; color: #333; margin-top: 5px; line-height: 1.65; }
         .doc-meta strong { color: #000; }
 
         .separator {
             border-top: 2px solid #0f6d5c;
-            margin: 6px 0 8px 0;
+            margin: 8px 0 10px 0;
         }
 
         /* ===== Boîtes d'information (3 colonnes) ===== */
         .info-grid td {
             border: 1px solid #cfd8d6;
             border-radius: 3px;
-            padding: 6px 7px;
+            padding: 8px 9px;
             width: 33.33%;
         }
         .info-grid td + td { border-left: 1px solid #cfd8d6; }
-        .info-title { font-size: 7px; font-weight: bold; color: #0f6d5c; letter-spacing: 0.5px; margin-bottom: 3px; }
-        .info-name { font-size: 10px; font-weight: bold; margin-bottom: 1px; }
-        .info-line { font-size: 8px; color: #333; margin-top: 2px; }
+        .info-title { font-size: 8px; font-weight: bold; color: #0f6d5c; letter-spacing: 0.5px; margin-bottom: 4px; }
+        .info-name { font-size: 11px; font-weight: bold; margin-bottom: 2px; }
+        .info-line { font-size: 9px; color: #333; margin-top: 3px; }
 
-        .grid-spacer { height: 6px; }
+        .grid-spacer { height: 8px; }
 
         /* ===== Ligne de compteurs (congés / heures) ===== */
         .stats-row td {
             border: 1px solid #cfd8d6;
             border-top: none;
-            padding: 5px 4px;
+            padding: 7px 5px;
             text-align: center;
             width: 20%;
         }
         .stats-row td + td { border-left: 1px solid #cfd8d6; }
-        .stat-value { font-size: 11px; font-weight: bold; color: #0f6d5c; }
-        .stat-label { font-size: 6.5px; color: #555; margin-top: 1px; }
+        .stat-value { font-size: 12px; font-weight: bold; color: #0f6d5c; }
+        .stat-label { font-size: 7.5px; color: #555; margin-top: 2px; }
 
         /* ===== Tableau des rubriques ===== */
-        .rubriques { margin-top: 8px; }
+        .rubriques { margin-top: 10px; }
         .rubriques th {
             background: #0f6d5c;
             color: #fff;
-            font-size: 6.8px;
+            font-size: 7.5px;
             font-weight: bold;
             text-transform: uppercase;
-            padding: 4px 4px;
+            padding: 6px 5px;
             border: 1px solid #0f6d5c;
         }
         .rubriques td {
-            font-size: 8px;
-            padding: 3px 4px;
+            font-size: 9px;
+            padding: 5px;
             border-bottom: 1px solid #e3e8e7;
             border-left: 1px solid #e3e8e7;
             border-right: 1px solid #e3e8e7;
@@ -108,19 +108,19 @@
 
         /* ===== Totaux / Net à payer ===== */
         .totals-block { margin-top: 6px; }
-        .totals-block td { padding: 3px 4px; font-size: 8.5px; }
+        .totals-block td { padding: 4px 5px; font-size: 9.5px; }
         .totals-block .label { width: 80%; }
         .totals-block .amt { width: 20%; text-align: right; font-weight: bold; }
         .net-row td {
             background: #0f6d5c;
             color: #fff;
-            font-size: 11px;
+            font-size: 12px;
             font-weight: bold;
-            padding: 6px 5px;
+            padding: 8px 6px;
         }
 
         .arrete {
-            font-size: 8px;
+            font-size: 9px;
             font-style: italic;
             margin: 6px 0 8px 0;
             color: #222;
@@ -130,7 +130,7 @@
         .cumules th {
             background: #0f6d5c;
             color: #fff;
-            font-size: 6.8px;
+            font-size: 7.5px;
             font-weight: bold;
             text-transform: uppercase;
             padding: 4px;
@@ -139,22 +139,22 @@
         }
         .cumules th:first-child { text-align: left; }
         .cumules td {
-            font-size: 8px;
-            padding: 4px;
+            font-size: 9px;
+            padding: 5px;
             border-bottom: 1px solid #e3e8e7;
             text-align: right;
         }
         .cumules td:first-child { text-align: left; font-weight: bold; }
 
         /* ===== Signatures ===== */
-        .signatures { margin-top: 12px; }
+        .signatures { margin-top: 16px; }
         .sig-box {
             border: 1px dashed #999;
             border-radius: 3px;
-            height: 60px;
+            height: 72px;
             width: 48%;
             padding: 6px;
-            font-size: 8px;
+            font-size: 9px;
             color: #555;
             text-align: center;
             vertical-align: middle;
@@ -163,7 +163,7 @@
 
         /* ===== Pied de page ===== */
         .footer-note {
-            font-size: 6.5px;
+            font-size: 7.5px;
             color: #666;
             text-align: center;
             margin-top: 10px;
@@ -176,13 +176,15 @@
 @php
     $fmt = fn ($v) => number_format((float) $v, 0, ',', ' ');
     $fmtRate = fn ($v) => $v === null ? '' : number_format((float) $v, 2, ',', ' ');
+    $fmtDays = fn ($v) => rtrim(rtrim(number_format((float) $v, 3, ',', ' '), '0'), ',');
     $fdate = fn ($d) => $d ? \Carbon\Carbon::parse($d)->format('d/m/y') : '—';
     $currency = $company->currency ?? 'XOF';
     $currencyLabel = $currency === 'XOF' ? 'FCFA' : $currency;
 
-    $civility = [
+    $civilities = [
         'single' => 'Célibataire', 'married' => 'Marié(e)', 'divorced' => 'Divorcé(e)', 'widowed' => 'Veuf(ve)',
-    ][$employee->marital_status] ?? null;
+    ];
+    $civility = $civilities[$employee->marital_status ?? ''] ?? null;
 
     $seniorityLabel = $seniority ? "{$seniority['years']} an(s) et {$seniority['months']} mois" : '—';
     $ccn = $employee->collective_agreement ?: 'CCN Côte d\'Ivoire du 20/07/1977';
@@ -220,7 +222,7 @@
             <div class="info-line">{{ $employee->address ?: '—' }}</div>
             <div class="info-line">Matricule : {{ $employee->matricule ?? '—' }} &middot; N° SS : {{ $employee->cnps_number ?? '—' }}</div>
             <div class="info-line">
-                @if($employee->birth_date) Né(e) le {{ $employee->birth_date->format('d F Y') }} &middot; @endif
+                @if($employee->birth_date) Né(e) le {{ $employee->birth_date->format('d/m/Y') }} &middot; @endif
                 {{ $civility ?? '—' }}{{ $employee->dependents_count ? ', ' . $employee->dependents_count . ' enfant(s)' : '' }}
             </div>
         </td>
@@ -234,7 +236,7 @@
         <td>
             <div class="info-title">CONTRAT &amp; TEMPS</div>
             <div class="info-name">{{ $contract?->contractType?->name ?? '—' }} &mdash; {{ $ccn }}</div>
-            <div class="info-line">Embauche : {{ $employee->hire_date ? $employee->hire_date->format('d M. Y') : '—' }}</div>
+            <div class="info-line">Embauche : {{ $employee->hire_date ? $employee->hire_date->format('d/m/Y') : '—' }}</div>
             <div class="info-line">Ancienneté : {{ $seniorityLabel }}</div>
             <div class="info-line">Horaire mensuel : <strong>{{ number_format($monthlyHours, 3, ',', ' ') }} h</strong> &middot; Banque : {{ $employee->bank_name ?: '—' }}</div>
         </td>
@@ -244,16 +246,16 @@
 <table class="stats-row">
     <tr>
         <td>
-            <div class="stat-value">{{ number_format($leaveAccrualRate, 3, ',', ' ') }}</div>
-            <div class="stat-label">Congés acquis (mois)</div>
+            <div class="stat-value">{{ $fmtDays($leaveAccrualRate) }} j</div>
+            <div class="stat-label">Acquisition / mois</div>
         </td>
         <td>
-            <div class="stat-value">{{ number_format($leaveRemaining, 3, ',', ' ') }}</div>
-            <div class="stat-label">Reste à prendre</div>
+            <div class="stat-value">{{ $fmtDays($leaveRemaining) }} j</div>
+            <div class="stat-label">Solde de congés</div>
         </td>
         <td>
-            <div class="stat-value">{{ number_format($leaveTakenThisYear, 3, ',', ' ') }}</div>
-            <div class="stat-label">Pris (année)</div>
+            <div class="stat-value">{{ $fmtDays($leaveTakenThisYear) }} {{ (float) $leaveTakenThisYear === 0.0 ? 'jour' : 'j' }}</div>
+            <div class="stat-label">Congés pris (année)</div>
         </td>
         <td>
             <div class="stat-value">{{ number_format($monthlyHours, 0, ',', ' ') }}</div>
@@ -273,12 +275,17 @@
 
     $rows = [];
     $n = 100;
+    $hasBaseSalaryItem = $earnings->contains(
+        fn ($item) => $item->payItem?->base_type === 'base_salary'
+            || (
+                (float) $item->amount === (float) $payslip->base_salary
+                && str_contains(mb_strtolower($item->name), 'salaire de base')
+            )
+    );
 
-    // Le salaire de base n'est pas une PayslipItem (colonne dédiée sur le bulletin) :
-    // on l'ajoute en première ligne pour reproduire l'ordre habituel d'un bulletin.
-    if ((float) $payslip->base_salary > 0) {
+    if ((float) $payslip->base_salary > 0 && ! $hasBaseSalaryItem) {
         $rows[] = [
-            'n' => $n, 'label' => 'Salaire de base', 'rate' => null, 'base' => null,
+            'n' => $n, 'label' => 'Salaire de base', 'rate' => 100, 'base' => $payslip->base_salary,
             'gain' => $payslip->base_salary, 'retenue' => null, 'tauxPat' => null, 'retenuePat' => null,
         ];
         $n += 10;
@@ -286,7 +293,8 @@
 
     foreach ($earnings as $item) {
         $rows[] = [
-            'n' => $n, 'label' => $item->name, 'rate' => $item->rate, 'base' => $item->base_amount,
+            'n' => $n, 'label' => $item->name, 'rate' => $item->rate,
+            'base' => $item->rate !== null ? $item->base_amount : null,
             'gain' => $item->amount, 'retenue' => null, 'tauxPat' => null, 'retenuePat' => null,
         ];
         $n += 10;
@@ -302,7 +310,7 @@
     $n = 670;
     foreach ($employerLines as $item) {
         $rows[] = [
-            'n' => $n, 'label' => $item->name, 'rate' => $item->rate, 'base' => $item->base_amount,
+            'n' => $n, 'label' => $item->name, 'rate' => null, 'base' => $item->base_amount,
             'gain' => null, 'retenue' => null, 'tauxPat' => $item->rate, 'retenuePat' => $item->amount,
         ];
         $n++;
@@ -327,7 +335,7 @@
             <tr>
                 <td class="col-num">{{ $row['n'] }}</td>
                 <td class="col-label">{{ $row['label'] }}</td>
-                <td class="col-base right">{{ $row['rate'] !== null ? $fmt($row['base']) : '' }}</td>
+                <td class="col-base right">{{ $row['base'] !== null ? $fmt($row['base']) : '' }}</td>
                 <td class="col-taux right">{{ $row['rate'] !== null ? $fmtRate($row['rate']) : '' }}</td>
                 <td class="col-amt right">{{ $row['gain'] !== null ? $fmt($row['gain']) : '' }}</td>
                 <td class="col-amt right">{{ $row['retenue'] !== null ? $fmt($row['retenue']) : '' }}</td>
