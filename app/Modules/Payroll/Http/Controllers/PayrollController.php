@@ -300,32 +300,40 @@ class PayrollController extends Controller
     {
         $payslip->load([
             'company',
-            'employee.department',
             'employee.position',
             'employee.contracts.contractType',
+            'employee.children',
             'payRun',
             'items.payItem',
         ]);
 
         $employee = $payslip->employee;
+        $company = $payslip->company;
         $payRun = $payslip->payRun;
         $periodEnd = $payRun?->period_end ?? now();
+        $companyLogo = null;
+        $publicRoot = realpath(public_path());
+        $logoPath = $company?->logo_path ? realpath(public_path($company->logo_path)) : false;
+        if ($publicRoot && $logoPath && is_file($logoPath)
+            && str_starts_with($logoPath, $publicRoot . DIRECTORY_SEPARATOR)) {
+            $logoMime = mime_content_type($logoPath);
+            if (in_array($logoMime, ['image/jpeg', 'image/png'], true)) {
+                $companyLogo = 'data:' . $logoMime . ';base64,' . base64_encode(file_get_contents($logoPath));
+            }
+        }
 
         $contract = $employee->contracts
             ->sortByDesc('start_date')
             ->first(fn ($c) => $c->status === 'active' && $c->start_date <= $periodEnd)
             ?? $employee->contracts->sortByDesc('start_date')->first();
 
-        // Ancienneté (années + mois complets) depuis la date d'embauche.
+        // Utiliser la date d'ancienneté déclarée, sinon la date d'embauche.
         $seniority = null;
-        if ($employee->hire_date) {
-            $diff = $employee->hire_date->diff($periodEnd);
+        $seniorityDate = $employee->seniority_date ?? $employee->hire_date;
+        if ($seniorityDate) {
+            $diff = $seniorityDate->diff($periodEnd);
             $seniority = ['years' => $diff->y, 'months' => $diff->m];
         }
-
-        // Horaire mensuel dérivé des heures hebdomadaires du contrat (base légale : 52/12).
-        $weeklyHours = (float) ($contract->working_hours_per_week ?? 40);
-        $monthlyHours = round($weeklyHours * 52 / 12, 3);
 
         // Heures supplémentaires du mois : quantité des variables de paie liées à un
         // rubrique "heures sup." (ex. code HS_25) pour cette période.
@@ -338,7 +346,7 @@ class PayrollController extends Controller
         // Le solde se reconstitue chaque année civile (pas depuis l'embauche, sinon il grossirait
         // indéfiniment) : acquis = 2,5 j x mois travaillés depuis le 1er janvier (ou l'embauche si
         // plus récente), pris (année) = jours de congé annuel approuvés sur cette même année civile.
-        $leaveAccrualRate = 2.5;
+        $leaveAccrualRate = Employee::ACCRUAL_DAYS_PER_MONTH;
         $year = \Carbon\Carbon::parse($periodEnd)->year;
         $yearStart = \Carbon\Carbon::createFromDate($year, 1, 1);
         $accrualStart = ($employee->hire_date && $employee->hire_date->gt($yearStart)) ? $employee->hire_date : $yearStart;
@@ -351,45 +359,20 @@ class PayrollController extends Controller
             ->sum('days_count');
         $leaveRemaining = max(0, round($leaveAccrued - $leaveTakenThisYear, 3));
 
-        // Cumuls "Période" (ce bulletin) et "Année" (tous les bulletins de l'employé
-        // sur l'année civile de la paie, jusqu'à ce bulletin inclus).
-        $cumulPeriode = [
-            'brut' => (float) $payslip->gross_salary,
-            'net_imposable' => (float) ($payslip->taxable_income ?? 0),
-            'charges_sal' => (float) $payslip->total_deductions,
-            'charges_pat' => (float) $payslip->employer_contributions,
-            'heures' => $monthlyHours,
-            'hs' => $overtimeHours,
-        ];
-
-        $payslipsYear = Payslip::where('employee_id', $employee->id)
-            ->whereHas('payRun', fn ($q) => $q->whereYear('period_end', $year))
-            ->where('period_end', '<=', $periodEnd)
-            ->get();
-
-        $cumulAnnee = [
-            'brut' => (float) $payslipsYear->sum('gross_salary'),
-            'net_imposable' => (float) $payslipsYear->sum('taxable_income'),
-            'charges_sal' => (float) $payslipsYear->sum('total_deductions'),
-            'charges_pat' => (float) $payslipsYear->sum('employer_contributions'),
-            'heures' => round($monthlyHours * max(1, $payslipsYear->count()), 3),
-            'hs' => 0.0, // pas de suivi historique des heures sup. au-delà du mois courant
-        ];
-
         return [
             'payslip' => $payslip,
             'employee' => $employee,
-            'company' => $payslip->company,
+            'company' => $company,
+            'companyLogo' => $companyLogo,
             'payRun' => $payRun,
             'contract' => $contract,
             'seniority' => $seniority,
-            'monthlyHours' => $monthlyHours,
+            'taxParts' => $employee->taxParts(),
             'overtimeHours' => $overtimeHours,
             'leaveAccrualRate' => $leaveAccrualRate,
+            'leaveAccrued' => $leaveAccrued,
             'leaveRemaining' => $leaveRemaining,
             'leaveTakenThisYear' => $leaveTakenThisYear,
-            'cumulPeriode' => $cumulPeriode,
-            'cumulAnnee' => $cumulAnnee,
         ];
     }
     /** Suppression d'un bulletin */

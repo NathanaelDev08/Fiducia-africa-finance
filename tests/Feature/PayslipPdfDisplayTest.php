@@ -11,13 +11,25 @@ use Tests\TestCase;
 
 class PayslipPdfDisplayTest extends TestCase
 {
-    public function test_demo_transport_is_listed_once_and_leave_days_use_readable_decimals(): void
+    public function test_demo_payslip_uses_contract_salary_split_and_shows_leave_and_totals(): void
     {
         $html = $this->renderPayslip('custom', '[DÉMO] Prime de transport', 60000, null);
 
-        $this->assertSame(1, substr_count($html, 'Salaire de base'));
+        $this->assertStringContainsString('Salaire catégoriel', $html);
+        $this->assertStringContainsString('Sursalaire', $html);
+        $this->assertSame(1, substr_count($html, 'Salaire catégoriel'));
         $this->assertStringContainsString('[DÉMO] Prime de transport', $html);
+        $this->assertStringContainsString('N° CNPS salarié', $html);
+        $this->assertStringContainsString('Mode de règlement', $html);
+        $this->assertStringContainsString('Montant', $html);
+        $this->assertStringContainsString('Retenues salariales', $html);
+        $this->assertStringContainsString('Charges patronales (employeur)', $html);
+        $this->assertStringContainsString('[DÉMO] Cotisation CNPS patronale', $html);
+        $this->assertStringContainsString('[DÉMO] Accidents du travail', $html);
+        $this->assertStringContainsString('Gains non imposables', $html);
         $this->assertStringContainsString('780 000', $html);
+        $this->assertStringContainsString('60 060', $html);
+        $this->assertStringContainsString('15 600', $html);
         $this->assertStringContainsString('707 850 FCFA', $html);
         $this->assertStringContainsString('2,5 j', $html);
         $this->assertStringContainsString('0 jour', $html);
@@ -29,10 +41,26 @@ class PayslipPdfDisplayTest extends TestCase
         $html = $this->renderPayslip('base_salary', 'Salaire de base', 720000, 100);
 
         $this->assertSame(1, substr_count($html, 'Salaire de base'));
+        $this->assertStringNotContainsString('Salaire catégoriel', $html);
     }
 
-    private function renderPayslip(string $baseType, string $itemName, float $amount, ?float $rate): string
+    public function test_contract_salary_split_is_not_used_when_it_does_not_match_the_calculated_base(): void
     {
+        $html = $this->renderPayslip('custom', '[DÉMO] Prime de transport', 60000, null, 700000, 1000);
+
+        $this->assertStringContainsString('Salaire de base', $html);
+        $this->assertStringNotContainsString('Salaire catégoriel', $html);
+        $this->assertStringNotContainsString('Sursalaire', $html);
+    }
+
+    private function renderPayslip(
+        string $baseType,
+        string $itemName,
+        float $amount,
+        ?float $rate,
+        float $categorySalary = 650000,
+        float $sursalaire = 70000,
+    ): string {
         $item = new PayslipItem([
             'name' => $itemName,
             'type' => 'earning',
@@ -42,22 +70,65 @@ class PayslipPdfDisplayTest extends TestCase
             'is_earning' => true,
             'display_order' => 1,
         ]);
-        $item->setRelation('payItem', new PayItem(['base_type' => $baseType]));
+        $item->setRelation('payItem', new PayItem([
+            'base_type' => $baseType,
+            'is_taxable' => true,
+        ]));
 
         $payslip = new Payslip([
             'base_salary' => 720000,
             'gross_salary' => 780000,
             'total_deductions' => 72150,
+            'taxable_income' => 746850,
             'employer_contributions' => 75660,
             'net_salary' => 707850,
         ]);
-        $payslip->setRelation('items', collect([$item]));
+        $deductions = collect([
+            new PayslipItem([
+                'name' => '[DÉMO] Cotisation CNPS salariale',
+                'type' => 'employee_contribution',
+                'base_amount' => 780000,
+                'rate' => 4.25,
+                'amount' => 33150,
+                'display_order' => 90,
+            ]),
+            new PayslipItem([
+                'name' => '[DÉMO] Impôt sur salaire',
+                'type' => 'tax',
+                'base_amount' => 780000,
+                'rate' => 5,
+                'amount' => 39000,
+                'display_order' => 95,
+            ]),
+        ]);
+        $employerContributions = collect([
+            new PayslipItem([
+                'name' => '[DÉMO] Cotisation CNPS patronale',
+                'type' => 'employer_contribution',
+                'base_amount' => 780000,
+                'rate' => 7.7,
+                'amount' => 60060,
+                'display_order' => 101,
+            ]),
+            new PayslipItem([
+                'name' => '[DÉMO] Accidents du travail',
+                'type' => 'employer_contribution',
+                'base_amount' => 780000,
+                'rate' => 2,
+                'amount' => 15600,
+                'display_order' => 102,
+            ]),
+        ]);
+        $payslip->setRelation('items', collect([$item])->concat($deductions)->concat($employerContributions));
 
         $employee = new Employee([
             'first_name' => 'Moussa',
             'last_name' => 'Traoré',
             'matricule' => 'DEMO-3-EMP-002',
             'hire_date' => Carbon::parse('2026-04-07'),
+            'marital_status' => 'single',
+            'cnps_number' => 'DEMO-3-CNPS-002',
+            'professional_category' => 'Employé',
             'payment_method' => 'bank',
             'dependents_count' => 0,
         ]);
@@ -70,10 +141,12 @@ class PayslipPdfDisplayTest extends TestCase
                 'short_name' => 'CHARGE TEST',
                 'currency' => 'XOF',
                 'address' => null,
+                'phone' => null,
                 'rccm' => null,
                 'ncc' => null,
                 'social_id' => null,
             ],
+            'companyLogo' => null,
             'employee' => $employee,
             'payRun' => (object) [
                 'period_start' => '2026-12-01',
@@ -83,29 +156,16 @@ class PayslipPdfDisplayTest extends TestCase
             'contract' => (object) [
                 'contractType' => (object) ['name' => 'CDI'],
                 'working_hours_per_week' => 40,
+                'salaire_categoriel' => $categorySalary,
+                'sursalaire' => $sursalaire,
             ],
             'seniority' => ['years' => 0, 'months' => 8],
-            'monthlyHours' => 173.333,
+            'taxParts' => 1.0,
             'overtimeHours' => 0,
             'leaveAccrualRate' => 2.5,
+            'leaveAccrued' => 22.5,
             'leaveRemaining' => 22.5,
             'leaveTakenThisYear' => 0,
-            'cumulPeriode' => [
-                'brut' => 780000,
-                'net_imposable' => 746850,
-                'charges_sal' => 72150,
-                'charges_pat' => 75660,
-                'heures' => 173.333,
-                'hs' => 0,
-            ],
-            'cumulAnnee' => [
-                'brut' => 780000,
-                'net_imposable' => 746850,
-                'charges_sal' => 72150,
-                'charges_pat' => 75660,
-                'heures' => 173.333,
-                'hs' => 0,
-            ],
             'payslip' => $payslip,
         ])->render();
     }
