@@ -12,4 +12,4 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - name: Ping the health endpoint
-        run: curl -fsS --max-time 30 https://fiducia-erp.onrender.com/up
+        run: curl -fsS --retry 3 --retry-all-errors --retry-delay 5 --max-time 120 https://fiducia-erp.onrender.com/up
