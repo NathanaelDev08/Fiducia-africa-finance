@@ -123,6 +123,7 @@ function EcrituresTab({paginator}:{paginator:EntryPaginator}){
     ):(
     <KanbanBoard
       data={data}
+      layout="grid"
       rowKey={(e)=>e.id}
       groupBy={(e)=>e.status}
       columns={[

@@ -13,10 +13,11 @@ interface Props<T = any> {
     renderCard: (row: T) => ReactNode;
     rowKey?: (row: T) => string | number;
     emptyMessage?: string;
+    layout?: 'kanban' | 'grid';
 }
 
 export function KanbanBoard<T = any>({
-    data, columns, groupBy, renderCard, rowKey, emptyMessage = 'Aucune donnée',
+    data, columns, groupBy, renderCard, rowKey, emptyMessage = 'Aucune donnée', layout = 'kanban',
 }: Props<T>) {
     if (data.length === 0) {
         return <div className="p-8 text-center text-gray-400 border border-dashed border-gray-300 dark:border-gray-600 rounded-lg">{emptyMessage}</div>;
@@ -26,6 +27,30 @@ export function KanbanBoard<T = any>({
         ...col,
         items: data.filter((row) => groupBy(row) === col.key),
     }));
+
+    if (layout === 'grid') {
+        return (
+            <div className="space-y-5">
+                {grouped.map((col) => (
+                    <section key={col.key} className="overflow-hidden rounded-lg border border-gray-200 bg-white dark:border-gray-700 dark:bg-gray-900">
+                        <div className={`flex items-center justify-between px-4 py-3 text-sm font-semibold ${col.colorClass ?? 'bg-gray-100 text-gray-700 dark:bg-gray-700 dark:text-gray-200'}`}>
+                            <span>{col.label}</span>
+                            <span className="rounded-full bg-white/60 px-2 py-0.5 text-xs dark:bg-black/20">{col.items.length}</span>
+                        </div>
+                        <div className="grid grid-cols-1 gap-3 bg-gray-50/50 p-3 sm:grid-cols-2 xl:grid-cols-3 dark:bg-gray-900/30">
+                            {col.items.length === 0
+                                ? <div className="py-3 text-center text-xs text-gray-400 sm:col-span-2 xl:col-span-3">—</div>
+                                : col.items.map((row, idx) => (
+                                    <div key={rowKey ? rowKey(row) : idx} className="min-w-0 [&>*]:h-full">
+                                        {renderCard(row)}
+                                    </div>
+                                ))}
+                        </div>
+                    </section>
+                ))}
+            </div>
+        );
+    }
 
     return (
         <div className="flex gap-4 overflow-x-auto pb-2">
