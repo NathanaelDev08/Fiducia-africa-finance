@@ -77,4 +77,59 @@ class DashboardServiceTest extends TestCase
         $this->assertContains('INV-DASH-PENDING', array_column($overview['recent_invoices'], 'reference'));
         $this->assertContains('PAY-DASH-001', array_column($overview['recent_receipts'], 'reference'));
     }
+
+    public function test_overview_applies_requested_period_to_invoice_and_receipt_totals(): void
+    {
+        $company = Company::create([
+            'name' => 'Entreprise période tableau',
+            'slug' => 'entreprise-periode-tableau',
+            'currency' => 'XOF',
+            'timezone' => 'Africa/Abidjan',
+            'is_active' => true,
+        ]);
+        $client = Client::create([
+            'company_id' => $company->id,
+            'code' => 'CLI-DASH-PERIOD',
+            'name' => 'Client période',
+        ]);
+        $from = now()->startOfMonth()->toDateString();
+        $to = now()->endOfMonth()->toDateString();
+
+        SalesInvoice::create([
+            'company_id' => $company->id,
+            'client_id' => $client->id,
+            'reference' => 'INV-IN-PERIOD',
+            'invoice_date' => now()->startOfMonth()->addDays(2)->toDateString(),
+            'status' => 'validated',
+            'total_ttc' => 100,
+            'amount_paid' => 0,
+        ]);
+        SalesInvoice::create([
+            'company_id' => $company->id,
+            'client_id' => $client->id,
+            'reference' => 'INV-OUT-PERIOD',
+            'invoice_date' => now()->subMonths(2)->toDateString(),
+            'status' => 'validated',
+            'total_ttc' => 200,
+            'amount_paid' => 0,
+        ]);
+        CustomerPayment::create([
+            'company_id' => $company->id,
+            'client_id' => $client->id,
+            'reference' => 'PAY-IN-PERIOD',
+            'payment_date' => now()->startOfMonth()->addDays(2)->toDateString(),
+            'amount' => 50,
+        ]);
+
+        $reportService = Mockery::mock(AccountingReportService::class);
+        $reportService->shouldReceive('balanceRows')->once()->with($company)->andReturn(collect());
+
+        $overview = (new DashboardService($reportService))->getOverview($company, $from, $to);
+
+        $this->assertSame(1, $overview['metrics']['invoices_pending']);
+        $this->assertSame(100.0, $overview['metrics']['invoices_pending_total']);
+        $this->assertSame(1, $overview['metrics']['receipts_count']);
+        $this->assertSame(50.0, $overview['metrics']['receipts_total']);
+        $this->assertSame(['INV-IN-PERIOD'], array_column($overview['recent_invoices'], 'reference'));
+    }
 }

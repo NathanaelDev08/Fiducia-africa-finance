@@ -60,6 +60,35 @@ class TreasuryController extends Controller
                 ->select('journal_items.id','journal_entries.entry_date','journal_entries.reference','journal_items.description','journal_items.debit','journal_items.credit')
                 ->orderBy('journal_entries.entry_date')->limit(300)->get()
                 ->map(fn ($i) => ['id'=>$i->id,'entry_date'=>is_string($i->entry_date) ? $i->entry_date : $i->entry_date->toDateString(),'reference'=>$i->reference,'description'=>$i->description,'debit'=>(float)$i->debit,'credit'=>(float)$i->credit,'net'=>(float)$i->debit-(float)$i->credit]);
+
+            $lines = $lines->map(function (array $line) use ($unmatchedItems): array {
+                if ($line['status'] !== 'unmatched') {
+                    return $line + ['suggested_journal_item_id' => null];
+                }
+
+                $expectedSide = $line['debit'] > 0 ? 'credit' : 'debit';
+                $amount = $line['debit'] > 0 ? $line['debit'] : $line['credit'];
+                $ranked = $unmatchedItems
+                    ->filter(fn (array $item) => abs($item[$expectedSide] - $amount) < 0.01)
+                    ->map(function (array $item) use ($line): array {
+                        $days = abs(\Carbon\Carbon::parse($line['transaction_date'])->diffInDays($item['entry_date']));
+                        $lineText = mb_strtolower(trim(($line['reference'] ?? '') . ' ' . ($line['description'] ?? '')));
+                        $itemText = mb_strtolower(trim(($item['reference'] ?? '') . ' ' . ($item['description'] ?? '')));
+                        $referenceMatch = $lineText !== '' && $itemText !== '' && (
+                            str_contains($lineText, $itemText) || str_contains($itemText, $lineText)
+                        );
+
+                        return ['item' => $item, 'score' => ($days <= 3 ? 10 - $days : -100) + ($referenceMatch ? 20 : 0)];
+                    })
+                    ->filter(fn (array $candidate) => $candidate['score'] >= 7)
+                    ->sortByDesc('score')
+                    ->values();
+
+                $uniqueBest = $ranked->count() === 1
+                    || ($ranked->count() > 1 && $ranked[0]['score'] > $ranked[1]['score']);
+
+                return $line + ['suggested_journal_item_id' => $uniqueBest ? $ranked[0]['item']['id'] : null];
+            });
         }
 
         $bankAccounts = Account::where('company_id', $company->id)->where('number','like','52%')->get(['id','number','name']);
@@ -106,6 +135,7 @@ class TreasuryController extends Controller
 
     public function storeStatement(Request $request)
     {
+        $this->authorizeModulePermission($request, 'can_create');
         $company = $this->company($request);
         $d = $request->validate([
             'account_id' => ['nullable', \Illuminate\Validation\Rule::exists('accounts', 'id')->where('company_id', $company->id)],
@@ -120,6 +150,7 @@ class TreasuryController extends Controller
 
     public function importStatement(Request $request)
     {
+        $this->authorizeModulePermission($request, 'can_create');
         $company = $this->company($request);
         $data = $request->validate([
             'file' => ['required', 'file', 'mimes:csv,txt', 'max:5120'],
@@ -216,6 +247,7 @@ class TreasuryController extends Controller
 
     public function destroyStatement(Request $request, BankStatement $statement)
     {
+        $this->authorizeModulePermission($request, 'can_delete');
         if ($statement->company_id !== $this->company($request)->id) abort(403);
         $statement->lines()->update(['matched_journal_item_id'=>null,'status'=>'unmatched']);
         $statement->delete();
@@ -224,6 +256,7 @@ class TreasuryController extends Controller
 
     public function storeLine(Request $request)
     {
+        $this->authorizeModulePermission($request, 'can_create');
         $company = $this->company($request);
         $d = $request->validate(['bank_statement_id'=>['required', \Illuminate\Validation\Rule::exists('bank_statements','id')->where('company_id', $company->id)],'transaction_date'=>'required|date','reference'=>'nullable|string','description'=>'nullable|string','debit'=>'nullable|numeric|min:0','credit'=>'nullable|numeric|min:0']);
         BankStatementLine::create(['bank_statement_id'=>$d['bank_statement_id'],'transaction_date'=>$d['transaction_date'],'reference'=>$d['reference']??null,'description'=>$d['description']??null,'debit'=>$d['debit']??0,'credit'=>$d['credit']??0,'status'=>'unmatched']);
@@ -232,24 +265,31 @@ class TreasuryController extends Controller
 
     public function matchLine(Request $request, BankStatementLine $line)
     {
+        $this->authorizeModulePermission($request, 'can_edit');
         $company = $this->company($request);
         if ($line->statement->company_id !== $company->id) abort(403);
         $d = $request->validate(['journal_item_id'=>['required', \Illuminate\Validation\Rule::exists('journal_items','id')->where(function ($q) use ($company) {
             $q->whereIn('journal_entry_id', \App\Modules\Accounting\Models\JournalEntry::where('company_id', $company->id)->pluck('id'));
         })]]);
         $line->update(['matched_journal_item_id'=>$d['journal_item_id'],'status'=>'matched']);
+        activity()->performedOn($line)->causedBy($request->user())
+            ->withProperties(['journal_item_id' => $d['journal_item_id']])
+            ->log('Rapprochement bancaire confirmé');
         return back()->with('success', 'Ligne rapprochée.');
     }
 
     public function unmatchLine(Request $request, BankStatementLine $line)
     {
+        $this->authorizeModulePermission($request, 'can_edit');
         if ($line->statement->company_id !== $this->company($request)->id) abort(403);
         $line->update(['matched_journal_item_id'=>null,'status'=>'unmatched']);
+        activity()->performedOn($line)->causedBy($request->user())->log('Rapprochement bancaire annulé');
         return back()->with('success', 'Rapprochement annulé.');
     }
 
     public function destroyLine(Request $request, BankStatementLine $line)
     {
+        $this->authorizeModulePermission($request, 'can_delete');
         if ($line->statement->company_id !== $this->company($request)->id) abort(403);
         $line->delete();
         return back()->with('success', 'Ligne supprimée.');
@@ -257,10 +297,16 @@ class TreasuryController extends Controller
 
     public function reconcile(Request $request, BankStatement $statement)
     {
+        $this->authorizeModulePermission($request, 'can_edit');
         if ($statement->company_id !== $this->company($request)->id) abort(403);
         $unmatched = $statement->lines()->where('status','unmatched')->count();
         if ($unmatched > 0) return back()->with('error', $unmatched . ' ligne(s) non rapprochée(s).');
         $statement->update(['status'=>'reconciled']);
         return back()->with('success', 'Relevé rapproché.');
+    }
+
+    private function authorizeModulePermission(Request $request, string $permission): void
+    {
+        abort_unless($request->user()->hasModulePermission('treasury', $permission), 403);
     }
 }

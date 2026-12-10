@@ -3,6 +3,7 @@
 namespace App\Services;
 
 use App\Models\Company;
+use App\Modules\Tax\Services\CompanyTaxProfileService;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 
@@ -11,9 +12,9 @@ class TenantProvisioningService
     /**
      * Créer une entreprise complète avec configuration par défaut
      */
-    public function createCompany(array $data): Company
+    public function createCompany(array $data, ?int $createdBy = null): Company
     {
-        return DB::transaction(function () use ($data) {
+        return DB::transaction(function () use ($data, $createdBy) {
             $slug = Str::slug($data['name']) . '-' . Str::random(4);
 
             $company = Company::create([
@@ -25,11 +26,17 @@ class TenantProvisioningService
                 'email' => $data['email'] ?? null,
                 'rccm' => $data['rccm'] ?? null,
                 'tax_id' => $data['tax_id'] ?? null,
+                'tax_regime' => $data['tax_regime'],
+                'annual_turnover' => $data['annual_turnover'] ?? null,
+                'tax_activity' => $data['tax_activity'] ?? 'other',
+                'has_approved_management_center' => $data['has_approved_management_center'] ?? false,
+                'tax_service_center' => $data['tax_service_center'] ?? 'cdi',
                 'currency' => $data['currency'] ?? 'XOF',
                 'timezone' => $data['timezone'] ?? 'Africa/Abidjan',
                 'is_active' => true,
             ]);
 
+            app(CompanyTaxProfileService::class)->recordInitial($company, $createdBy);
             $this->setupDefaults($company);
 
             return $company;

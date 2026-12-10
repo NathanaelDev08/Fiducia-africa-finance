@@ -6,8 +6,12 @@ use App\Http\Controllers\Controller;
 use App\Models\Company;
 use App\Models\Setting;
 use App\Models\SupportAccessRequest;
+use App\Modules\Tax\Services\CompanyTaxProfileService;
+use App\Modules\Tax\Services\TaxRegimeService;
+use App\Modules\Payroll\Services\PayrollRulesService;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Validation\Rule;
 use Inertia\Inertia;
 
 class SettingsController extends Controller
@@ -58,6 +62,18 @@ class SettingsController extends Controller
             'menu' => $menu,
         ];
 
+        if ($tab === 'company') {
+            $taxRegimeService = app(TaxRegimeService::class);
+            $data['taxRegimes'] = $taxRegimeService->catalog();
+            $data['regimeSuggestion'] = $company->currency === 'XOF'
+                ? $taxRegimeService->suggestRegime($company->annual_turnover === null ? null : (float) $company->annual_turnover)
+                : null;
+            $data['taxRegimeHistory'] = $company->taxRegimeHistory()
+                ->with('actor:id,name')
+                ->limit(10)
+                ->get();
+        }
+
         if ($tab === 'users') {
             $data['users'] = $company->users()
                 ->withPivot(['role', 'is_active'])
@@ -81,6 +97,7 @@ class SettingsController extends Controller
                 ->where('is_active', true)
                 ->orderBy('display_order')
                 ->get();
+            $data['payrollRules'] = app(PayrollRulesService::class)->forCompany($company);
         }
 
         if ($tab === 'accounting') {
@@ -153,9 +170,20 @@ class SettingsController extends Controller
             'address' => 'nullable|string',
             'rccm' => 'nullable|string|max:100',
             'tax_id' => 'nullable|string|max:100',
+            'tax_regime' => ['required', Rule::in(Company::TAX_REGIMES)],
+            'annual_turnover' => 'nullable|numeric|min:0|max:9999999999999999',
+            'tax_activity' => 'nullable|in:commerce,other,telecommunications_tic',
+            'has_approved_management_center' => 'nullable|boolean',
+            'tax_service_center' => 'nullable|in:cdi,dme,dge',
         ]);
 
-        $company->update($validated);
+        $profileFields = ['tax_regime', 'annual_turnover', 'tax_activity', 'has_approved_management_center', 'tax_service_center'];
+        $company->update(array_diff_key($validated, array_flip($profileFields)));
+        app(CompanyTaxProfileService::class)->update(
+            $company,
+            array_intersect_key($validated, array_flip($profileFields)),
+            $request->user()?->id
+        );
 
         return back()->with('success', 'Informations entreprise mises à jour.');
     }
@@ -179,6 +207,58 @@ class SettingsController extends Controller
         }
 
         return back()->with('success', 'Paramètres enregistrés.');
+    }
+
+    public function updatePayrollRules(Request $request, Company $company, PayrollRulesService $payrollRules)
+    {
+        $activeCompany = $request->attributes->get('company');
+        abort_unless($activeCompany && $company->id === $activeCompany->id, 403);
+
+        $validated = $request->validate([
+            'payroll_rules' => 'required|array',
+            'payroll_rules.monthly_work_hours' => 'required|numeric|min:1|max:744',
+            'payroll_rules.work_days_per_month' => 'required|numeric|min:1|max:31',
+            'payroll_rules.cnps.employee_retirement_rate' => 'required|numeric|min:0|max:100',
+            'payroll_rules.cnps.employer_retirement_rate' => 'required|numeric|min:0|max:100',
+            'payroll_rules.cnps.retirement_ceiling' => 'required|numeric|min:0',
+            'payroll_rules.cnps.family_benefits_rate' => 'required|numeric|min:0|max:100',
+            'payroll_rules.cnps.work_accident_rate' => 'required|numeric|min:0|max:100',
+            'payroll_rules.cnps.family_and_accident_ceiling' => 'required|numeric|min:0',
+            'payroll_rules.cmu.monthly_per_affiliated_employee' => 'required|numeric|min:0',
+            'payroll_rules.cmu.employee_share_percent' => 'required|numeric|min:0|max:100',
+            'payroll_rules.fdfp.apprenticeship_rate' => 'required|numeric|min:0|max:100',
+            'payroll_rules.fdfp.continuing_training_rate' => 'required|numeric|min:0|max:100',
+            'payroll_rules.its.brackets' => 'required|array|size:6',
+            'payroll_rules.its.brackets.*.lower' => 'required|numeric|min:0',
+            'payroll_rules.its.brackets.*.upper' => 'nullable|numeric|min:0',
+            'payroll_rules.its.brackets.*.marginal_rate' => 'required|numeric|min:0|max:100',
+            'payroll_rules.its.ricf_per_half_part' => 'required|numeric|min:0',
+            'payroll_rules.its.maximum_tax_parts' => 'required|numeric|min:1|max:20',
+            'payroll_rules.its.deduct_employee_cnps' => 'required|boolean',
+            'payroll_rules.its.rounding_decimals' => 'required|integer|min:0|max:2',
+            'payroll_rules.its.display_rate_percent' => 'nullable|numeric|min:0|max:100',
+            'payroll_rules.employer_contribution.local_rate' => 'required|numeric|min:0|max:100',
+            'payroll_rules.employer_contribution.expatriate_rate' => 'required|numeric|min:0|max:100',
+            'payroll_rules.transport_tax_free_ceiling' => 'required|numeric|min:0',
+            'payroll_rules.representation_is_taxable' => 'required|boolean',
+            'payroll_rules.seniority.minimum_completed_years' => 'required|integer|min:0|max:60',
+            'payroll_rules.seniority.rate_per_year' => 'required|numeric|min:0|max:100',
+            'payroll_rules.seniority.maximum_rate' => 'required|numeric|min:0|max:100',
+            'payroll_rules.overtime_rates' => 'required|array|size:4',
+            'payroll_rules.overtime_rates.*' => 'required|numeric|min:0|max:500',
+            'payroll_rules.accounting' => 'required|array',
+            'payroll_rules.accounting.*' => ['required', 'string', 'regex:/^\d{3,20}$/'],
+        ]);
+
+        $rules = $payrollRules->saveForCompany($company, $validated['payroll_rules']);
+
+        activity()
+            ->performedOn($company)
+            ->causedBy($request->user())
+            ->withProperties(['source' => $rules['source'], 'provisional' => true])
+            ->log('Paramètres de paie mis à jour');
+
+        return back()->with('success', 'Paramètres de paie enregistrés. Ils restent provisoires jusqu’à validation par vos organismes.');
     }
 
     // ═══════════ CRUD FISCALITÉ ═══════════

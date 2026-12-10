@@ -7,6 +7,8 @@ use App\Modules\Hr\Models\EmployeeDocument;
 use App\Modules\Purchasing\Models\PurchaseInvoice;
 use App\Modules\Sales\Models\SalesInvoice;
 use App\Modules\Tax\Models\TaxDeclaration;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Schema;
 
 class AlertService
 {
@@ -27,6 +29,24 @@ class AlertService
                     'link'=>route('tax.index')];
             });
 
+        if (Schema::hasTable('fiscal_deadlines')) {
+            DB::table('fiscal_deadlines')->where('company_id', $company->id)
+                ->whereNotIn('status', ['paid', 'completed', 'cancelled'])
+                ->where('due_date', '<=', $in30->toDateString())
+                ->get()
+                ->each(function ($deadline) use ($today, &$alerts) {
+                    $dueDate = \Illuminate\Support\Carbon::parse($deadline->due_date);
+                    $overdue = $dueDate->lt($today);
+                    $alerts[] = [
+                        'type' => in_array($deadline->type, ['social', 'cnps', 'cmu'], true) ? 'social' : 'tax',
+                        'severity' => $overdue ? 'high' : 'medium',
+                        'key' => 'fiscal-deadline-' . $deadline->id,
+                        'message' => ($deadline->name ?: 'Échéance déclarative') . ($overdue ? ' en retard depuis le ' : ' à traiter le ') . $dueDate->format('d/m/Y'),
+                        'link' => route('tax.index', ['tab' => 'deadlines']),
+                    ];
+                });
+        }
+
         // Documents expirant
         EmployeeDocument::whereHas('employee', fn($q)=>$q->where('company_id',$company->id))
             ->whereNotNull('expires_at')->where('expires_at','<=',$in30)->get()
@@ -40,27 +60,27 @@ class AlertService
 
         // Factures fournisseurs en retard
         PurchaseInvoice::where('company_id',$company->id)->whereNotIn('status',['paid','cancelled'])
-            ->whereNotNull('due_date')->where('due_date','<',$today)->get()
-            ->each(fn ($i) => $alerts[] = ['type'=>'supplier','severity'=>'medium',
+            ->whereNotNull('due_date')->where('due_date','<=',$in30)->get()
+            ->each(function ($i) use ($today, &$alerts) { $alerts[] = ['type'=>'supplier','severity'=>$i->due_date->lt($today)?'high':'medium',
                 'key'=>'supplier-invoice-'.$i->id,
-                'message'=>'Facture fournisseur ' . $i->reference . ' (' . $i->supplier->name . ') en retard : ' . number_format($i->remainingAmount(),0,',',' ') . ' FCFA',
-                'link'=>route('purchasing.index',['tab'=>'invoices'])]);
+                'message'=>'Facture fournisseur ' . $i->reference . ' (' . $i->supplier->name . ') ' . ($i->due_date->lt($today) ? 'en retard' : 'à régler le '.$i->due_date->format('d/m/Y')) . ' : ' . number_format($i->remainingAmount(),0,',',' ') . ' FCFA',
+                'link'=>route('purchasing.index',['tab'=>'invoices'])]; });
 
         // Factures clients en retard
         SalesInvoice::where('company_id',$company->id)->whereNotIn('status',['paid','cancelled'])
-            ->whereNotNull('due_date')->where('due_date','<',$today)->get()
-            ->each(fn ($i) => $alerts[] = ['type'=>'customer','severity'=>'medium',
+            ->whereNotNull('due_date')->where('due_date','<=',$in30)->get()
+            ->each(function ($i) use ($today, &$alerts) { $alerts[] = ['type'=>'customer','severity'=>$i->due_date->lt($today)?'high':'medium',
                 'key'=>'customer-invoice-'.$i->id,
-                'message'=>'Facture client ' . $i->reference . ' (' . $i->client->name . ') en retard : ' . number_format($i->remainingAmount(),0,',',' ') . ' FCFA',
-                'link'=>route('sales.index',['tab'=>'invoices'])]);
+                'message'=>'Facture client ' . $i->reference . ' (' . $i->client->name . ') ' . ($i->due_date->lt($today) ? 'en retard' : 'à encaisser le '.$i->due_date->format('d/m/Y')) . ' : ' . number_format($i->remainingAmount(),0,',',' ') . ' FCFA',
+                'link'=>route('sales.index',['tab'=>'invoices'])]; });
 
         // Contrats expirant
         EmployeeContract::where('company_id',$company->id)->where('status','active')
             ->whereNotNull('end_date')->where('end_date','<=',$in30)->get()
-            ->each(fn ($c) => $alerts[] = ['type'=>'contract','severity'=>'low',
+            ->each(function ($c) use (&$alerts) { $alerts[] = ['type'=>'contract','severity'=>'low',
                 'key'=>'contract-'.$c->id,
                 'message'=>'Contrat de ' . $c->employee->full_name . ' expire le ' . $c->end_date->format('d/m/Y'),
-                'link'=>route('hr.index',['tab'=>'contrats'])]);
+                'link'=>route('hr.index',['tab'=>'contrats'])]; });
 
         $users = $company->users()->wherePivot('is_active', true)->get();
         foreach ($users as $user) {

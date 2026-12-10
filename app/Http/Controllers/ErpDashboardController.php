@@ -14,6 +14,18 @@ class ErpDashboardController extends Controller
 {
     public function __invoke(Request $request, DashboardService $service): Response
     {
+        $filters = $request->validate([
+            'date_from' => ['nullable', 'date'],
+            'date_to' => ['nullable', 'date'],
+        ]);
+        if (! empty($filters['date_from']) && ! empty($filters['date_to']) && $filters['date_to'] < $filters['date_from']) {
+            throw \Illuminate\Validation\ValidationException::withMessages([
+                'date_to' => 'La date de fin doit être égale ou postérieure à la date de début.',
+            ]);
+        }
+        $dateFrom = $filters['date_from'] ?? now()->startOfYear()->toDateString();
+        $dateTo = $filters['date_to'] ?? now()->endOfYear()->toDateString();
+
         // Récupération sécurisée de l'entreprise active
         // On vérifie si elle a bien été bindée par le middleware SetActiveCompany
         $company = app()->bound('current_company') ? app('current_company') : null;
@@ -21,9 +33,9 @@ class ErpDashboardController extends Controller
         $data = null;
         if ($company) {
             $data = Cache::remember(
-                "dashboard.overview.{$company->id}",
+                "dashboard.overview.{$company->id}.{$dateFrom}.{$dateTo}",
                 now()->addSeconds(5),
-                fn (): array => $service->getOverview($company)
+                fn (): array => $service->getOverview($company, $dateFrom, $dateTo)
             );
         }
 
@@ -54,6 +66,7 @@ class ErpDashboardController extends Controller
             'recentPurchases' => $data['recent_purchases'] ?? [],
             'erpData' => $data,
             'dashboardPreferences' => $dashboardPreferences,
+            'filters' => ['date_from' => $dateFrom, 'date_to' => $dateTo],
         ]);
     }
 

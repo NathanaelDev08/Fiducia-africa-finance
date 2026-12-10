@@ -1,7 +1,8 @@
 import ErpLayout from '@/Layouts/ErpLayout';
 import { Head, useForm } from '@inertiajs/react';
+import { suggestTaxRegime, type TaxRegimeDefinition } from '@/lib/tax-regimes';
 
-export default function Create({ auth }: any) {
+export default function Create({ taxRegimes = [] }: { taxRegimes?: TaxRegimeDefinition[] }) {
     const { data, setData, post, processing, errors } = useForm({
         name: '',
         short_name: '',
@@ -10,6 +11,11 @@ export default function Create({ auth }: any) {
         address: '',
         rccm: '',
         tax_id: '',
+        tax_regime: '',
+        annual_turnover: '',
+        tax_activity: 'other',
+        has_approved_management_center: false,
+        tax_service_center: 'cdi',
         currency: 'XOF',
         timezone: 'Africa/Abidjan',
         admin_name: '',
@@ -20,6 +26,7 @@ export default function Create({ auth }: any) {
         e.preventDefault();
         post('/super-admin/companies');
     };
+    const suggestedRegime = data.currency === 'XOF' ? suggestTaxRegime(data.annual_turnover, taxRegimes) : null;
 
     return (
         <ErpLayout>
@@ -63,6 +70,44 @@ export default function Create({ auth }: any) {
                             <label className="block text-sm font-medium">N° Fiscal</label>
                             <input type="text" value={data.tax_id} onChange={(e) => setData('tax_id', e.target.value)} className="mt-1 w-full rounded border px-3 py-2" />
                         </div>
+                        <div>
+                            <label className="block text-sm font-medium">Régime d'imposition *</label>
+                            <select required value={data.tax_regime} onChange={(e) => setData('tax_regime', e.target.value)} className="mt-1 w-full rounded border px-3 py-2">
+                                <option value="">Sélectionner un régime</option>
+                                {taxRegimes.map((regime) => <option key={regime.code} value={regime.code}>{regime.label}</option>)}
+                            </select>
+                            {errors.tax_regime && <p className="text-sm text-red-600">{errors.tax_regime}</p>}
+                        </div>
+                        <div>
+                            <label className="block text-sm font-medium">Chiffre d'affaires annuel TTC (FCFA/XOF)</label>
+                            <input type="number" min="0" step="0.01" value={data.annual_turnover} onChange={(e) => setData('annual_turnover', e.target.value)} className="mt-1 w-full rounded border px-3 py-2" />
+                            {errors.annual_turnover && <p className="text-sm text-red-600">{errors.annual_turnover}</p>}
+                        </div>
+                        <div>
+                            <label className="block text-sm font-medium">Activité principale</label>
+                            <select value={data.tax_activity} onChange={(e) => setData('tax_activity', e.target.value)} className="mt-1 w-full rounded border px-3 py-2">
+                                <option value="commerce">Commerce</option>
+                                <option value="other">Services, industrie et autres activités</option>
+                                <option value="telecommunications_tic">Télécommunications / TIC</option>
+                            </select>
+                        </div>
+                        <div>
+                            <label className="block text-sm font-medium">Centre des impôts</label>
+                            <select value={data.tax_service_center} onChange={(e) => setData('tax_service_center', e.target.value)} className="mt-1 w-full rounded border px-3 py-2">
+                                <option value="cdi">CDI</option>
+                                <option value="dme">DME</option>
+                                <option value="dge">DGE</option>
+                            </select>
+                        </div>
+                        <label className="col-span-2 flex items-center gap-2 text-sm">
+                            <input type="checkbox" checked={data.has_approved_management_center} onChange={(e) => setData('has_approved_management_center', e.target.checked)} />
+                            Adhérent à un centre de gestion agréé (CGA)
+                        </label>
+                        <p className="col-span-2 text-xs text-gray-500">
+                            {data.currency !== 'XOF' ? 'Le CA doit être converti en XOF pour suggérer un régime. ' : ''}
+                            {suggestedRegime ? `Régime suggéré selon le classeur : ${suggestedRegime.label}. ` : ''}
+                            Suggestion indicative; le régime reste à sélectionner et à confirmer manuellement. Le chiffre d'affaires est saisi TTC en FCFA/XOF.
+                        </p>
                         <div className="col-span-2">
                             <label className="block text-sm font-medium">Adresse</label>
                             <textarea value={data.address} onChange={(e) => setData('address', e.target.value)} rows={2} className="mt-1 w-full rounded border px-3 py-2"></textarea>

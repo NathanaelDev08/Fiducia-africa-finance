@@ -7,12 +7,15 @@ use App\Models\Company;
 use App\Models\Plan;
 use App\Models\SystemModule;
 use App\Models\Subscription;
+use App\Modules\Tax\Services\CompanyTaxProfileService;
+use App\Modules\Tax\Services\TaxRegimeService;
 use App\Services\TenantProvisioningService;
 use App\Services\CompanyUsageService;
 use App\Services\UserProvisioningService;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
+use Illuminate\Validation\Rule;
 use Inertia\Inertia;
 
 class CompanyController extends Controller
@@ -41,7 +44,9 @@ class CompanyController extends Controller
 
     public function create()
     {
-        return Inertia::render('SuperAdmin/Companies/Create');
+        return Inertia::render('SuperAdmin/Companies/Create', [
+            'taxRegimes' => app(TaxRegimeService::class)->catalog(),
+        ]);
     }
 
     public function store(Request $request)
@@ -54,6 +59,11 @@ class CompanyController extends Controller
             'address' => 'nullable|string',
             'rccm' => 'nullable|string|max:100',
             'tax_id' => 'nullable|string|max:100',
+            'tax_regime' => ['required', Rule::in(Company::TAX_REGIMES)],
+            'annual_turnover' => 'nullable|numeric|min:0|max:9999999999999999',
+            'tax_activity' => 'nullable|in:commerce,other,telecommunications_tic',
+            'has_approved_management_center' => 'nullable|boolean',
+            'tax_service_center' => 'nullable|in:cdi,dme,dge',
             'currency' => 'required|in:XOF,EUR,USD,GBP',
             'timezone' => 'required|string',
             'admin_name' => 'required|string|max:255',
@@ -62,7 +72,7 @@ class CompanyController extends Controller
 
         try {
             [$company, $provisionedAdmin] = DB::transaction(function () use ($validated, $request) {
-                $company = $this->provisioning->createCompany($validated);
+                $company = $this->provisioning->createCompany($validated, $request->user()?->id);
                 $moduleIds = SystemModule::query()->where('is_active', true)->pluck('id')->all();
                 $modulePermissions = array_map(fn ($moduleId) => [
                     'module_id' => $moduleId,
@@ -126,7 +136,10 @@ class CompanyController extends Controller
 
     public function edit(Company $company)
     {
-        return Inertia::render('SuperAdmin/Companies/Edit', ['company' => $company]);
+        return Inertia::render('SuperAdmin/Companies/Edit', [
+            'company' => $company,
+            'taxRegimes' => app(TaxRegimeService::class)->catalog(),
+        ]);
     }
 
     public function update(Request $request, Company $company)
@@ -139,11 +152,24 @@ class CompanyController extends Controller
             'address' => 'nullable|string',
             'rccm' => 'nullable|string|max:100',
             'tax_id' => 'nullable|string|max:100',
+            'tax_regime' => ['required', Rule::in(Company::TAX_REGIMES)],
+            'annual_turnover' => 'nullable|numeric|min:0|max:9999999999999999',
+            'tax_activity' => 'nullable|in:commerce,other,telecommunications_tic',
+            'has_approved_management_center' => 'nullable|boolean',
+            'tax_service_center' => 'nullable|in:cdi,dme,dge',
             'currency' => 'required|in:XOF,EUR,USD,GBP',
             'timezone' => 'required|string',
         ]);
 
-        $company->update($validated);
+        $profileFields = ['tax_regime', 'annual_turnover', 'tax_activity', 'has_approved_management_center', 'tax_service_center'];
+        DB::transaction(function () use ($company, $validated, $profileFields, $request): void {
+            $company->update(array_diff_key($validated, array_flip($profileFields)));
+            app(CompanyTaxProfileService::class)->update(
+                $company,
+                array_intersect_key($validated, array_flip($profileFields)),
+                $request->user()?->id
+            );
+        });
 
         return redirect()
             ->route('super-admin.companies.index')

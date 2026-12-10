@@ -6,7 +6,7 @@ import KanbanBoard from '@/Components/KanbanBoard';
 import TabBar from '@/Components/TabBar';
 
 interface Statement { id:number; account:string; period_start:string; period_end:string; opening_balance:number; closing_balance:number; status:string; lines_count:number; matched_count:number; }
-interface Line { id:number; transaction_date:string; reference:string|null; description:string|null; debit:number; credit:number; net:number; status:string; is_matched:boolean; }
+interface Line { id:number; transaction_date:string; reference:string|null; description:string|null; debit:number; credit:number; net:number; status:string; is_matched:boolean; suggested_journal_item_id:number|null; }
 interface BankItem { id:number; entry_date:string; reference:string; description:string; debit:number; credit:number; net:number; }
 interface CashRegister { id:number; period_start:string; period_end:string; opening_balance:number; closing_balance:number; status:string; transactions_count:number; }
 interface CashTransaction { id:number; transaction_date:string; reference:string|null; description:string|null; type:'in'|'out'; amount:number; }
@@ -404,16 +404,20 @@ function LineModal({statementId,onClose}: Readonly<{statementId:number;onClose:(
     <ModalFooter onClose={onClose}/></form></ModalShell>);
 }
 function MatchModal({line,items,onClose}: Readonly<{line:Line;items:BankItem[];onClose:()=>void}>){
-  const sorted=[...items].sort((a,b)=>Math.abs(Math.abs(a.net)-Math.abs(line.net))-Math.abs(Math.abs(b.net)-Math.abs(line.net)));
+  const sorted=[...items].sort((a,b)=>{
+    if(a.id===line.suggested_journal_item_id)return -1;
+    if(b.id===line.suggested_journal_item_id)return 1;
+    return Math.abs(Math.abs(a.net)-Math.abs(line.net))-Math.abs(Math.abs(b.net)-Math.abs(line.net));
+  });
   return (<ModalShell title={' Rapprocher la ligne du '+new Date(line.transaction_date).toLocaleDateString('fr-FR')} onClose={onClose}>
     <div className="space-y-2 overflow-y-auto max-h-96">
       {sorted.length===0&&<p className="text-sm text-gray-500">Aucune écriture 521 non rapprochée.</p>}
       {sorted.map(i=>{const match=Math.abs(Math.abs(i.net)-Math.abs(line.net))<0.01;return(
-        <div key={i.id} className={'p-3 rounded border flex justify-between items-center '+(match?'border-green-300 bg-green-50':'border-gray-200')}>
+        <div key={i.id} className={'p-3 rounded border flex justify-between items-center '+(i.id===line.suggested_journal_item_id?'border-indigo-400 bg-indigo-50':match?'border-green-300 bg-green-50':'border-gray-200')}>
           <div>
             <p className="text-sm font-medium">{i.reference} · {new Date(i.entry_date).toLocaleDateString('fr-FR')}</p>
             <p className="text-xs text-gray-500">{i.description}</p>
-            <p className="font-mono text-xs">{i.debit>0?'Débit '+formatMoney(i.debit):'Crédit '+formatMoney(i.credit)} {match&&<span className="font-semibold text-green-700">· montant correspondant</span>}</p>
+            <p className="font-mono text-xs">{i.debit>0?'Débit '+formatMoney(i.debit):'Crédit '+formatMoney(i.credit)} {i.id===line.suggested_journal_item_id?<span className="font-semibold text-indigo-700">· suggestion à confirmer</span>:match&&<span className="font-semibold text-green-700">· montant correspondant</span>}</p>
           </div>
           <button type="button" onClick={()=>router.post(route('treasury.lines.match',line.id),{journal_item_id:i.id})} className="bg-indigo-600 hover:bg-indigo-700 text-white text-xs px-3 py-1.5 rounded">Choisir</button>
         </div>);})}

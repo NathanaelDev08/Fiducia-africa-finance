@@ -12,6 +12,14 @@ class Company extends Model
 {
     use SoftDeletes;
 
+    public const TAX_REGIMES = [
+        'tce',
+        'tee',
+        'micro_entreprise',
+        'reel_simplifie',
+        'reel_normal',
+    ];
+
     protected $fillable = [
         'name',
         'slug',
@@ -23,6 +31,11 @@ class Company extends Model
         'rccm',
         'ncc',
         'tax_id',
+        'tax_regime',
+        'annual_turnover',
+        'tax_activity',
+        'has_approved_management_center',
+        'tax_service_center',
         'social_id',
         'currency',
         'timezone',
@@ -39,6 +52,8 @@ class Company extends Model
         'archived_at' => 'datetime',
         'is_blocked' => 'boolean',
         'blocked_at' => 'datetime',
+        'annual_turnover' => 'decimal:2',
+        'has_approved_management_center' => 'boolean',
     ];
 
     protected static function booted(): void
@@ -88,6 +103,11 @@ class Company extends Model
     public function salesInvoices(): HasMany
     {
         return $this->hasMany(\App\Modules\Sales\Models\SalesInvoice::class);
+    }
+
+    public function taxRegimeHistory(): HasMany
+    {
+        return $this->hasMany(\App\Modules\Tax\Models\CompanyTaxRegimeHistory::class)->latest('effective_at');
     }
 
     public function currentSubscription(): ?Subscription

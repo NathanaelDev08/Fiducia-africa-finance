@@ -38,3 +38,9 @@ Artisan::command('admin:reset-password {email?} {password?}', function (?string 
 
 Schedule::command('telemetry:snapshot')->dailyAt('02:00');
 Schedule::command('hr:check-leave-balances')->dailyAt('06:00');
+Schedule::command('security:audit')->dailyAt('03:00');
+Schedule::call(function () {
+    \App\Models\Company::query()
+        ->where('is_active', true)
+        ->each(fn (\App\Models\Company $company) => app(\App\Modules\System\Services\AlertService::class)->build($company));
+})->dailyAt('07:00')->name('financial-deadline-alerts')->withoutOverlapping();

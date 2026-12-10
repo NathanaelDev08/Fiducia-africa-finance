@@ -147,6 +147,9 @@ Route::middleware(['auth', 'set_active_company'])->prefix('paie')->name('payroll
     Route::post('/', [PayrollController::class, 'store'])->name('store');
     Route::get('/{payRun}', [PayrollController::class, 'show'])->name('show')->where('payRun', '[0-9]+');
     Route::post('/{payRun}/calculate', [PayrollController::class, 'calculate'])->name('calculate');
+    Route::post('/{payRun}/variables', [PayrollController::class, 'storeVariable'])->name('variables.store');
+    Route::delete('/{payRun}/variables/{variable}', [PayrollController::class, 'destroyVariable'])->name('variables.destroy');
+    Route::post('/{payRun}/payments', [PayrollController::class, 'storePayment'])->name('payments.store');
     Route::post('/{payRun}/validate', [PayrollController::class, 'validateRun'])->name('validate');
     Route::post('/{payRun}/post', [PayrollController::class, 'postToAccounting'])->name('post');
     Route::post('/{payRun}/lock', [PayrollController::class, 'lock'])->name('lock');
@@ -371,14 +374,36 @@ Route::middleware(['auth'])->prefix('fiscalite')->name('tax.')->group(function (
     Route::put('/taxes/{tax}', [TaxController::class, 'updateTax'])->name('taxes.update');
     Route::delete('/taxes/{tax}', [TaxController::class, 'destroyTax'])->name('taxes.destroy');
     Route::post('/taxes/{tax}/taux', [TaxController::class, 'storeRate'])->name('rates.store');
+    Route::get('/declarations/{id}/its/voir', [TaxController::class, 'viewItsDeclaration'])
+        ->whereNumber('id')
+        ->name('declarations.its.view');
+    Route::get('/declarations/{id}/its/imprimer', [TaxController::class, 'printItsDeclaration'])
+        ->whereNumber('id')
+        ->name('declarations.its.print');
+    Route::put('/declarations/{id}/its', [TaxController::class, 'updateItsDeclaration'])
+        ->whereNumber('id')
+        ->name('declarations.its.update');
     Route::post('/declarations/generer', [TaxController::class, 'generate'])->name('declarations.generate');
+    Route::post('/declarations/regime', [TaxController::class, 'generateRegimeDeclaration'])->name('declarations.regime.generate');
+    Route::put('/declarations/{id}/regime', [TaxController::class, 'updateRegimeDeclaration'])
+        ->whereNumber('id')
+        ->name('declarations.regime.update');
+    Route::get('/declarations/{id}/regime/pdf', [TaxController::class, 'downloadRegimeDeclarationPdf'])
+        ->whereNumber('id')
+        ->name('declarations.regime.pdf');
+    Route::get('/declarations/documents/{documentId}', [TaxController::class, 'downloadDeclarationDocument'])
+        ->whereNumber('documentId')
+        ->name('declarations.documents.download');
     Route::put('/declarations/{id}/statut', [TaxController::class, 'updateStatus'])->name('declarations.status');
     Route::post('/echeances', [TaxController::class, 'storeDeadline'])->name('deadlines.store');
+    Route::post('/echeances/generer', [TaxController::class, 'generateRegimeDeadlines'])->name('deadlines.generate');
     Route::put('/echeances/{id}', [TaxController::class, 'updateDeadline'])->name('deadlines.update');
 });
 
 // ===== Documents : factures + reçus PDF =====
 Route::middleware(['auth'])->prefix('documents')->name('documents.')->group(function () {
+    Route::post('/pieces-jointes', [\App\Http\Controllers\FinancialAttachmentController::class, 'store'])->name('attachments.store');
+    Route::get('/pieces-jointes/{attachmentId}', [\App\Http\Controllers\FinancialAttachmentController::class, 'download'])->whereNumber('attachmentId')->name('attachments.download');
     Route::get('/factures/{id}/apercu', [DocumentController::class, 'invoiceView'])->name('invoice.view');
     Route::get('/factures/{id}/pdf', [DocumentController::class, 'invoicePdf'])->name('invoice.pdf');
     Route::get('/achats/{id}/apercu', [DocumentController::class, 'purchaseView'])->name('purchase.view');
@@ -445,4 +470,5 @@ Route::middleware(['auth'])->prefix('parametrage/crud')->name('settings.crud.')-
     Route::post('/pay-items', [SettingsController::class, 'storePayItem'])->name('payitem.store');
     Route::post('/journals', [SettingsController::class, 'storeJournal'])->name('journal.store');
     Route::post('/users/{user}/toggle', [SettingsController::class, 'toggleUser'])->name('user.toggle');
+    Route::put('/payroll-rules/{company}', [SettingsController::class, 'updatePayrollRules'])->name('payroll-rules.update');
 });

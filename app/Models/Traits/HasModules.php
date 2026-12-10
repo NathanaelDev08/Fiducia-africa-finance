@@ -34,6 +34,19 @@ trait HasModules
         return $this->modules()->where('code', $code)->wherePivot('can_view', true)->exists();
     }
 
+    public function hasModulePermission(string $code, string $permission): bool
+    {
+        if ($this->isSuperAdmin()) {
+            return true;
+        }
+
+        if (! in_array($permission, ['can_view', 'can_create', 'can_edit', 'can_delete'], true)) {
+            return false;
+        }
+
+        return $this->modules()->where('code', $code)->wherePivot($permission, true)->exists();
+    }
+
     public function assignModules(array $moduleIds): void
     {
         $this->modules()->sync($moduleIds);

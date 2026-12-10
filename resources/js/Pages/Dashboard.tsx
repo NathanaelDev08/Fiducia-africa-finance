@@ -47,6 +47,8 @@ interface DashboardMetrics {
     receivables?: MetricValue;
     payables?: MetricValue;
     net_result_year?: MetricValue;
+    payroll_mass_current_month?: MetricValue;
+    tax_payable?: MetricValue;
 }
 
 interface InvoiceRow {
@@ -95,6 +97,7 @@ interface Props {
     recentPurchases?: PurchaseRow[];
     alerts?: DashboardAlert[];
     dashboardPreferences?: { metrics?: string[] };
+    filters?: { date_from?: string; date_to?: string };
 }
 
 const toNumber = (value: MetricValue) => Number(value) || 0;
@@ -171,9 +174,12 @@ export default function Dashboard({
     recentPurchases = [], 
     alerts = [],
     dashboardPreferences = {},
+    filters = {},
 }: Props) {
     const [isRefreshing, setIsRefreshing] = useState(false);
     const [showMetricSettings, setShowMetricSettings] = useState(false);
+    const [dateFrom, setDateFrom] = useState(filters.date_from ?? '');
+    const [dateTo, setDateTo] = useState(filters.date_to ?? '');
     const [selectedMetrics, setSelectedMetrics] = useState<string[]>(
         dashboardPreferences.metrics ?? []
     );
@@ -202,17 +208,21 @@ export default function Dashboard({
         employees: effectiveMetrics.active_employees ?? effectiveMetrics.employees,
         receivables: effectiveMetrics.receivables,
         payables: effectiveMetrics.payables,
+        payroll: effectiveMetrics.payroll_mass_current_month,
+        tax_payable: effectiveMetrics.tax_payable,
     };
 
     const cards = [
-        { id: 'revenue', label: "Chiffre d'affaires HT (année)", value: `${fmt(m.revenue)} ${currency}`, icon: TrendingUp, valueClassName: 'text-emerald-700 dark:text-emerald-400' },
-        { id: 'expenses', label: 'Achats / Dépenses HT (année)', value: `${fmt(m.expenses)} ${currency}`, icon: TrendingDown, valueClassName: 'text-rose-700 dark:text-rose-400' },
+        { id: 'revenue', label: "Chiffre d'affaires HT (période)", value: `${fmt(m.revenue)} ${currency}`, icon: TrendingUp, valueClassName: 'text-emerald-700 dark:text-emerald-400' },
+        { id: 'expenses', label: 'Achats / Dépenses HT (période)', value: `${fmt(m.expenses)} ${currency}`, icon: TrendingDown, valueClassName: 'text-rose-700 dark:text-rose-400' },
         { id: 'cash', label: 'Trésorerie', value: `${fmt(m.cash)} ${currency}`, icon: Wallet },
         { id: 'pending_invoices', label: 'Factures en attente', value: `${fmt(m.invoices_pending)} (${fmt(m.invoices_pending_total)} ${currency})`, icon: Clock3, valueClassName: 'text-amber-700 dark:text-amber-400' },
         { id: 'receipts', label: 'Reçus encaissés', value: `${fmt(m.receipts_count)} (${fmt(m.receipts_total)} ${currency})`, icon: Receipt },
         { id: 'employees', label: 'Employés actifs', value: fmt(m.employees), icon: Users },
         ...(m.receivables != null ? [{ id: 'receivables', label: 'Créances clients', value: `${fmt(m.receivables)} ${currency}`, icon: ArrowDownLeft }] : []),
         ...(m.payables != null ? [{ id: 'payables', label: 'Dettes fournisseurs', value: `${fmt(m.payables)} ${currency}`, icon: ArrowUpRight }] : []),
+        ...(m.tax_payable != null ? [{ id: 'tax_payable', label: 'Impôts à payer', value: `${fmt(m.tax_payable)} ${currency}`, icon: Receipt }] : []),
+        ...(m.payroll != null ? [{ id: 'payroll', label: 'Masse salariale sur la période', value: `${fmt(m.payroll)} ${currency}`, icon: Wallet }] : []),
     ];
     const visibleCards = selectedMetrics.length === 0
         ? cards
@@ -280,6 +290,19 @@ export default function Dashboard({
                             </button>
                         </div>
                     </div>
+
+                    <form method="get" action={window.location.pathname} className="mb-6 flex flex-wrap items-end gap-3 rounded-xl border border-slate-200 bg-white p-4 shadow-sm dark:border-gray-700 dark:bg-gray-800">
+                        <label className="grid gap-1 text-sm font-medium text-slate-700 dark:text-gray-200">
+                            Du
+                            <input type="date" name="date_from" value={dateFrom} onChange={(event) => setDateFrom(event.target.value)} className="rounded-md border-slate-300 text-sm dark:border-gray-600 dark:bg-gray-900" />
+                        </label>
+                        <label className="grid gap-1 text-sm font-medium text-slate-700 dark:text-gray-200">
+                            Au
+                            <input type="date" name="date_to" min={dateFrom || undefined} value={dateTo} onChange={(event) => setDateTo(event.target.value)} className="rounded-md border-slate-300 text-sm dark:border-gray-600 dark:bg-gray-900" />
+                        </label>
+                        <button type="submit" className="rounded-md bg-brand-navy px-4 py-2 text-sm font-semibold text-white">Filtrer</button>
+                        <a href={window.location.pathname} className="px-2 py-2 text-sm font-medium text-slate-600 hover:underline dark:text-gray-300">Réinitialiser</a>
+                    </form>
 
                     {showMetricSettings && (
                         <section className="mb-7 rounded-xl border border-slate-200 bg-white p-4 shadow-sm dark:border-gray-700 dark:bg-gray-800">

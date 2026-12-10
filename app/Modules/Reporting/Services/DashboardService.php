@@ -11,10 +11,10 @@ class DashboardService
 {
     public function __construct(protected AccountingReportService $reportService) {}
 
-    public function getOverview(Company $company): array
+    public function getOverview(Company $company, ?string $dateFrom = null, ?string $dateTo = null): array
     {
-        $yearStart = now()->startOfYear()->toDateString();
-        $yearEnd = now()->endOfYear()->toDateString();
+        $yearStart = $dateFrom ?? now()->startOfYear()->toDateString();
+        $yearEnd = $dateTo ?? now()->endOfYear()->toDateString();
 
         $revenue = $this->sumClass($company, 7, 'credit', $yearStart, $yearEnd);
         $expenses = $this->sumClass($company, 6, 'debit', $yearStart, $yearEnd);
@@ -49,6 +49,7 @@ class DashboardService
                 : 'total_ttc';
             $invoiceSummary = DB::table('sales_invoices')
                 ->where('company_id', $company->id)
+                ->whereBetween('invoice_date', [$yearStart, $yearEnd])
                 ->whereNotIn('status', ['paid', 'cancelled'])
                 ->selectRaw('COUNT(*) as invoice_count')
                 ->selectRaw("COALESCE(SUM({$amountPaidExpression}), 0) as outstanding_total")
@@ -65,6 +66,7 @@ class DashboardService
         if (Schema::hasTable('customer_payments')) {
             $paymentTotals = DB::table('customer_payments')
                 ->where('company_id', $company->id)
+                ->whereBetween('payment_date', [$yearStart, $yearEnd])
                 ->selectRaw('COUNT(*) as receipt_count')
                 ->selectRaw('COALESCE(SUM(amount), 0) as receipt_total')
                 ->first();
@@ -125,8 +127,8 @@ class DashboardService
         if (Schema::hasTable('pay_runs') && Schema::hasTable('payslips')) {
             $payRunIds = DB::table('pay_runs')
                 ->where('company_id', $company->id)
-                ->where('period_start', '<=', now()->toDateString())
-                ->where('period_end', '>=', now()->toDateString())
+                ->where('period_start', '<=', $yearEnd)
+                ->where('period_end', '>=', $yearStart)
                 ->pluck('id');
 
             if ($payRunIds->isNotEmpty()) {
@@ -134,6 +136,15 @@ class DashboardService
                     ->whereIn('pay_run_id', $payRunIds)
                     ->sum('gross_salary');
             }
+        }
+
+        $taxPayable = 0.0;
+        if (Schema::hasTable('tax_declarations')) {
+            $taxPayable = (float) DB::table('tax_declarations')
+                ->where('company_id', $company->id)
+                ->whereNotIn('status', ['paid', 'cancelled'])
+                ->whereBetween('due_date', [$yearStart, $yearEnd])
+                ->sum('tax_amount');
         }
 
         $upcomingDeadlines = [];
@@ -173,6 +184,7 @@ class DashboardService
                 'receivables' => round($receivables, 2),
                 'payables' => round($payables, 2),
                 'payroll_mass_current_month' => round($payrollMass, 2),
+                'tax_payable' => round($taxPayable, 2),
                 'active_employees' => $employeeCount,
                 'invoices_pending' => $pendingInvoices['count'],
                 'invoices_pending_total' => round($pendingInvoices['total'], 2),
@@ -180,9 +192,9 @@ class DashboardService
                 'receipts_total' => round($receiptSummary['total'], 2),
             ],
             'alerts' => array_merge($alerts, $this->overdueInvoiceAlerts($company)),
-            'recent_invoices' => $this->recentInvoices($company),
-            'recent_receipts' => $this->recentReceipts($company),
-            'recent_purchases' => $this->recentPurchases($company),
+            'recent_invoices' => $this->recentInvoices($company, $yearStart, $yearEnd),
+            'recent_receipts' => $this->recentReceipts($company, $yearStart, $yearEnd),
+            'recent_purchases' => $this->recentPurchases($company, $yearStart, $yearEnd),
             'upcoming_fiscal_deadlines' => $upcomingDeadlines,
         ];
     }
@@ -242,7 +254,7 @@ class DashboardService
         return $results->map(fn ($row) => 'Alerte : facture '.($row->reference ?: '?').' de '.($row->client_name ?: '—').' échue le '.$row->due_date.' ('.number_format((float) $row->total_ttc, 0, ',', ' ').' F)')->toArray();
     }
 
-    protected function recentInvoices(Company $company): array
+    protected function recentInvoices(Company $company, string $dateFrom, string $dateTo): array
     {
         if (! Schema::hasTable('sales_invoices') || ! Schema::hasTable('clients')) {
             return [];
@@ -251,7 +263,8 @@ class DashboardService
         return DB::table('sales_invoices')
             ->leftJoin('clients', 'sales_invoices.client_id', '=', 'clients.id')
             ->where('sales_invoices.company_id', $company->id)
-            ->orderByDesc('sales_invoices.id')
+            ->whereBetween('sales_invoices.invoice_date', [$dateFrom, $dateTo])
+            ->orderByDesc('sales_invoices.invoice_date')
             ->limit(6)
             ->get(['sales_invoices.id', 'sales_invoices.reference', 'sales_invoices.invoice_date', 'sales_invoices.total_ttc', 'sales_invoices.status', 'clients.name as client_name'])
             ->map(fn ($i) => [
@@ -265,7 +278,7 @@ class DashboardService
             ->toArray();
     }
 
-    protected function recentReceipts(Company $company): array
+    protected function recentReceipts(Company $company, string $dateFrom, string $dateTo): array
     {
         if (! Schema::hasTable('customer_payments') || ! Schema::hasTable('clients')) {
             return [];
@@ -274,7 +287,8 @@ class DashboardService
         return DB::table('customer_payments')
             ->leftJoin('clients', 'customer_payments.client_id', '=', 'clients.id')
             ->where('customer_payments.company_id', $company->id)
-            ->orderByDesc('customer_payments.id')
+            ->whereBetween('customer_payments.payment_date', [$dateFrom, $dateTo])
+            ->orderByDesc('customer_payments.payment_date')
             ->limit(6)
             ->get(['customer_payments.id', 'customer_payments.reference', 'customer_payments.payment_date', 'customer_payments.amount', 'clients.name as client_name'])
             ->map(fn ($p) => [
@@ -288,7 +302,7 @@ class DashboardService
             ->toArray();
     }
 
-    protected function recentPurchases(Company $company): array
+    protected function recentPurchases(Company $company, string $dateFrom, string $dateTo): array
     {
         if (! Schema::hasTable('purchase_invoices') || ! Schema::hasTable('suppliers')) {
             return [];
@@ -297,7 +311,8 @@ class DashboardService
         return DB::table('purchase_invoices')
             ->leftJoin('suppliers', 'purchase_invoices.supplier_id', '=', 'suppliers.id')
             ->where('purchase_invoices.company_id', $company->id)
-            ->orderByDesc('purchase_invoices.id')
+            ->whereBetween('purchase_invoices.invoice_date', [$dateFrom, $dateTo])
+            ->orderByDesc('purchase_invoices.invoice_date')
             ->limit(6)
             ->get(['purchase_invoices.id', 'purchase_invoices.reference', 'purchase_invoices.invoice_date', 'purchase_invoices.total_ttc', 'purchase_invoices.status', 'suppliers.name as supplier_name'])
             ->map(fn ($p) => [

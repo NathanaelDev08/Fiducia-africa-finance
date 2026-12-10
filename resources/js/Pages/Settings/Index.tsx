@@ -7,6 +7,7 @@ import KanbanBoard from '@/Components/KanbanBoard';
 import TabBar from '@/Components/TabBar';
 import { Activity, Banknote, Building2, Calculator, FileText, Landmark, LayoutGrid, Package, Receipt, Settings as SettingsIcon, ShoppingCart, Users, Wallet } from 'lucide-react';
 import type { LucideIcon } from 'lucide-react';
+import { suggestTaxRegime, type TaxRegimeDefinition } from '@/lib/tax-regimes';
 
 const moduleIcons: Record<string, LucideIcon> = {
     'Tableau de bord': Activity,
@@ -36,6 +37,9 @@ export default function SettingsIndex(props: any) {
         company, tab, menu,
         users = [], modules = [], taxes = [], contributions = [], pay_items = [],
         journals = [], charts = [], settings = {}, fiscalYears = [], supportRequests = [],
+        regimeSuggestion = null, taxRegimeHistory = [],
+        taxRegimes = [],
+        payrollRules = null,
     } = props;
 
     const changeTab = (t: string) => {
@@ -73,10 +77,10 @@ export default function SettingsIndex(props: any) {
                     </div>
 
                     {/* Contenu de l'onglet actif */}
-                    {tab === 'company' && <CompanySection company={company} />}
+                    {tab === 'company' && <CompanySection company={company} regimeSuggestion={regimeSuggestion} history={taxRegimeHistory} taxRegimes={taxRegimes} />}
                     {tab === 'users' && <UsersSection users={users} />}
                     {tab === 'taxes' && <TaxesSection taxes={taxes} />}
-                    {tab === 'payroll' && <PayrollSection contributions={contributions} payItems={pay_items} />}
+                    {tab === 'payroll' && <PayrollSection contributions={contributions} payItems={pay_items} rules={payrollRules} company={company} />}
                     {tab === 'accounting' && <AccountingSection journals={journals} charts={charts} fiscalYears={fiscalYears} />}
                     {tab === 'general' && <GeneralSection settings={settings} company={company} />}
                     {['taxes','payroll','accounting','users'].includes(tab) && <SettingsCrud tab={tab} />}
@@ -90,7 +94,9 @@ export default function SettingsIndex(props: any) {
 
 /* ═══════════ SECTIONS ═══════════ */
 
-function CompanySection({ company }: any) {
+function CompanySection({ company, regimeSuggestion, history, taxRegimes }: {
+    company: any; regimeSuggestion: any; history: any[]; taxRegimes: TaxRegimeDefinition[];
+}) {
     const { data, setData, put, processing, errors } = useForm({
         name: company?.name || '',
         short_name: company?.short_name || '',
@@ -99,7 +105,15 @@ function CompanySection({ company }: any) {
         address: company?.address || '',
         rccm: company?.rccm || '',
         tax_id: company?.tax_id || '',
+        tax_regime: company?.tax_regime || '',
+        annual_turnover: company?.annual_turnover ?? '',
+        tax_activity: company?.tax_activity || 'other',
+        has_approved_management_center: Boolean(company?.has_approved_management_center),
+        tax_service_center: company?.tax_service_center || 'cdi',
     });
+    const suggestedRegime = company?.currency === 'XOF'
+        ? suggestTaxRegime(data.annual_turnover, taxRegimes) || regimeSuggestion
+        : null;
 
     const submit = (e: any) => {
         e.preventDefault();
@@ -149,10 +163,71 @@ function CompanySection({ company }: any) {
                             <input type="text" value={data.tax_id} onChange={(e) => setData('tax_id', e.target.value)}
                                 className="w-full border-gray-300 rounded-md shadow-sm focus:border-gray-900 focus:ring-gray-900" />
                         </div>
+                        <div>
+                            <label className="block mb-1 text-sm font-medium text-gray-700">Régime d'imposition *</label>
+                            <select value={data.tax_regime} onChange={(e) => setData('tax_regime', e.target.value)} required
+                                className="w-full border-gray-300 rounded-md shadow-sm focus:border-gray-900 focus:ring-gray-900">
+                                <option value="">Sélectionner un régime</option>
+                                {taxRegimes.map((regime) => <option key={regime.code} value={regime.code}>{regime.label}</option>)}
+                            </select>
+                            {errors.tax_regime && <p className="mt-1 text-sm text-red-600">{errors.tax_regime}</p>}
+                        </div>
+                        <div>
+                            <label className="block mb-1 text-sm font-medium text-gray-700">Chiffre d'affaires annuel TTC (FCFA/XOF)</label>
+                            <input type="number" min="0" step="0.01" value={data.annual_turnover} onChange={(e) => setData('annual_turnover', e.target.value)}
+                                className="w-full border-gray-300 rounded-md shadow-sm focus:border-gray-900 focus:ring-gray-900" />
+                            {errors.annual_turnover && <p className="mt-1 text-sm text-red-600">{errors.annual_turnover}</p>}
+                        </div>
+                        <div>
+                            <label className="block mb-1 text-sm font-medium text-gray-700">Activité principale</label>
+                            <select value={data.tax_activity} onChange={(e) => setData('tax_activity', e.target.value)}
+                                className="w-full border-gray-300 rounded-md shadow-sm focus:border-gray-900 focus:ring-gray-900">
+                                <option value="commerce">Commerce</option>
+                                <option value="other">Services, industrie et autres activités</option>
+                                <option value="telecommunications_tic">Télécommunications / TIC</option>
+                            </select>
+                        </div>
+                        <div>
+                            <label className="block mb-1 text-sm font-medium text-gray-700">Centre des impôts</label>
+                            <select value={data.tax_service_center} onChange={(e) => setData('tax_service_center', e.target.value)}
+                                className="w-full border-gray-300 rounded-md shadow-sm focus:border-gray-900 focus:ring-gray-900">
+                                <option value="cdi">CDI</option>
+                                <option value="dme">DME</option>
+                                <option value="dge">DGE</option>
+                            </select>
+                        </div>
+                        <label className="flex items-center gap-2 text-sm text-gray-700 md:col-span-2">
+                            <input type="checkbox" checked={data.has_approved_management_center} onChange={(e) => setData('has_approved_management_center', e.target.checked)} />
+                            Adhérent à un centre de gestion agréé (CGA)
+                        </label>
+                        <p className="text-xs text-gray-500 md:col-span-2">
+                            {company?.currency !== 'XOF' ? 'La devise comptable diffère de XOF; convertir le CA en FCFA/XOF avant toute suggestion ou simulation. ' : ''}
+                            {suggestedRegime ? `Régime suggéré selon le classeur : ${suggestedRegime.label}. ` : ''}
+                            Suggestion indicative; le régime reste à sélectionner et à confirmer manuellement. Saisir le CA TTC en FCFA/XOF, même si la devise comptable est différente.
+                        </p>
                         <div className="md:col-span-2">
                             <label className="block mb-1 text-sm font-medium text-gray-700">Adresse complète</label>
                             <textarea value={data.address} onChange={(e) => setData('address', e.target.value)} rows={3}
                                 className="w-full border-gray-300 rounded-md shadow-sm focus:border-gray-900 focus:ring-gray-900" />
+                        </div>
+
+                        <div className="p-6 bg-white rounded-lg shadow">
+                            <h3 className="mb-3 font-semibold text-gray-800">Historique du profil fiscal</h3>
+                            {history.length === 0 ? <p className="text-sm text-gray-500">Aucun changement enregistré.</p> : (
+                                <ol className="space-y-3">
+                                    {history.map((entry: any) => (
+                                        <li key={entry.id} className="border-l-2 border-indigo-300 pl-3 text-sm">
+                                            <p className="font-medium">{entry.source === 'creation' ? 'Profil initial' : 'Profil modifié'} · {new Date(entry.effective_at).toLocaleString('fr-FR')}</p>
+                                            <p className="text-gray-500">
+                                                {entry.old_profile?.tax_regime || '—'} → {entry.new_profile?.tax_regime || '—'}
+                                                {' · CA TTC : '}
+                                                {entry.old_profile?.annual_turnover ?? '—'} → {entry.new_profile?.annual_turnover ?? '—'} XOF
+                                                {entry.actor?.name ? ` · ${entry.actor.name}` : ''}
+                                            </p>
+                                        </li>
+                                    ))}
+                                </ol>
+                            )}
                         </div>
                     </div>
                     <div className="flex justify-end gap-2 mt-6">
@@ -344,9 +419,149 @@ function TaxesSection({ taxes }: any) {
     );
 }
 
-function PayrollSection({ contributions, payItems }: any) {
+function PayrollSection({ contributions, payItems, rules, company }: any) {
+    const form = useForm<any>({ payroll_rules: rules });
+    const updateGroup = (group: string, key: string, value: any) => {
+        const current = form.data.payroll_rules;
+        form.setData('payroll_rules', { ...current, [group]: { ...current[group], [key]: value } });
+    };
+    const updateScalar = (key: string, value: any) => {
+        form.setData('payroll_rules', { ...form.data.payroll_rules, [key]: value });
+    };
+    const updateBracket = (index: number, key: string, value: number | null) => {
+        const brackets = [...form.data.payroll_rules.its.brackets];
+        brackets[index] = { ...brackets[index], [key]: value };
+        updateGroup('its', 'brackets', brackets);
+    };
+    const setNumber = (value: string) => value === '' ? 0 : Number(value);
+    const accountingLabels: Record<string, string> = {
+        salary_expense: 'Salaires imposables',
+        bonus_expense: 'Gratifications et primes exceptionnelles',
+        non_taxable_allowance_expense: 'Indemnités non imposables',
+        cnps_expense: 'Charges patronales CNPS',
+        cmu_expense: 'Charge patronale CMU',
+        employer_contribution_expense: 'Contribution employeur',
+        apprenticeship_expense: "Taxe d’apprentissage",
+        continuing_training_expense: 'Formation professionnelle continue',
+        net_salary_payable: 'Salaires nets dus',
+        its_payable: 'ITS à reverser',
+        employer_contribution_payable: 'Contribution employeur à reverser',
+        fdfp_payable: 'FDFP à reverser',
+        cnps_payable: 'CNPS à reverser',
+        cmu_payable: 'CMU à reverser',
+        employee_advance_recovery: 'Remboursements d’avances',
+        insurance_payable: 'Assurances retenues',
+        cash: 'Paiement en espèces',
+        bank: 'Paiement par banque',
+    };
+    const numberField = (label: string, value: number, onChange: (value: string) => void, step = '0.01') => (
+        <label className="block text-sm text-gray-700">
+            <span className="mb-1 block">{label}</span>
+            <input type="number" min="0" step={step} value={value} onChange={(event) => onChange(event.target.value)}
+                className="w-full rounded-md border-gray-300 text-sm" />
+        </label>
+    );
+
     return (
         <div className="space-y-6">
+            <form
+                onSubmit={(event) => {
+                    event.preventDefault();
+                    form.put(route('settings.crud.payroll-rules.update', company.id), { preserveScroll: true });
+                }}
+                className="space-y-6 rounded-lg border border-amber-200 bg-white p-6 shadow"
+            >
+                <div>
+                    <h2 className="text-lg font-semibold text-gray-800">Règles de paie du classeur</h2>
+                    <p className="mt-1 text-sm text-amber-800">{rules.notice} Source : {rules.source}.</p>
+                    <ul className="mt-2 list-disc space-y-1 pl-5 text-xs text-gray-600">
+                        {rules.warnings.map((warning: string) => <li key={warning}>{warning}</li>)}
+                    </ul>
+                </div>
+                <div className="grid gap-6 lg:grid-cols-2">
+                    <section className="space-y-3">
+                        <h3 className="font-semibold text-gray-800">Temps de travail et cotisations</h3>
+                        <div className="grid gap-3 sm:grid-cols-2">
+                            {numberField('Heures mensuelles de référence', rules.monthly_work_hours, (value) => updateScalar('monthly_work_hours', setNumber(value)))}
+                            {numberField('Jours ouvrables par mois', rules.work_days_per_month, (value) => updateScalar('work_days_per_month', setNumber(value)))}
+                            {numberField('CNPS retraite — part salarié (%)', rules.cnps.employee_retirement_rate, (value) => updateGroup('cnps', 'employee_retirement_rate', setNumber(value)))}
+                            {numberField('CNPS retraite — part employeur (%)', rules.cnps.employer_retirement_rate, (value) => updateGroup('cnps', 'employer_retirement_rate', setNumber(value)))}
+                            {numberField('Plafond CNPS retraite (FCFA)', rules.cnps.retirement_ceiling, (value) => updateGroup('cnps', 'retirement_ceiling', setNumber(value)), '1')}
+                            {numberField('Prestations familiales (%)', rules.cnps.family_benefits_rate, (value) => updateGroup('cnps', 'family_benefits_rate', setNumber(value)))}
+                            {numberField('Accident du travail (%)', rules.cnps.work_accident_rate, (value) => updateGroup('cnps', 'work_accident_rate', setNumber(value)))}
+                            {numberField('Plafond prestations familiales / AT (FCFA)', rules.cnps.family_and_accident_ceiling, (value) => updateGroup('cnps', 'family_and_accident_ceiling', setNumber(value)), '1')}
+                            {numberField('CMU mensuelle par salarié affilié (FCFA)', rules.cmu.monthly_per_affiliated_employee, (value) => updateGroup('cmu', 'monthly_per_affiliated_employee', setNumber(value)), '1')}
+                            {numberField('Part salarié CMU (%)', rules.cmu.employee_share_percent, (value) => updateGroup('cmu', 'employee_share_percent', setNumber(value)))}
+                            {numberField('Taxe d’apprentissage (%)', rules.fdfp.apprenticeship_rate, (value) => updateGroup('fdfp', 'apprenticeship_rate', setNumber(value)))}
+                            {numberField('Formation professionnelle continue (%)', rules.fdfp.continuing_training_rate, (value) => updateGroup('fdfp', 'continuing_training_rate', setNumber(value)))}
+                        </div>
+                    </section>
+                    <section className="space-y-3">
+                        <h3 className="font-semibold text-gray-800">ITS, RICF et plafonds d’exonération</h3>
+                        <div className="overflow-x-auto">
+                            <table className="w-full text-xs">
+                                <thead><tr className="text-left text-gray-500"><th className="pb-2">Borne inférieure</th><th className="pb-2">Borne supérieure</th><th className="pb-2">Taux de la tranche (%)</th></tr></thead>
+                                <tbody>
+                                    {rules.its.brackets.map((bracket: any, index: number) => (
+                                        <tr key={index}>
+                                            <td className="pr-2 pb-2"><input aria-label={`Borne inférieure tranche ${index + 1}`} type="number" min="0" step="1" value={bracket.lower} onChange={(event) => updateBracket(index, 'lower', setNumber(event.target.value))} className="w-full rounded border-gray-300 text-xs" /></td>
+                                            <td className="pr-2 pb-2"><input aria-label={`Borne supérieure tranche ${index + 1}`} type="number" min="0" step="1" value={bracket.upper ?? ''} onChange={(event) => updateBracket(index, 'upper', event.target.value === '' ? null : setNumber(event.target.value))} className="w-full rounded border-gray-300 text-xs" /></td>
+                                            <td className="pb-2"><input aria-label={`Taux tranche ${index + 1}`} type="number" min="0" max="100" step="0.01" value={bracket.marginal_rate} onChange={(event) => updateBracket(index, 'marginal_rate', setNumber(event.target.value))} className="w-full rounded border-gray-300 text-xs" /></td>
+                                        </tr>
+                                    ))}
+                                </tbody>
+                            </table>
+                        </div>
+                        <p className="text-xs text-gray-500">Le taux de la tranche est appliqué au revenu imposable total de cette tranche, conformément au classeur fourni.</p>
+                        <div className="grid gap-3 sm:grid-cols-2">
+                            {numberField('RICF par demi-part supplémentaire (FCFA)', rules.its.ricf_per_half_part, (value) => updateGroup('its', 'ricf_per_half_part', setNumber(value)), '1')}
+                            {numberField('Nombre maximal de parts', rules.its.maximum_tax_parts, (value) => updateGroup('its', 'maximum_tax_parts', setNumber(value)), '0.5')}
+                            {numberField('Arrondi ITS (décimales)', rules.its.rounding_decimals, (value) => updateGroup('its', 'rounding_decimals', setNumber(value)), '1')}
+                            {numberField('Taux informatif affiché sur le bulletin (%)', rules.its.display_rate_percent ?? 0, (value) => updateGroup('its', 'display_rate_percent', setNumber(value)))}
+                            {numberField('Plafond transport non imposable (FCFA)', rules.transport_tax_free_ceiling, (value) => updateScalar('transport_tax_free_ceiling', setNumber(value)), '1')}
+                        </div>
+                        <label className="flex items-center gap-2 text-sm text-gray-700">
+                            <input type="checkbox" checked={rules.its.deduct_employee_cnps} onChange={(event) => updateGroup('its', 'deduct_employee_cnps', event.target.checked)} />
+                            Déduire la CNPS salariale de la base ITS
+                        </label>
+                        <label className="flex items-center gap-2 text-sm text-gray-700">
+                            <input type="checkbox" checked={rules.representation_is_taxable} onChange={(event) => updateScalar('representation_is_taxable', event.target.checked)} />
+                            Rendre l’indemnité de représentation imposable
+                        </label>
+                    </section>
+                    <section className="space-y-3">
+                        <h3 className="font-semibold text-gray-800">Primes, contribution employeur et heures supplémentaires</h3>
+                        <div className="grid gap-3 sm:grid-cols-2">
+                            {numberField('Contribution employeur — personnel local (%)', rules.employer_contribution.local_rate, (value) => updateGroup('employer_contribution', 'local_rate', setNumber(value)))}
+                            {numberField('Contribution employeur — expatriés (%)', rules.employer_contribution.expatriate_rate, (value) => updateGroup('employer_contribution', 'expatriate_rate', setNumber(value)))}
+                            {numberField('Ancienneté minimale (années)', rules.seniority.minimum_completed_years, (value) => updateGroup('seniority', 'minimum_completed_years', setNumber(value)), '1')}
+                            {numberField('Prime par année d’ancienneté (%)', rules.seniority.rate_per_year, (value) => updateGroup('seniority', 'rate_per_year', setNumber(value)))}
+                            {numberField('Plafond prime d’ancienneté (%)', rules.seniority.maximum_rate, (value) => updateGroup('seniority', 'maximum_rate', setNumber(value)))}
+                        </div>
+                        <div className="grid gap-3 sm:grid-cols-2">
+                            {rules.overtime_rates.map((rate: number, index: number) => numberField(`Majoration heures supplémentaires — tranche ${index + 1} (%)`, rate, (value) => updateScalar('overtime_rates', rules.overtime_rates.map((item: number, i: number) => i === index ? setNumber(value) : item))))}
+                        </div>
+                    </section>
+                    <section className="space-y-3">
+                        <h3 className="font-semibold text-gray-800">Comptes SYSCOHADA du journal de paie</h3>
+                        <div className="grid gap-3 sm:grid-cols-2">
+                            {Object.entries(accountingLabels).map(([key, label]) => (
+                                <label key={key} className="block text-sm text-gray-700">
+                                    <span className="mb-1 block">{label}</span>
+                                    <input value={rules.accounting[key]} onChange={(event) => updateGroup('accounting', key, event.target.value)} inputMode="numeric" pattern="[0-9]{3,20}" required className="w-full rounded-md border-gray-300 text-sm" />
+                                </label>
+                            ))}
+                        </div>
+                    </section>
+                </div>
+                <div className="flex items-center justify-between border-t pt-4">
+                    <p className="text-xs text-gray-500">Les réglages s’appliqueront aux prochains calculs. Une paie validée conservera son instantané de règles.</p>
+                    <button disabled={form.processing} className="rounded-md bg-indigo-600 px-4 py-2 text-sm font-medium text-white disabled:opacity-50">
+                        {form.processing ? 'Enregistrement…' : 'Enregistrer les règles'}
+                    </button>
+                </div>
+                {form.errors.payroll_rules && <p className="text-sm text-red-600">{form.errors.payroll_rules}</p>}
+            </form>
             <div className="bg-white rounded-lg shadow">
                 <div className="flex items-center gap-3 px-6 py-4 border-b border-gray-200">
                     <span className="text-2xl"></span>
