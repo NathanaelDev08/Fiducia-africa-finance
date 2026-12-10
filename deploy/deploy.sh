@@ -9,7 +9,7 @@
 set -euo pipefail
 
 REPO_URL="${REPO_URL:-https://github.com/NathanaelDev08/Fiducia-africa-finance.git}"
-BRANCH="${BRANCH:-feat/free-storage-neon-b2}"
+BRANCH="${BRANCH:-main}"
 APP_DIR="${APP_DIR:-/opt/fiducia-erp}"
 SWAP_GB="${SWAP_GB:-4}"
 IMAGE="${IMAGE:-fiducia-erp:latest}"
@@ -20,8 +20,12 @@ log()  { printf '\n\033[1;34m==> %s\033[0m\n' "$*"; }
 warn() { printf '\033[1;33m    %s\033[0m\n' "$*"; }
 die()  { printf '\033[1;31mERREUR : %s\033[0m\n' "$*" >&2; exit 1; }
 
-[ "$(id -u)" -eq 0 ] && SUDO="" || SUDO="sudo"
-$SUDO -n true 2>/dev/null || die "Ce script a besoin de sudo sans mot de passe (utilisateur 'ubuntu')."
+if [ "$(id -u)" -eq 0 ]; then
+    SUDO=""
+else
+    SUDO="sudo"
+    $SUDO -A true 2>/dev/null || die "Cette opération nécessite une confirmation sudo."
+fi
 
 # ---------------------------------------------------------------------------
 # 1. Swap (indispensable avec 1 Go de RAM pour compiler / faire tourner PHP)
@@ -79,8 +83,11 @@ if [ ! -d "$APP_DIR/.git" ]; then
     $SUDO chown -R "$(id -u):$(id -g)" "$APP_DIR"
     git clone --branch "$BRANCH" "$REPO_URL" "$APP_DIR"
 else
+    [ -z "$(git -C "$APP_DIR" status --porcelain)" ] \
+        || die "Le dépôt sur le serveur contient des changements locaux. Sauvegardez-les et nettoyez le dépôt avant mise à jour."
     git -C "$APP_DIR" fetch origin "$BRANCH"
-    git -C "$APP_DIR" reset --hard "origin/$BRANCH"
+    git -C "$APP_DIR" merge --ff-only "origin/$BRANCH" \
+        || die "Mise à jour impossible sans fusion. Aucun changement local n'a été écrasé."
 fi
 
 cd "$APP_DIR"
@@ -127,6 +134,9 @@ fi
 # ---------------------------------------------------------------------------
 # 6. Démarrage
 # ---------------------------------------------------------------------------
+log "Sauvegarde chiffrée avant toute migration"
+./deploy/backup.sh
+
 log "Démarrage des conteneurs"
 $DOCKER compose -f docker-compose.prod.yml up -d --remove-orphans
 
@@ -144,6 +154,17 @@ if ! $DOCKER compose -f docker-compose.prod.yml exec -T app curl -fsS http://127
     $DOCKER compose -f docker-compose.prod.yml logs --tail=80 app || true
     die "Vérifiez DATABASE_URL / DB_HOST dans .env.production et l'onglet Réseau Supabase."
 fi
+
+log "Vérification de l'état des migrations"
+migration_status="$($DOCKER compose -f docker-compose.prod.yml exec -T app php artisan migrate:status --no-interaction)" \
+    || die "Impossible de vérifier l'état des migrations."
+if printf '%s\n' "$migration_status" | grep -qi 'Pending'; then
+    printf '%s\n' "$migration_status" >&2
+    die "Des migrations restent en attente après le démarrage."
+fi
+
+$DOCKER compose -f docker-compose.prod.yml exec -T app curl -fsS http://127.0.0.1:8080/login >/dev/null \
+    || die "La page de connexion ne répond pas après le déploiement."
 
 $DOCKER compose -f docker-compose.prod.yml ps
 
