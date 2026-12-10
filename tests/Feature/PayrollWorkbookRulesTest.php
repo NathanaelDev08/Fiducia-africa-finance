@@ -11,17 +11,21 @@ use App\Modules\Accounting\Models\Journal;
 use App\Modules\Hr\Models\ContractType;
 use App\Modules\Hr\Models\Employee;
 use App\Modules\Hr\Models\EmployeeContract;
+use App\Modules\Payroll\Database\Seeders\PayrollBaseSeeder;
 use App\Modules\Payroll\Models\PayItem;
+use App\Modules\Payroll\Models\PayItemRate;
 use App\Modules\Payroll\Models\PayRun;
 use App\Modules\Payroll\Models\Payslip;
+use App\Modules\Payroll\Models\SocialContribution;
 use App\Modules\Payroll\Services\PayrollAccountingService;
 use App\Modules\Payroll\Services\PayrollEngine;
-use App\Modules\Payroll\Services\PayrollRulesService;
 use App\Modules\Payroll\Services\PayrollPreflightService;
+use App\Modules\Payroll\Services\PayrollRulesService;
 use App\Modules\Payroll\Services\PayslipPdfData;
-use App\Policies\PayrollPolicy;
 use App\Modules\Tax\Services\ItsDeclarationPdfData;
+use App\Policies\PayrollPolicy;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\DB;
 use Inertia\Testing\AssertableInertia as Assert;
 use Spatie\Permission\Models\Role;
 use Tests\TestCase;
@@ -51,6 +55,98 @@ class PayrollWorkbookRulesTest extends TestCase
             'PARAMETRE DE GESTION.xlsx — Feuil1',
             $payRun->fresh()->payroll_rules_snapshot['source']
         );
+    }
+
+    public function test_cnps_employee_retirement_uses_taxable_gross_as_its_calculation_base(): void
+    {
+        [$company, , $payRun] = $this->createPayrollFixture();
+        $allowance = PayItem::create([
+            'company_id' => $company->id,
+            'code' => 'NON_TAXABLE_CONTRIBUTION',
+            'name' => 'Prime non imposable soumise à cotisation',
+            'type' => 'earning',
+            'calculation_method' => 'fixed',
+            'is_taxable' => false,
+            'is_subject_to_contributions' => true,
+            'is_visible_on_payslip' => true,
+            'is_active' => true,
+        ]);
+        PayItemRate::create([
+            'pay_item_id' => $allowance->id,
+            'fixed_amount' => 100000,
+            'effective_from' => '2026-12-01',
+            'is_active' => true,
+        ]);
+
+        app(PayrollEngine::class)->calculatePayRun($payRun);
+
+        $items = $payRun->fresh()->payslips()->firstOrFail()->items()->with('payItem')->get();
+        $employeeRetirement = $items->first(fn ($item) => $item->payItem->code === 'CNPS_RET_SAL');
+        $employerRetirement = $items->first(fn ($item) => $item->payItem->code === 'CNPS_RET_PAT');
+
+        $this->assertSame(300000.0, (float) $employeeRetirement->base_amount);
+        $this->assertSame(18900.0, (float) $employeeRetirement->amount);
+        $this->assertSame(400000.0, (float) $employerRetirement->base_amount);
+    }
+
+    public function test_payroll_base_seeder_uses_the_salaried_cnps_retirement_rate_of_6_3_percent(): void
+    {
+        $this->seed(PayrollBaseSeeder::class);
+
+        $rate = SocialContribution::query()
+            ->where('code', 'CNPS_RET')
+            ->firstOrFail()
+            ->getActiveRateForDate(now()->toDateString());
+
+        $this->assertSame(6.3, (float) $rate->employee_rate);
+    }
+
+    public function test_cnps_migration_corrects_existing_rate_and_company_payroll_rules(): void
+    {
+        [$company] = $this->createPayrollFixture();
+        $contributionId = DB::table('social_contributions')->insertGetId([
+            'code' => 'CNPS_RET',
+            'name' => 'CNPS - Retraite',
+            'organism' => 'CNPS',
+            'is_active' => true,
+            'created_at' => now(),
+            'updated_at' => now(),
+        ]);
+        DB::table('social_contribution_rates')->insert([
+            'social_contribution_id' => $contributionId,
+            'employee_rate' => 4.8,
+            'employer_rate' => 7.7,
+            'ceiling' => 500000,
+            'effective_from' => '2020-01-01',
+            'is_active' => true,
+            'created_at' => now(),
+            'updated_at' => now(),
+        ]);
+        $rules = config('ivorian_payroll');
+        $rules['cnps']['employee_retirement_rate'] = 4.8;
+        DB::table('settings')->insert([
+            'company_id' => $company->id,
+            'key' => 'payroll_rules',
+            'value' => json_encode($rules, JSON_THROW_ON_ERROR),
+            'group' => 'payroll',
+            'created_at' => now(),
+            'updated_at' => now(),
+        ]);
+
+        $migration = require base_path('app/Modules/Payroll/Database/Migrations/2026_12_10_000004_correct_cnps_employee_retirement_rate.php');
+        $migration->up();
+
+        $this->assertDatabaseHas('social_contribution_rates', [
+            'social_contribution_id' => $contributionId,
+            'employee_rate' => 6.3,
+        ]);
+        $savedRules = json_decode(
+            DB::table('settings')->where('company_id', $company->id)->where('key', 'payroll_rules')->value('value'),
+            true,
+            512,
+            JSON_THROW_ON_ERROR
+        );
+        $this->assertSame(6.3, (float) $savedRules['cnps']['employee_retirement_rate']);
     }
 
     public function test_payroll_displays_cmu_shares_and_ricf_without_changing_the_net_its(): void

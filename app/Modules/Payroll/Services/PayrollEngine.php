@@ -230,13 +230,14 @@ class PayrollEngine
 
         if ($contract->has_cnps) {
             $retirementBase = min($contributionBase, (float) $rules['cnps']['retirement_ceiling']);
+            $employeeRetirementBase = min($taxableGross, (float) $rules['cnps']['retirement_ceiling']);
             $familyAccidentBase = min($contributionBase, (float) $rules['cnps']['family_and_accident_ceiling']);
-            $employeeRetirement = round($retirementBase * (float) $rules['cnps']['employee_retirement_rate'] / 100, 0);
+            $employeeRetirement = round($employeeRetirementBase * (float) $rules['cnps']['employee_retirement_rate'] / 100, 0);
             $employerRetirement = round($retirementBase * (float) $rules['cnps']['employer_retirement_rate'] / 100, 0);
             $familyBenefits = round($familyAccidentBase * (float) $rules['cnps']['family_benefits_rate'] / 100, 0);
             $workAccident = round($familyAccidentBase * (float) $rules['cnps']['work_accident_rate'] / 100, 0);
 
-            $employeeContributions[] = $this->generatedLine($employee, 'CNPS_RET_SAL', 'CNPS retraite (part salariale)', $retirementBase, $rules['cnps']['employee_retirement_rate'], $employeeRetirement, 'employee_contribution');
+            $employeeContributions[] = $this->generatedLine($employee, 'CNPS_RET_SAL', 'CNPS retraite (part salariale)', $employeeRetirementBase, $rules['cnps']['employee_retirement_rate'], $employeeRetirement, 'employee_contribution');
             $employerContributions[] = $this->generatedLine($employee, 'CNPS_RET_PAT', 'CNPS retraite (part patronale)', $retirementBase, $rules['cnps']['employer_retirement_rate'], $employerRetirement, 'employer_contribution');
             $employerContributions[] = $this->generatedLine($employee, 'CNPS_PF_PAT', 'CNPS prestations familiales', $familyAccidentBase, $rules['cnps']['family_benefits_rate'], $familyBenefits, 'employer_contribution');
             $employerContributions[] = $this->generatedLine($employee, 'CNPS_AT_PAT', 'CNPS accident du travail', $familyAccidentBase, $rules['cnps']['work_accident_rate'], $workAccident, 'employer_contribution');

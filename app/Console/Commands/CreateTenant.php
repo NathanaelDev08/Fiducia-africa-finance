@@ -171,7 +171,7 @@ class CreateTenant extends Command
         // 4. Cotisations sociales (si table existe)
         if (DB::table('social_contributions')->count() === 0) {
             $contribs = [
-                ['code' => 'CNPS_RET', 'name' => 'CNPS - Retraite', 'emp_rate' => 4.80, 'er_rate' => 7.70],
+                ['code' => 'CNPS_RET', 'name' => 'CNPS - Retraite', 'emp_rate' => 6.30, 'er_rate' => 7.70],
                 ['code' => 'CNPS_PF', 'name' => 'CNPS - Prestations Familiales', 'emp_rate' => 0, 'er_rate' => 5.00],
                 ['code' => 'CNPS_AT', 'name' => 'CNPS - Accidents du Travail', 'emp_rate' => 0, 'er_rate' => 2.00],
             ];

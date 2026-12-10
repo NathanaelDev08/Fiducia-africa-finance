@@ -121,7 +121,7 @@ class TenantProvisioningService
         $existing = DB::table('social_contributions')->count();
         if ($existing === 0) {
             $contribs = [
-                ['code' => 'CNPS_RET', 'name' => 'CNPS - Retraite', 'emp' => 4.80, 'er' => 7.70],
+                ['code' => 'CNPS_RET', 'name' => 'CNPS - Retraite', 'emp' => 6.30, 'er' => 7.70],
                 ['code' => 'CNPS_PF', 'name' => 'CNPS - Prestations Familiales', 'emp' => 0, 'er' => 5.00],
                 ['code' => 'CNPS_AT', 'name' => 'CNPS - Accidents de Travail', 'emp' => 0, 'er' => 2.00],
             ];
