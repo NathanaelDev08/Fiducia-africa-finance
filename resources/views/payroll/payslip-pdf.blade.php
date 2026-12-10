@@ -6,6 +6,7 @@
     <style>
         @page { size: A4 portrait; margin: 9mm; }
         * { box-sizing: border-box; }
+@include('documents.partials.pdf-brand-styles')
         body {
             margin: 0;
             color: #24221d;
@@ -17,16 +18,6 @@
         td, th { vertical-align: middle; }
         .right { text-align: right; }
         .muted { color: #716e66; }
-        .header td { vertical-align: top; }
-        .logo-cell { width: 48px; padding-right: 10px; }
-        .logo { width: 40px; height: 40px; object-fit: contain; }
-        .company-cell { width: 64%; }
-        .company-name { font-size: 14px; font-weight: bold; }
-        .company-details { margin-top: 4px; color: #68655e; font-size: 8px; line-height: 1.5; }
-        .title-cell { text-align: right; }
-        .document-title { font-size: 14px; font-weight: bold; white-space: nowrap; }
-        .period { display: inline-block; margin-top: 4px; padding: 3px 8px; border-radius: 9px; background: #f0eee8; color: #655f50; font-size: 8px; text-transform: uppercase; }
-        .header-rule { margin: 8px 0; border-top: 2px solid #25231e; }
         .employee-card { margin-bottom: 9px; border: 1px solid #ddd9ce; border-radius: 7px; padding: 2px 6px; }
         .employee-card td { padding: 5px 4px; border-bottom: 1px solid #eeece6; }
         .employee-card tr:last-child td { border-bottom: 0; }
@@ -35,7 +26,7 @@
         .salary-table { margin-top: 8px; }
         .salary-table th {
             padding: 6px 6px;
-            background: #24221d;
+            background: #1a3a6a;
             color: #fff;
             font-size: 7.5px;
             text-align: left;
@@ -43,7 +34,7 @@
         }
         .salary-table th:nth-child(n+2) { text-align: right; }
         .salary-table td { padding: 3px 6px; border-bottom: 1px solid #eceae4; }
-        .salary-table .section td { padding: 5px 6px; background: #f2f0ea; font-size: 8px; font-weight: bold; text-transform: uppercase; }
+        .salary-table .section td { padding: 5px 6px; background: #f3f6fa; color: #1a3a6a; font-size: 8px; font-weight: bold; text-transform: uppercase; }
         .salary-table .amount { text-align: right; font-family: "DejaVu Sans Mono", monospace; font-size: 8.5px; }
         .salary-table .total td { border-top: 1.5px solid #302d26; border-bottom: 1px solid #bcb8ae; font-weight: bold; }
         .leave-card { margin-top: 9px; padding: 8px 9px; border: 1px solid #e7d4a9; border-radius: 8px; background: #fbf5e7; }
@@ -55,14 +46,14 @@
         .summary-row td:first-child { padding-right: 5px; }
         .summary-row td:last-child { padding-left: 5px; }
         .panel { border: 1px solid #ddd9ce; border-radius: 7px; overflow: hidden; }
-        .panel-title { padding: 6px 7px; background: #f2f0ea; font-size: 8px; font-weight: bold; text-transform: uppercase; }
+        .panel-title { padding: 6px 7px; background: #f3f6fa; color: #1a3a6a; font-size: 8px; font-weight: bold; text-transform: uppercase; }
         .panel table td { padding: 5px 7px; border-bottom: 1px solid #eeece6; }
         .panel table tr:last-child td { border-bottom: 0; }
         .panel .panel-amount { text-align: right; font-family: "DejaVu Sans Mono", monospace; font-size: 8px; }
         .employer-panel { margin-top: 9px; }
         .employer-table td { padding: 4px 7px; border-bottom: 1px solid #eeece6; }
         .employer-table td:nth-child(even) { text-align: right; font-family: "DejaVu Sans Mono", monospace; font-size: 8px; }
-        .net-box { margin-top: 9px; padding: 11px 12px; border: 2px solid #302d26; border-radius: 10px; }
+        .net-box { margin-top: 9px; padding: 11px 12px; border: 2px solid #1a3a6a; border-radius: 10px; }
         .net-box td:first-child { font-size: 12px; font-weight: bold; letter-spacing: 1px; }
         .net-amount { text-align: right; font-size: 20px; font-weight: bold; white-space: nowrap; }
         .net-currency { font-size: 11px; }
@@ -146,29 +137,13 @@
     $employerRows = $employerLines->values()->chunk(2);
 @endphp
 
-<table class="header">
-    <tr>
-        @if ($companyLogo)
-            <td class="logo-cell"><img class="logo" src="{{ $companyLogo }}" alt="Logo"></td>
-        @endif
-        <td class="company-cell">
-            <div class="company-name">{{ mb_strtoupper($company->name) }}</div>
-            <div class="company-details">
-                @if ($company->social_id) N° CNPS employeur : {{ $company->social_id }} @endif
-                @if ($company->ncc) &middot; NCC : {{ $company->ncc }} @endif
-                @if ($company->phone) &middot; Tél. : {{ $company->phone }} @endif
-                @if ($company->address) <br>{{ $company->address }} @endif
-                @if ($company->rccm) <br>RCCM : {{ $company->rccm }} @endif
-            </div>
-        </td>
-        <td class="title-cell">
-            <div class="document-title">BULLETIN DE PAIE</div>
-            <span class="period">{{ $periodLabel }}</span>
-        </td>
-    </tr>
-</table>
-
-<div class="header-rule"></div>
+@include('documents.partials.brand-header', [
+    'company' => $company,
+    'brandLogo' => $brandLogo,
+    'documentTitle' => 'BULLETIN DE PAIE',
+    'documentSubtitle' => null,
+    'documentMeta' => [['value' => $periodLabel, 'badge' => true]],
+])
 
 <table class="employee-card">
     <tr>

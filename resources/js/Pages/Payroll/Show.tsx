@@ -1,5 +1,5 @@
 import ErpLayout from '@/Layouts/ErpLayout';
-import { Head, Link, router } from '@inertiajs/react';
+import { Head, Link, router, useForm } from '@inertiajs/react';
 import { useState, useEffect } from 'react';
 import { Banknote, CircleDollarSign, Landmark, Wallet } from 'lucide-react';
 import SummaryCard from '@/Components/SummaryCard';
@@ -60,6 +60,52 @@ interface PayRunDetails {
 interface Props {
     payRun: PayRunDetails;
     initialTab: string;
+    employees: { id: number; name: string; matricule: string }[];
+    payItems: { id: number; code: string; name: string; type: string }[];
+    payrollVariables: PayrollVariable[];
+    payrollReport: PayrollReport;
+    preflight: { can_validate: boolean; issues: { severity: 'blocking' | 'warning'; code: string; message: string }[] };
+    permissions: { validate: boolean; post: boolean };
+}
+
+interface PayrollReport {
+    statutoryLines: { label: string; type: string; amount: number }[];
+    departments: { department: string; employees: number; gross: number; deductions: number; net: number; employer: number }[];
+    reconciliation: { gross: number; deductions: number; net: number; difference: number; employer_cost: number };
+    paymentReconciliation: PaymentLiability[];
+    payments: PayrollPaymentRecord[];
+    rules: { source: string; provisional: boolean; calculated_at: string | null; warnings: string[] };
+}
+
+interface PaymentLiability {
+    code: string;
+    label: string;
+    due: number;
+    paid: number;
+    remaining: number;
+    status: 'paid' | 'partial' | 'due';
+}
+
+interface PayrollPaymentRecord {
+    id: number;
+    liability_code: string;
+    amount: number;
+    paid_on: string | null;
+    reference: string | null;
+    payment_method: 'bank' | 'cash';
+    journal_reference: string | null;
+    created_by: string;
+}
+
+interface PayrollVariable {
+    id: number;
+    employee: string;
+    pay_item: string;
+    pay_item_code: string;
+    amount: number;
+    quantity: number | null;
+    effective_date: string | null;
+    description: string | null;
 }
 
 type TabKey = 'overview' | 'bulletins' | 'comptabilite' | 'historique';
@@ -74,7 +120,7 @@ const STATUS_CONFIG: Record<string, { label: string; color: string }> = {
 
 const formatMoney = (v: number) => (v || 0).toLocaleString('fr-FR') + ' FCFA';
 
-export default function Show({ payRun, initialTab }: Props) {
+export default function Show({ payRun, initialTab, employees, payItems, payrollVariables, payrollReport, preflight, permissions }: Props) {
     const [activeTab, setActiveTab] = useState<TabKey>((initialTab as TabKey) || 'overview');
     const [confirmAction, setConfirmAction] = useState<{ label: string; route: string; color: string } | null>(null);
 
@@ -86,12 +132,13 @@ export default function Show({ payRun, initialTab }: Props) {
 
     const executeAction = () => {
         if (!confirmAction) return;
-        router.post(confirmAction.route, {}, { onFinish: () => setConfirmAction(null) });
+        const payload = confirmAction.route === route('payroll.validate', payRun.id) ? { confirm_anomalies: true } : {};
+        router.post(confirmAction.route, payload, { onFinish: () => setConfirmAction(null) });
     };
 
     const canCalculate = payRun.status === 'draft' && !payRun.is_locked;
-    const canValidate = payRun.status === 'calculated' && !payRun.is_locked;
-    const canPost = (payRun.status === 'calculated' || payRun.status === 'validated') && !payRun.accounting_entry_id && !payRun.is_locked;
+    const canValidate = permissions.validate && preflight.can_validate && payRun.status === 'calculated' && !payRun.is_locked;
+    const canPost = permissions.post && payRun.status === 'validated' && !payRun.accounting_entry_id && !payRun.is_locked;
     const canLock = payRun.status === 'posted' && !payRun.is_locked;
 
     const cfg = STATUS_CONFIG[payRun.status] || STATUS_CONFIG.draft;
@@ -156,11 +203,28 @@ export default function Show({ payRun, initialTab }: Props) {
 
                     </div>
 
+                    {payRun.status === 'calculated' && preflight.issues.length > 0 && (
+                        <section aria-label="Contrôles préalables de paie" className={`rounded-lg border p-4 ${preflight.can_validate ? 'border-amber-300 bg-amber-50 text-amber-950' : 'border-red-300 bg-red-50 text-red-950'}`}>
+                            <h2 className="font-semibold">Contrôles avant validation</h2>
+                            <ul className="mt-2 list-disc space-y-1 pl-5 text-sm">
+                                {preflight.issues.map((issue, index) => <li key={`${issue.code}-${index}`}>{issue.message}{issue.severity === 'warning' ? ' (à confirmer)' : ' (bloquant)'}</li>)}
+                            </ul>
+                        </section>
+                    )}
+
                     {/* BARRE D'ONGLETS */}
                     <TabBar tabs={tabs} activeKey={activeTab} onChange={setActiveTab} ariaLabel="Navigation de la période de paie" />
 
                     <div className="bg-white rounded-b-lg shadow-sm p-6">
-                        {activeTab === 'overview' && <OverviewTab payRun={payRun} />}
+                        {activeTab === 'overview' && (
+                            <OverviewTab
+                                payRun={payRun}
+                                employees={employees}
+                                payItems={payItems}
+                                payrollVariables={payrollVariables}
+                                payrollReport={payrollReport}
+                            />
+                        )}
                         {activeTab === 'bulletins' && <BulletinsTab payRun={payRun} />}
                         {activeTab === 'comptabilite' && <ComptabiliteTab payRun={payRun} />}
                         {activeTab === 'historique' && <HistoriqueTab payRun={payRun} />}
@@ -188,7 +252,13 @@ export default function Show({ payRun, initialTab }: Props) {
 }
 
 /* ===== ONGLET 1 : VUE D'ENSEMBLE ===== */
-function OverviewTab({ payRun }: { payRun: PayRunDetails }) {
+function OverviewTab({ payRun, employees, payItems, payrollVariables, payrollReport }: {
+    payRun: PayRunDetails;
+    employees: Props['employees'];
+    payItems: Props['payItems'];
+    payrollVariables: PayrollVariable[];
+    payrollReport: PayrollReport;
+}) {
     return (
         <div className="space-y-6">
             <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
@@ -213,7 +283,348 @@ function OverviewTab({ payRun }: { payRun: PayRunDetails }) {
                     </div>
                 </div>
             </div>
+            <PayrollVariables
+                payRun={payRun}
+                employees={employees}
+                payItems={payItems}
+                variables={payrollVariables}
+                report={payrollReport}
+            />
+            <PayrollPayments payRun={payRun} report={payrollReport} />
         </div>
+    );
+}
+
+function PayrollPayments({ payRun, report }: { payRun: PayRunDetails; report: PayrollReport }) {
+    const payableLiabilities = report.paymentReconciliation.filter((liability) => liability.remaining > 0);
+    const form = useForm({
+        liability_code: payableLiabilities[0]?.code ?? '',
+        amount: '',
+        paid_on: new Date().toISOString().slice(0, 10),
+        payment_method: 'bank',
+        payment_reference: '',
+        notes: '',
+    });
+    const selected = payableLiabilities.find((liability) => liability.code === form.data.liability_code);
+    const canRecordPayment = ['posted', 'locked'].includes(payRun.status);
+
+    return (
+        <section className="rounded-lg border border-gray-200 p-5">
+            <div className="mb-4">
+                <h3 className="font-bold text-gray-800">Paiements et rapprochement des obligations</h3>
+                <p className="mt-1 text-sm text-gray-600">Suivez les paiements partiels ou complets et le solde restant par organisme.</p>
+            </div>
+            {canRecordPayment && payableLiabilities.length > 0 && (
+                <form
+                    className="mb-5 grid grid-cols-1 gap-3 md:grid-cols-3"
+                    onSubmit={(event) => {
+                        event.preventDefault();
+                        form.post(route('payroll.payments.store', payRun.id), {
+                            preserveScroll: true,
+                            onSuccess: () => form.reset('amount', 'payment_reference', 'notes'),
+                        });
+                    }}
+                >
+                    <label className="text-sm">
+                        Obligation
+                        <select required value={form.data.liability_code} onChange={(event) => form.setData('liability_code', event.target.value)} className="mt-1 w-full rounded-md border-gray-300 text-sm">
+                            {payableLiabilities.map((liability) => <option key={liability.code} value={liability.code}>{liability.label} — reste {formatMoney(liability.remaining)}</option>)}
+                        </select>
+                    </label>
+                    <label className="text-sm">
+                        Montant payé (FCFA)
+                        <input required type="number" min="0.01" step="0.01" max={selected?.remaining} value={form.data.amount} onChange={(event) => form.setData('amount', event.target.value)} className="mt-1 w-full rounded-md border-gray-300 text-sm" />
+                        {form.errors.amount && <span className="text-xs text-red-600">{form.errors.amount}</span>}
+                    </label>
+                    <label className="text-sm">
+                        Date de paiement
+                        <input required type="date" value={form.data.paid_on} onChange={(event) => form.setData('paid_on', event.target.value)} className="mt-1 w-full rounded-md border-gray-300 text-sm" />
+                        {form.errors.paid_on && <span className="text-xs text-red-600">{form.errors.paid_on}</span>}
+                    </label>
+                    <label className="text-sm">
+                        Mode de paiement
+                        <select required value={form.data.payment_method} onChange={(event) => form.setData('payment_method', event.target.value as 'bank' | 'cash')} className="mt-1 w-full rounded-md border-gray-300 text-sm">
+                            <option value="bank">Banque</option>
+                            <option value="cash">Caisse</option>
+                        </select>
+                    </label>
+                    <label className="text-sm md:col-span-2">
+                        Référence du règlement
+                        <input type="text" maxLength={100} value={form.data.payment_reference} onChange={(event) => form.setData('payment_reference', event.target.value)} className="mt-1 w-full rounded-md border-gray-300 text-sm" />
+                        {form.errors.payment_reference && <span className="text-xs text-red-600">{form.errors.payment_reference}</span>}
+                    </label>
+                    <label className="text-sm">
+                        Note (facultative)
+                        <input type="text" maxLength={1000} value={form.data.notes} onChange={(event) => form.setData('notes', event.target.value)} className="mt-1 w-full rounded-md border-gray-300 text-sm" />
+                        {form.errors.notes && <span className="text-xs text-red-600">{form.errors.notes}</span>}
+                    </label>
+                    <div className="flex items-end">
+                        <button disabled={form.processing || !selected} className="rounded-md bg-indigo-600 px-4 py-2 text-sm font-medium text-white hover:bg-indigo-700 disabled:opacity-50">
+                            Enregistrer le paiement
+                        </button>
+                    </div>
+                </form>
+            )}
+            {!canRecordPayment && (
+                <p className="mb-4 rounded-md bg-amber-50 p-3 text-sm text-amber-800">Comptabilisez la période avant d’enregistrer des règlements.</p>
+            )}
+            <div className="overflow-x-auto">
+                <table className="w-full text-sm">
+                    <thead className="bg-gray-50 text-left text-xs uppercase text-gray-600">
+                        <tr><th className="p-2">Obligation</th><th className="p-2 text-right">Dû</th><th className="p-2 text-right">Payé</th><th className="p-2 text-right">Reste</th><th className="p-2">État</th></tr>
+                    </thead>
+                    <tbody className="divide-y divide-gray-100">
+                        {report.paymentReconciliation.length === 0 ? (
+                            <tr><td colSpan={5} className="p-4 text-center text-gray-500">Les obligations apparaîtront après le calcul de la paie.</td></tr>
+                        ) : report.paymentReconciliation.map((liability) => (
+                            <tr key={liability.code}>
+                                <td className="p-2">{liability.label}</td>
+                                <td className="p-2 text-right">{formatMoney(liability.due)}</td>
+                                <td className="p-2 text-right">{formatMoney(liability.paid)}</td>
+                                <td className="p-2 text-right">{formatMoney(liability.remaining)}</td>
+                                <td className="p-2">{liability.status === 'paid' ? 'Payé' : liability.status === 'partial' ? 'Partiel' : 'À payer'}</td>
+                            </tr>
+                        ))}
+                    </tbody>
+                </table>
+            </div>
+            {report.payments.length > 0 && (
+                <div className="mt-5">
+                    <h4 className="mb-2 font-semibold text-gray-800">Historique des règlements</h4>
+                    <div className="overflow-x-auto">
+                        <table className="w-full text-sm">
+                            <thead className="bg-gray-50 text-left text-xs uppercase text-gray-600">
+                                <tr><th className="p-2">Date</th><th className="p-2">Obligation</th><th className="p-2">Mode</th><th className="p-2">Référence</th><th className="p-2">Écriture</th><th className="p-2 text-right">Montant</th><th className="p-2">Saisi par</th></tr>
+                            </thead>
+                            <tbody className="divide-y divide-gray-100">
+                                {report.payments.map((payment) => (
+                                    <tr key={payment.id}>
+                                        <td className="p-2">{payment.paid_on ? new Date(`${payment.paid_on}T00:00:00`).toLocaleDateString('fr-FR') : '—'}</td>
+                                        <td className="p-2">{report.paymentReconciliation.find((item) => item.code === payment.liability_code)?.label ?? payment.liability_code}</td>
+                                        <td className="p-2">{payment.payment_method === 'cash' ? 'Caisse' : 'Banque'}</td>
+                                        <td className="p-2">{payment.reference ?? '—'}</td>
+                                        <td className="p-2 font-mono">{payment.journal_reference ?? '—'}</td>
+                                        <td className="p-2 text-right">{formatMoney(payment.amount)}</td>
+                                        <td className="p-2">{payment.created_by}</td>
+                                    </tr>
+                                ))}
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+            )}
+        </section>
+    );
+}
+
+function PayrollVariables({ payRun, employees, payItems, variables, report }: {
+    payRun: PayRunDetails;
+    employees: Props['employees'];
+    payItems: Props['payItems'];
+    variables: PayrollVariable[];
+    report: PayrollReport;
+}) {
+    const form = useForm({
+        employee_id: '',
+        pay_item_id: '',
+        amount: '',
+        quantity: '',
+        effective_date: payRun.period_start,
+        description: '',
+    });
+    const selectedItem = payItems.find((item) => String(item.id) === form.data.pay_item_id);
+    const normalizedCode = selectedItem?.code.replace(/-/g, '_').toUpperCase() ?? '';
+    const requiresQuantity = /^(HEURES_SUP|HS)_?T?[1-4]$/.test(normalizedCode)
+        || ['ABSENCE_JOURS', 'RETARD_HEURES'].includes(normalizedCode);
+    const quantityLabel = normalizedCode === 'ABSENCE_JOURS'
+        ? 'Nombre de jours d’absence'
+        : normalizedCode === 'RETARD_HEURES'
+            ? 'Heures de retard'
+            : 'Nombre d’heures supplémentaires';
+    const canEdit = payRun.status === 'draft' && !payRun.is_locked;
+
+    return (
+        <section className="rounded-lg border border-gray-200 p-5">
+            <div className="mb-4">
+                <h3 className="font-bold text-gray-800">Variables de paie</h3>
+                <p className="mt-1 text-sm text-gray-600">
+                    Saisissez les heures supplémentaires, absences, primes, avances ou autres rubriques avant de calculer la période.
+                </p>
+            </div>
+
+            {canEdit ? (
+                <form
+                    className="grid grid-cols-1 gap-3 md:grid-cols-3"
+                    onSubmit={(event) => {
+                        event.preventDefault();
+                        form.post(route('payroll.variables.store', payRun.id), {
+                            preserveScroll: true,
+                            onSuccess: () => form.reset('amount', 'quantity', 'description'),
+                        });
+                    }}
+                >
+                    <label className="text-sm">
+                        Employé
+                        <select required value={form.data.employee_id} onChange={(event) => form.setData('employee_id', event.target.value)} className="mt-1 w-full rounded-md border-gray-300 text-sm">
+                            <option value="">Sélectionner</option>
+                            {employees.map((employee) => <option key={employee.id} value={employee.id}>{employee.name} — {employee.matricule}</option>)}
+                        </select>
+                        {form.errors.employee_id && <span className="text-xs text-red-600">{form.errors.employee_id}</span>}
+                    </label>
+                    <label className="text-sm">
+                        Rubrique
+                        <select required value={form.data.pay_item_id} onChange={(event) => form.setData('pay_item_id', event.target.value)} className="mt-1 w-full rounded-md border-gray-300 text-sm">
+                            <option value="">Sélectionner</option>
+                            {payItems.map((item) => <option key={item.id} value={item.id}>{item.name} ({item.code})</option>)}
+                        </select>
+                        {form.errors.pay_item_id && <span className="text-xs text-red-600">{form.errors.pay_item_id}</span>}
+                    </label>
+                    <label className="text-sm">
+                        {requiresQuantity ? quantityLabel : 'Montant (FCFA)'}
+                        <input
+                            type="number"
+                            min="0"
+                            step="0.01"
+                            required
+                            value={requiresQuantity ? form.data.quantity : form.data.amount}
+                            onChange={(event) => form.setData(requiresQuantity ? 'quantity' : 'amount', event.target.value)}
+                            className="mt-1 w-full rounded-md border-gray-300 text-sm"
+                        />
+                        {form.errors.amount && <span className="text-xs text-red-600">{form.errors.amount}</span>}
+                        {form.errors.quantity && <span className="text-xs text-red-600">{form.errors.quantity}</span>}
+                    </label>
+                    <label className="text-sm">
+                        Date d’effet
+                        <input type="date" required min={payRun.period_start} max={payRun.period_end} value={form.data.effective_date} onChange={(event) => form.setData('effective_date', event.target.value)} className="mt-1 w-full rounded-md border-gray-300 text-sm" />
+                        {form.errors.effective_date && <span className="text-xs text-red-600">{form.errors.effective_date}</span>}
+                    </label>
+                    <label className="text-sm md:col-span-2">
+                        Motif (facultatif)
+                        <input type="text" maxLength={1000} value={form.data.description} onChange={(event) => form.setData('description', event.target.value)} className="mt-1 w-full rounded-md border-gray-300 text-sm" />
+                        {form.errors.description && <span className="text-xs text-red-600">{form.errors.description}</span>}
+                    </label>
+                    <div className="flex items-end">
+                        <button disabled={form.processing || employees.length === 0 || payItems.length === 0} className="rounded-md bg-indigo-600 px-4 py-2 text-sm font-medium text-white hover:bg-indigo-700 disabled:opacity-50">
+                            Ajouter la variable
+                        </button>
+                    </div>
+                </form>
+            ) : (
+                <p className="rounded-md bg-amber-50 p-3 text-sm text-amber-800">
+                    La période n’est plus en brouillon. Les variables sont consultables mais ne peuvent plus être modifiées.
+                </p>
+            )}
+
+            <div className="mt-5 overflow-x-auto">
+                <table className="w-full text-sm">
+                    <thead className="border-b bg-gray-50 text-left text-xs uppercase text-gray-600">
+                        <tr>
+                            <th className="p-2">Employé</th>
+                            <th className="p-2">Rubrique</th>
+                            <th className="p-2">Date</th>
+                            <th className="p-2 text-right">Quantité</th>
+                            <th className="p-2 text-right">Montant</th>
+                            {canEdit && <th className="p-2">Action</th>}
+                        </tr>
+                    </thead>
+                    <tbody className="divide-y divide-gray-100">
+                        {variables.length === 0 ? (
+                            <tr><td colSpan={canEdit ? 6 : 5} className="p-5 text-center text-gray-500">Aucune variable saisie pour cette période.</td></tr>
+                        ) : variables.map((variable) => (
+                            <tr key={variable.id}>
+                                <td className="p-2">{variable.employee}</td>
+                                <td className="p-2">{variable.pay_item}{variable.description && <p className="text-xs text-gray-500">{variable.description}</p>}</td>
+                                <td className="p-2">{variable.effective_date ? new Date(`${variable.effective_date}T00:00:00`).toLocaleDateString('fr-FR') : '—'}</td>
+                                <td className="p-2 text-right">{variable.quantity ?? '—'}</td>
+                                <td className="p-2 text-right">{variable.amount ? formatMoney(variable.amount) : '—'}</td>
+                                {canEdit && (
+                                    <td className="p-2">
+                                        <button
+                                            type="button"
+                                            onClick={() => {
+                                                if (window.confirm('Supprimer cette variable de paie ?')) {
+                                                    router.delete(route('payroll.variables.destroy', [payRun.id, variable.id]), { preserveScroll: true });
+                                                }
+                                            }}
+                                            className="text-xs text-red-600 hover:underline"
+                                        >
+                                            Supprimer
+                                        </button>
+                                    </td>
+                                )}
+                            </tr>
+                        ))}
+                    </tbody>
+                </table>
+            </div>
+
+            <div className="mt-8 grid gap-6 lg:grid-cols-2">
+                <div>
+                    <h4 className="mb-2 font-semibold text-gray-800">Cotisations et retenues légales</h4>
+                    <div className="overflow-x-auto">
+                        <table className="w-full text-sm">
+                            <thead className="bg-gray-50 text-left text-xs uppercase text-gray-600">
+                                <tr><th className="p-2">Libellé</th><th className="p-2">Nature</th><th className="p-2 text-right">Montant</th></tr>
+                            </thead>
+                            <tbody className="divide-y divide-gray-100">
+                                {report.statutoryLines.length === 0 ? (
+                                    <tr><td colSpan={3} className="p-4 text-center text-gray-500">Les montants apparaîtront après le calcul.</td></tr>
+                                ) : report.statutoryLines.map((line, index) => (
+                                    <tr key={`${line.label}-${index}`}>
+                                        <td className="p-2">{line.label}</td>
+                                        <td className="p-2">{line.type === 'tax' ? 'Impôt' : line.type === 'employee_contribution' ? 'Part salariale' : 'Part patronale'}</td>
+                                        <td className="p-2 text-right">{formatMoney(line.amount)}</td>
+                                    </tr>
+                                ))}
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+                <div>
+                    <h4 className="mb-2 font-semibold text-gray-800">Synthèse par département</h4>
+                    <div className="overflow-x-auto">
+                        <table className="w-full text-sm">
+                            <thead className="bg-gray-50 text-left text-xs uppercase text-gray-600">
+                                <tr><th className="p-2">Département</th><th className="p-2 text-right">Effectif</th><th className="p-2 text-right">Brut</th><th className="p-2 text-right">Net</th></tr>
+                            </thead>
+                            <tbody className="divide-y divide-gray-100">
+                                {report.departments.length === 0 ? (
+                                    <tr><td colSpan={4} className="p-4 text-center text-gray-500">Les montants apparaîtront après le calcul.</td></tr>
+                                ) : report.departments.map((department) => (
+                                    <tr key={department.department}>
+                                        <td className="p-2">{department.department}</td>
+                                        <td className="p-2 text-right">{department.employees}</td>
+                                        <td className="p-2 text-right">{formatMoney(department.gross)}</td>
+                                        <td className="p-2 text-right">{formatMoney(department.net)}</td>
+                                    </tr>
+                                ))}
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+            </div>
+
+            <div className="mt-6 rounded-lg border border-gray-200 p-4">
+                <h4 className="font-semibold text-gray-800">Rapprochement de la période</h4>
+                <div className="mt-3 grid gap-3 text-sm sm:grid-cols-2 lg:grid-cols-5">
+                    <p>Brut : <strong>{formatMoney(report.reconciliation.gross)}</strong></p>
+                    <p>Retenues : <strong>{formatMoney(report.reconciliation.deductions)}</strong></p>
+                    <p>Net à payer : <strong>{formatMoney(report.reconciliation.net)}</strong></p>
+                    <p>Écart : <strong className={report.reconciliation.difference === 0 ? 'text-emerald-700' : 'text-red-700'}>{formatMoney(report.reconciliation.difference)}</strong></p>
+                    <p>Coût employeur : <strong>{formatMoney(report.reconciliation.employer_cost)}</strong></p>
+                </div>
+            </div>
+
+            {report.rules.provisional && (
+                <div className="mt-6 rounded-lg border border-amber-300 bg-amber-50 p-4 text-sm text-amber-900">
+                    <p className="font-semibold">Paramètres provisoires — {report.rules.source}</p>
+                    {report.rules.calculated_at && <p className="mt-1">Règles figées au calcul du {new Date(report.rules.calculated_at).toLocaleString('fr-FR')}.</p>}
+                    <ul className="mt-2 list-inside list-disc space-y-1">
+                        {report.rules.warnings.map((warning, index) => <li key={index}>{warning}</li>)}
+                    </ul>
+                </div>
+            )}
+        </section>
     );
 }
 

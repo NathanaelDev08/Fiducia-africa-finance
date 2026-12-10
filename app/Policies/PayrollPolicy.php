@@ -17,6 +17,7 @@ class PayrollPolicy
             'super-admin',
             'admin-company',
             'payroll-manager',
+            'payroll-approver',
             'accountant',
             'auditor',
         ]);
@@ -37,6 +38,7 @@ class PayrollPolicy
             'super-admin',
             'admin-company',
             'payroll-manager',
+            'payroll-approver',
             'accountant',
             'auditor',
         ]);
@@ -47,11 +49,17 @@ class PayrollPolicy
      */
     public function create(User $user): bool
     {
-        return $user->hasAnyRole([
-            'super-admin',
-            'admin-company',
-            'payroll-manager',
-        ]);
+        return $user->hasAnyRole(['super-admin', 'admin-company'])
+            || $user->can('payroll.calculate');
+    }
+
+    /**
+     * Determine whether the user can calculate the pay run.
+     */
+    public function calculate(User $user, PayRun $payRun): bool
+    {
+        return $user->companies()->where('companies.id', $payRun->company_id)->exists()
+            && ($user->hasAnyRole(['super-admin', 'admin-company']) || $user->can('payroll.calculate'));
     }
 
     /**
@@ -65,11 +73,18 @@ class PayrollPolicy
             return false;
         }
 
-        return $user->hasAnyRole([
-            'super-admin',
-            'admin-company',
-            'payroll-manager',
-        ]);
+        return $user->hasAnyRole(['super-admin', 'admin-company']) || $user->can('payroll.validate');
+    }
+
+    /**
+     * Determine whether the user can post a validated pay run to accounting.
+     */
+    public function post(User $user, PayRun $payRun): bool
+    {
+        $companyIds = $user->companies()->pluck('companies.id')->toArray();
+
+        return in_array($payRun->company_id, $companyIds)
+            && ($user->hasAnyRole(['super-admin', 'admin-company']) || $user->can('payroll.post'));
     }
 
     /**
@@ -113,5 +128,14 @@ class PayrollPolicy
             'accountant',
             'auditor',
         ]);
+    }
+
+    /**
+     * Determine whether the user can delete a payslip.
+     */
+    public function deletePayslip(User $user, Payslip $payslip): bool
+    {
+        return $user->companies()->where('companies.id', $payslip->company_id)->exists()
+            && ($user->hasAnyRole(['super-admin', 'admin-company']) || $user->can('payroll.calculate'));
     }
 }

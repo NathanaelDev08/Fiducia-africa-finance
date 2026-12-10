@@ -27,6 +27,9 @@ class PayslipPdfDisplayTest extends TestCase
         $this->assertStringContainsString('[DÉMO] Cotisation CNPS patronale', $html);
         $this->assertStringContainsString('[DÉMO] Accidents du travail', $html);
         $this->assertStringContainsString('Gains non imposables', $html);
+        $this->assertStringContainsString('BULLETIN DE PAIE', $html);
+        $this->assertStringContainsString('pdf-brand-header', $html);
+        $this->assertStringContainsString('pdf-brand-monogram', $html);
         $this->assertStringContainsString('780 000', $html);
         $this->assertStringContainsString('60 060', $html);
         $this->assertStringContainsString('15 600', $html);
@@ -142,11 +145,13 @@ class PayslipPdfDisplayTest extends TestCase
                 'currency' => 'XOF',
                 'address' => null,
                 'phone' => null,
+                'email' => null,
                 'rccm' => null,
                 'ncc' => null,
+                'tax_id' => null,
                 'social_id' => null,
             ],
-            'companyLogo' => null,
+            'brandLogo' => null,
             'employee' => $employee,
             'payRun' => (object) [
                 'period_start' => '2026-12-01',

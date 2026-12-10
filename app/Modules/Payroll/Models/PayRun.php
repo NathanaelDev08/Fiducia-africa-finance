@@ -13,10 +13,12 @@ class PayRun extends Model
         'company_id', 'name', 'reference', 'period_start', 'period_end',
         'payment_date', 'status', 'is_locked', 'approved_by', 'approved_at',
         'locked_by', 'locked_at', 'accounting_entry_id', 'notes',
+        'payroll_rules_snapshot',
     ];
     protected $casts = [
         'period_start' => 'date', 'period_end' => 'date', 'payment_date' => 'date',
         'is_locked' => 'boolean', 'approved_at' => 'datetime', 'locked_at' => 'datetime',
+        'payroll_rules_snapshot' => 'array',
     ];
     public function company(): BelongsTo { return $this->belongsTo(Company::class); }
     public function payslips(): HasMany { return $this->hasMany(Payslip::class); }

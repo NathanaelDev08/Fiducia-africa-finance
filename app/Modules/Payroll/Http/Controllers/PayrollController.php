@@ -8,9 +8,13 @@ use App\Modules\Hr\Models\Employee;
 use App\Modules\Payroll\Models\PayItem;
 use App\Modules\Payroll\Models\PayRun;
 use App\Modules\Payroll\Models\Payslip;
+use App\Modules\Payroll\Models\PayrollVariable;
+use App\Modules\Payroll\Models\PayrollPayment;
 use App\Modules\Payroll\Models\SocialContribution;
 use App\Modules\Payroll\Services\PayrollAccountingService;
+use App\Modules\Payroll\Services\PayrollPreflightService;
 use App\Modules\Payroll\Services\PayrollEngine;
+use App\Modules\Payroll\Services\PayslipPdfData;
 use App\Modules\Accounting\Models\JournalEntry;
 use Barryvdh\DomPDF\Facade\Pdf;
 use Illuminate\Http\Request;
@@ -136,7 +140,39 @@ class PayrollController extends Controller
         $company = $this->company($request);
         if ($payRun->company_id !== $company->id) abort(403);
 
-        $payRun->load('payslips.employee.department');
+        $payRun->load('payslips.employee.department', 'payslips.items.payItem');
+        $employees = Employee::query()
+            ->where('company_id', $company->id)
+            ->where('status', 'active')
+            ->orderBy('last_name')
+            ->orderBy('first_name')
+            ->get(['id', 'first_name', 'last_name', 'matricule']);
+        $payItems = PayItem::query()
+            ->where(fn ($query) => $query->whereNull('company_id')->orWhere('company_id', $company->id))
+            ->where('is_active', true)
+            ->whereIn('type', ['earning', 'deduction'])
+            ->orderByRaw('company_id IS NULL')
+            ->orderBy('display_order')
+            ->get(['id', 'code', 'name', 'type'])
+            ->unique('code')
+            ->values();
+        $payrollVariables = PayrollVariable::query()
+            ->where('company_id', $company->id)
+            ->where('pay_run_id', $payRun->id)
+            ->with(['employee', 'payItem'])
+            ->orderBy('effective_date')
+            ->orderBy('id')
+            ->get()
+            ->map(fn ($variable) => [
+                'id' => $variable->id,
+                'employee' => trim(($variable->employee->first_name ?? '') . ' ' . ($variable->employee->last_name ?? '')),
+                'pay_item' => $variable->payItem->name ?? 'Rubrique supprimée',
+                'pay_item_code' => $variable->payItem->code ?? '',
+                'amount' => (float) $variable->amount,
+                'quantity' => $variable->quantity !== null ? (float) $variable->quantity : null,
+                'effective_date' => $variable->effective_date?->toDateString(),
+                'description' => $variable->description,
+            ]);
 
         // Charger l'écriture comptable avec ses lignes (si existe)
         $accountingEntry = null;
@@ -174,6 +210,84 @@ class PayrollController extends Controller
                 'properties' => $a->properties ? json_encode($a->properties) : null,
             ]);
 
+        $statutoryLines = $payRun->payslips
+            ->flatMap(fn ($payslip) => $payslip->items)
+            ->filter(fn ($item) => in_array($item->type, ['employee_contribution', 'employer_contribution', 'tax'], true))
+            ->groupBy(fn ($item) => $item->type . ':' . ($item->pay_item_id ?? $item->name))
+            ->map(fn ($items) => [
+                'label' => $items->first()->name,
+                'type' => $items->first()->type,
+                'amount' => (float) $items->sum('amount'),
+            ])
+            ->values();
+        $departmentSummary = $payRun->payslips
+            ->groupBy(fn ($payslip) => $payslip->employee->department->name ?? 'Sans service')
+            ->map(fn ($payslips, $department) => [
+                'department' => $department,
+                'employees' => $payslips->count(),
+                'gross' => (float) $payslips->sum('gross_salary'),
+                'deductions' => (float) $payslips->sum('total_deductions'),
+                'net' => (float) $payslips->sum('net_salary'),
+                'employer' => (float) $payslips->sum('employer_contributions'),
+            ])
+            ->values();
+        $snapshot = $payRun->payroll_rules_snapshot;
+        $activeRules = $snapshot['rules'] ?? app(\App\Modules\Payroll\Services\PayrollRulesService::class)->forCompany($company);
+        $grossTotal = (float) $payRun->payslips->sum('gross_salary');
+        $deductionsTotal = (float) $payRun->payslips->sum('total_deductions');
+        $netTotal = (float) $payRun->payslips->sum('net_salary');
+        $liabilityTotals = $this->liabilityTotals($payRun);
+        $paymentsByCode = PayrollPayment::query()
+            ->where('company_id', $company->id)
+            ->where('pay_run_id', $payRun->id)
+            ->selectRaw('liability_code, SUM(amount) as paid_amount')
+            ->groupBy('liability_code')
+            ->pluck('paid_amount', 'liability_code');
+        $liabilityLabels = [
+            'NET_SALARIES' => 'Salaires nets',
+            'CNPS' => 'CNPS (parts salariale et patronale)',
+            'CMU' => 'CMU (parts salariale et patronale)',
+            'ITS' => 'Impôt sur les traitements et salaires',
+            'FDFP' => 'Contributions FDFP',
+            'EMPLOYER_CONTRIBUTION' => 'Contribution employeur',
+            'ADVANCE_RECOVERY' => 'Récupération des avances et prêts',
+            'INSURANCE' => 'Assurance et mutuelle',
+            'OTHER_DEDUCTIONS' => 'Autres retenues salariales',
+        ];
+        $paymentReconciliation = collect($liabilityLabels)
+            ->map(function ($label, $code) use ($liabilityTotals, $paymentsByCode) {
+                $due = (float) ($liabilityTotals[$code] ?? 0);
+                $paid = (float) ($paymentsByCode[$code] ?? 0);
+                return [
+                    'code' => $code,
+                    'label' => $label,
+                    'due' => $due,
+                    'paid' => $paid,
+                    'remaining' => max(0, round($due - $paid, 2)),
+                    'status' => $due <= 0 || $paid >= $due - 0.01 ? 'paid' : ($paid > 0 ? 'partial' : 'due'),
+                ];
+            })
+            ->filter(fn ($row) => $row['due'] > 0)
+            ->values();
+        $paymentRecords = PayrollPayment::query()
+            ->where('company_id', $company->id)
+            ->where('pay_run_id', $payRun->id)
+            ->with(['createdBy', 'journalEntry'])
+            ->orderByDesc('paid_on')
+            ->orderByDesc('id')
+            ->get()
+            ->map(fn ($payment) => [
+                'id' => $payment->id,
+                'liability_code' => $payment->liability_code,
+                'amount' => (float) $payment->amount,
+                'paid_on' => $payment->paid_on?->toDateString(),
+                'reference' => $payment->payment_reference,
+                'payment_method' => $payment->payment_method,
+                'journal_reference' => $payment->journalEntry->reference ?? null,
+                'created_by' => $payment->createdBy->name ?? 'Système',
+            ]);
+        $preflight = app(PayrollPreflightService::class)->inspect($payRun);
+
         return Inertia::render('Payroll/Show', [
             'payRun' => [
                 'id' => $payRun->id, 'name' => $payRun->name, 'reference' => $payRun->reference,
@@ -206,12 +320,44 @@ class PayrollController extends Controller
                 'history' => $history,
             ],
             'initialTab' => $request->query('tab', 'overview'),
+            'employees' => $employees->map(fn ($employee) => [
+                'id' => $employee->id,
+                'name' => trim($employee->first_name . ' ' . $employee->last_name),
+                'matricule' => $employee->matricule,
+            ]),
+            'payItems' => $payItems,
+            'payrollVariables' => $payrollVariables,
+            'preflight' => $preflight,
+            'permissions' => [
+                'validate' => $request->user()->can('validate', $payRun),
+                'post' => $request->user()->can('post', $payRun),
+            ],
+            'payrollReport' => [
+                'statutoryLines' => $statutoryLines,
+                'departments' => $departmentSummary,
+                'reconciliation' => [
+                    'gross' => $grossTotal,
+                    'deductions' => $deductionsTotal,
+                    'net' => $netTotal,
+                    'difference' => round($grossTotal - $deductionsTotal - $netTotal, 2),
+                    'employer_cost' => $grossTotal + (float) $payRun->payslips->sum('employer_contributions'),
+                ],
+                'paymentReconciliation' => $paymentReconciliation,
+                'payments' => $paymentRecords,
+                'rules' => [
+                    'source' => $snapshot['source'] ?? $activeRules['source'],
+                    'provisional' => (bool) ($snapshot['provisional'] ?? $activeRules['provisional']),
+                    'calculated_at' => $snapshot['calculated_at'] ?? null,
+                    'warnings' => $activeRules['warnings'] ?? [],
+                ],
+            ],
         ]);
     }
 
     /* ===== ACTIONS ===== */
     public function store(Request $request)
     {
+        $this->authorize('create', PayRun::class);
         $company = $this->company($request);
         $data = $request->validate([
             'name' => 'required|string|max:255',
@@ -230,29 +376,236 @@ class PayrollController extends Controller
 
     public function calculate(Request $request, PayRun $payRun)
     {
-        if ($payRun->company_id !== $this->company($request)->id || $payRun->is_locked) abort(403);
+        $this->authorize('calculate', $payRun);
+        if ($payRun->is_locked) abort(403);
         try { app(PayrollEngine::class)->calculatePayRun($payRun); return back()->with('success', 'Calcul terminé !'); }
         catch (\Exception $e) { return back()->with('error', $e->getMessage()); }
     }
 
+    public function storeVariable(Request $request, PayRun $payRun)
+    {
+        $this->authorize('create', PayRun::class);
+        $company = $this->company($request);
+        if ($payRun->company_id !== $company->id) abort(403);
+
+        $data = $request->validate([
+            'employee_id' => 'required|integer',
+            'pay_item_id' => 'required|integer',
+            'amount' => 'nullable|numeric|min:0',
+            'quantity' => 'nullable|numeric|min:0',
+            'effective_date' => 'required|date|after_or_equal:' . $payRun->period_start->toDateString() . '|before_or_equal:' . $payRun->period_end->toDateString(),
+            'description' => 'nullable|string|max:1000',
+        ]);
+
+        return \Illuminate\Support\Facades\DB::transaction(function () use ($company, $payRun, $data) {
+            $lockedRun = PayRun::query()->lockForUpdate()->findOrFail($payRun->id);
+            if ($lockedRun->company_id !== $company->id) abort(403);
+            if ($lockedRun->is_locked || $lockedRun->status !== 'draft') {
+                return back()->with('error', 'Les variables ne peuvent être modifiées que sur une période en brouillon.');
+            }
+
+            $employee = Employee::query()
+                ->where('company_id', $company->id)
+                ->where('status', 'active')
+                ->find($data['employee_id']);
+            if (! $employee) {
+                return back()->withErrors(['employee_id' => 'Sélectionnez un employé actif de cette entreprise.']);
+            }
+
+            $payItem = PayItem::query()
+                ->where(fn ($query) => $query->whereNull('company_id')->orWhere('company_id', $company->id))
+                ->where('is_active', true)
+                ->whereIn('type', ['earning', 'deduction'])
+                ->find($data['pay_item_id']);
+            if (! $payItem) {
+                return back()->withErrors(['pay_item_id' => 'Sélectionnez une rubrique active de cette entreprise.']);
+            }
+
+            $amount = $data['amount'] ?? null;
+            $quantity = $data['quantity'] ?? null;
+            if ($amount === null && $quantity === null) {
+                return back()->withErrors(['amount' => 'Saisissez un montant ou une quantité.']);
+            }
+
+            $code = strtoupper(str_replace('-', '_', $payItem->code));
+            if (
+                preg_match('/^(?:HEURES_SUP|HS)_?T?[1-4]$/', $code)
+                || in_array($code, ['ABSENCE_JOURS', 'RETARD_HEURES'], true)
+            ) {
+                if ($quantity === null) {
+                    return back()->withErrors(['quantity' => 'Saisissez la quantité correspondant à cette rubrique.']);
+                }
+            }
+
+            PayrollVariable::create([
+                'company_id' => $company->id,
+                'employee_id' => $employee->id,
+                'pay_run_id' => $lockedRun->id,
+                'pay_item_id' => $payItem->id,
+                'amount' => $amount ?? 0,
+                'quantity' => $quantity,
+                'effective_date' => $data['effective_date'],
+                'description' => $data['description'] ?? null,
+            ]);
+
+            activity()->performedOn($lockedRun)->causedBy(auth()->user())->log('Ajout d’une variable de paie');
+
+            return back()->with('success', 'Variable de paie ajoutée.');
+        });
+    }
+
+    public function destroyVariable(Request $request, PayRun $payRun, PayrollVariable $variable)
+    {
+        $this->authorize('create', PayRun::class);
+        $company = $this->company($request);
+        if ($payRun->company_id !== $company->id) abort(403);
+        return \Illuminate\Support\Facades\DB::transaction(function () use ($company, $payRun, $variable) {
+            $lockedRun = PayRun::query()->lockForUpdate()->findOrFail($payRun->id);
+            if ($lockedRun->company_id !== $company->id) abort(403);
+            if ($lockedRun->is_locked || $lockedRun->status !== 'draft') {
+                return back()->with('error', 'Les variables ne peuvent être modifiées que sur une période en brouillon.');
+            }
+            if ($variable->company_id !== $company->id || $variable->pay_run_id !== $lockedRun->id) abort(404);
+
+            $variable->delete();
+            activity()->performedOn($lockedRun)->causedBy(auth()->user())->log('Suppression d’une variable de paie');
+
+            return back()->with('success', 'Variable de paie supprimée.');
+        });
+    }
+
+    public function storePayment(Request $request, PayRun $payRun)
+    {
+        $this->authorize('post', $payRun);
+        $company = $this->company($request);
+        if ($payRun->company_id !== $company->id) abort(403);
+
+        $data = $request->validate([
+            'liability_code' => 'required|in:NET_SALARIES,CNPS,CMU,ITS,FDFP,EMPLOYER_CONTRIBUTION,ADVANCE_RECOVERY,INSURANCE,OTHER_DEDUCTIONS',
+            'payment_method' => 'required|in:bank,cash',
+            'amount' => 'required|numeric|min:0.01',
+            'paid_on' => 'required|date',
+            'payment_reference' => 'nullable|string|max:100',
+            'notes' => 'nullable|string|max:1000',
+        ]);
+
+        return \Illuminate\Support\Facades\DB::transaction(function () use ($company, $payRun, $data) {
+            $lockedRun = PayRun::query()->lockForUpdate()->findOrFail($payRun->id);
+            if ($lockedRun->company_id !== $company->id) abort(403);
+            if (in_array($lockedRun->status, ['draft', 'calculated', 'validated'], true)) {
+                return back()->with('error', 'Comptabilisez la période avant d’enregistrer un paiement.');
+            }
+
+            $due = (float) ($this->liabilityTotals($lockedRun)[$data['liability_code']] ?? 0);
+            $paid = (float) PayrollPayment::query()
+                ->where('company_id', $company->id)
+                ->where('pay_run_id', $lockedRun->id)
+                ->where('liability_code', $data['liability_code'])
+                ->sum('amount');
+            $remaining = round($due - $paid, 2);
+
+            if ($due <= 0 || (float) $data['amount'] > $remaining + 0.001) {
+                return back()->withErrors([
+                    'amount' => $due <= 0
+                        ? 'Aucun montant n’est dû pour cette catégorie.'
+                        : "Le paiement dépasse le solde restant de {$remaining} FCFA.",
+                ]);
+            }
+
+            $payment = PayrollPayment::create([
+                'company_id' => $company->id,
+                'pay_run_id' => $lockedRun->id,
+                'created_by' => auth()->id(),
+                'liability_code' => $data['liability_code'],
+                'payment_method' => $data['payment_method'],
+                'amount' => $data['amount'],
+                'paid_on' => $data['paid_on'],
+                'payment_reference' => $data['payment_reference'] ?? null,
+                'notes' => $data['notes'] ?? null,
+            ]);
+            app(PayrollAccountingService::class)->postPaymentToAccounting($payment);
+            activity()->performedOn($lockedRun)->causedBy(auth()->user())->log('Enregistrement d’un paiement de paie');
+
+            return back()->with('success', 'Paiement de paie enregistré.');
+        });
+    }
+
+    private function liabilityTotals(PayRun $payRun): array
+    {
+        $payRun->loadMissing('payslips.items.payItem');
+        $items = $payRun->payslips->flatMap(fn ($payslip) => $payslip->items);
+
+        return [
+            'NET_SALARIES' => (float) $payRun->payslips->sum('net_salary'),
+            'CNPS' => (float) $items
+                ->filter(fn ($item) => in_array($item->type, ['employee_contribution', 'employer_contribution'], true)
+                    && str_starts_with(strtoupper($item->payItem?->code ?? ''), 'CNPS_'))
+                ->sum('amount'),
+            'CMU' => (float) $items
+                ->filter(fn ($item) => in_array($item->type, ['employee_contribution', 'employer_contribution'], true)
+                    && str_starts_with(strtoupper($item->payItem?->code ?? ''), 'CMU_'))
+                ->sum('amount'),
+            'ITS' => (float) $items->where('type', 'tax')->sum('amount'),
+            'FDFP' => (float) $items
+                ->filter(fn ($item) => $item->type === 'employer_contribution'
+                    && str_starts_with(strtoupper($item->payItem?->code ?? ''), 'FDFP_'))
+                ->sum('amount'),
+            'EMPLOYER_CONTRIBUTION' => (float) $items
+                ->filter(fn ($item) => $item->type === 'employer_contribution'
+                    && strtoupper($item->payItem?->code ?? '') === 'CONTRIBUTION_EMPLOYEUR')
+                ->sum('amount'),
+            'ADVANCE_RECOVERY' => (float) $items
+                ->filter(fn ($item) => $item->type === 'deduction'
+                    && preg_match('/AVANCE|PRET/', strtoupper($item->payItem?->code ?? '')))
+                ->sum('amount'),
+            'INSURANCE' => (float) $items
+                ->filter(fn ($item) => $item->type === 'deduction'
+                    && preg_match('/ASSURANCE|MUTUELLE/', strtoupper($item->payItem?->code ?? '')))
+                ->sum('amount'),
+            'OTHER_DEDUCTIONS' => (float) $items
+                ->filter(fn ($item) => $item->type === 'deduction'
+                    && ! preg_match('/AVANCE|PRET|ASSURANCE|MUTUELLE/', strtoupper($item->payItem?->code ?? '')))
+                ->sum('amount'),
+        ];
+    }
+
     public function validateRun(Request $request, PayRun $payRun)
     {
-        if ($payRun->company_id !== $this->company($request)->id || $payRun->is_locked) abort(403);
+        $this->authorize('validate', $payRun);
+        if ($payRun->is_locked) abort(403);
         if ($payRun->status !== 'calculated') return back()->with('error', 'La paie doit être calculée avant validation.');
+        $preflight = app(PayrollPreflightService::class)->inspect($payRun);
+        if (! $preflight['can_validate']) {
+            return back()->with('error', collect($preflight['issues'])->pluck('message')->implode(' '));
+        }
+        $warnings = collect($preflight['issues'])->where('severity', 'warning')->values();
+        if ($warnings->isNotEmpty() && ! $request->boolean('confirm_anomalies')) {
+            return back()->with('error', 'Confirmez explicitement la validation des anomalies affichées.');
+        }
+
         $payRun->update(['status' => 'validated', 'approved_by' => auth()->id(), 'approved_at' => now()]);
-        activity()->performedOn($payRun)->causedBy(auth()->user())->log('Validation période de paie');
+        activity()->performedOn($payRun)->causedBy(auth()->user())
+            ->withProperties(['preflight_issues' => $preflight['issues']])
+            ->log('Validation période de paie');
         return back()->with('success', 'Période validée.');
     }
 
     public function postToAccounting(Request $request, PayRun $payRun)
     {
-        if ($payRun->company_id !== $this->company($request)->id) abort(403);
-        try { app(PayrollAccountingService::class)->postPayRunToAccounting($payRun); return back()->with('success', 'Écriture comptable générée !'); }
+        $this->authorize('post', $payRun);
+        try {
+            $entry = app(PayrollAccountingService::class)->postPayRunToAccounting($payRun);
+            activity()->performedOn($payRun)->causedBy($request->user())
+                ->withProperties(['accounting_entry_id' => $entry->id, 'accounting_reference' => $entry->reference])
+                ->log('Comptabilisation période de paie');
+            return back()->with('success', 'Écriture comptable générée !');
+        }
         catch (\Exception $e) { return back()->with('error', $e->getMessage()); }
     }
 
     public function lock(Request $request, PayRun $payRun)
     {
+        $this->authorize('lock', $payRun);
         if ($payRun->company_id !== $this->company($request)->id) abort(403);
         if (!$payRun->accounting_entry_id) return back()->with('error', 'La paie doit être comptabilisée avant verrouillage.');
         $payRun->update(['status' => 'locked', 'is_locked' => true, 'locked_by' => auth()->id(), 'locked_at' => now()]);
@@ -262,10 +615,11 @@ class PayrollController extends Controller
 
     public function payslipPdf(Payslip $payslip)
     {
+        $this->authorize('viewPayslip', $payslip);
         $company = $this->company(request());
         if ($payslip->company_id !== $company->id) abort(403);
 
-        $pdf = Pdf::loadView('payroll.payslip-pdf', $this->payslipViewData($payslip));
+        $pdf = Pdf::loadView('payroll.payslip-pdf', app(PayslipPdfData::class)->build($payslip));
         $pdf->setPaper('a4', 'portrait');
 
         $filename = 'bulletin_' . ($payslip->employee->matricule ?? $payslip->id) . '_' . now()->format('YmdHis') . '.pdf';
@@ -276,10 +630,14 @@ class PayrollController extends Controller
     /** Aperçu du bulletin dans le navigateur (sans téléchargement) */
     public function payslipView(\App\Modules\Payroll\Models\Payslip $payslip)
     {
+        $this->authorize('viewPayslip', $payslip);
         $company = $this->company(request());
         if ($payslip->company_id !== $company->id) abort(403);
 
-        $pdf = \Barryvdh\DomPDF\Facade\Pdf::loadView('payroll.payslip-pdf', $this->payslipViewData($payslip));
+        $pdf = \Barryvdh\DomPDF\Facade\Pdf::loadView(
+            'payroll.payslip-pdf',
+            app(PayslipPdfData::class)->build($payslip),
+        );
         $pdf->setPaper('a4', 'portrait');
 
         $filename = 'bulletin_' . ($payslip->slip_number ?? $payslip->id) . '_' . now()->format('YmdHis') . '.pdf';
@@ -292,92 +650,10 @@ class PayrollController extends Controller
             ->header('Expires', '0');
     }
 
-    /**
-     * Rassemble toutes les données (réelles, calculées à partir de la base) nécessaires
-     * au template resources/views/payroll/payslip-pdf.blade.php.
-     */
-    private function payslipViewData(Payslip $payslip): array
-    {
-        $payslip->load([
-            'company',
-            'employee.position',
-            'employee.contracts.contractType',
-            'employee.children',
-            'payRun',
-            'items.payItem',
-        ]);
-
-        $employee = $payslip->employee;
-        $company = $payslip->company;
-        $payRun = $payslip->payRun;
-        $periodEnd = $payRun?->period_end ?? now();
-        $companyLogo = null;
-        $publicRoot = realpath(public_path());
-        $logoPath = $company?->logo_path ? realpath(public_path($company->logo_path)) : false;
-        if ($publicRoot && $logoPath && is_file($logoPath)
-            && str_starts_with($logoPath, $publicRoot . DIRECTORY_SEPARATOR)) {
-            $logoMime = mime_content_type($logoPath);
-            if (in_array($logoMime, ['image/jpeg', 'image/png'], true)) {
-                $companyLogo = 'data:' . $logoMime . ';base64,' . base64_encode(file_get_contents($logoPath));
-            }
-        }
-
-        $contract = $employee->contracts
-            ->sortByDesc('start_date')
-            ->first(fn ($c) => $c->status === 'active' && $c->start_date <= $periodEnd)
-            ?? $employee->contracts->sortByDesc('start_date')->first();
-
-        // Utiliser la date d'ancienneté déclarée, sinon la date d'embauche.
-        $seniority = null;
-        $seniorityDate = $employee->seniority_date ?? $employee->hire_date;
-        if ($seniorityDate) {
-            $diff = $seniorityDate->diff($periodEnd);
-            $seniority = ['years' => $diff->y, 'months' => $diff->m];
-        }
-
-        // Heures supplémentaires du mois : quantité des variables de paie liées à un
-        // rubrique "heures sup." (ex. code HS_25) pour cette période.
-        $overtimeHours = (float) \App\Modules\Payroll\Models\PayrollVariable::where('employee_id', $employee->id)
-            ->where('pay_run_id', $payRun?->id)
-            ->whereHas('payItem', fn ($q) => $q->where('code', 'like', 'HS%'))
-            ->sum('quantity');
-
-        // Congés payés : taux d'acquisition mensuel standard (CCN CI du 20/07/1977 : 2,5 j/mois).
-        // Le solde se reconstitue chaque année civile (pas depuis l'embauche, sinon il grossirait
-        // indéfiniment) : acquis = 2,5 j x mois travaillés depuis le 1er janvier (ou l'embauche si
-        // plus récente), pris (année) = jours de congé annuel approuvés sur cette même année civile.
-        $leaveAccrualRate = Employee::ACCRUAL_DAYS_PER_MONTH;
-        $year = \Carbon\Carbon::parse($periodEnd)->year;
-        $yearStart = \Carbon\Carbon::createFromDate($year, 1, 1);
-        $accrualStart = ($employee->hire_date && $employee->hire_date->gt($yearStart)) ? $employee->hire_date : $yearStart;
-        $monthsOfService = max(0, min(12, (int) floor($accrualStart->diffInMonths($periodEnd)) + 1));
-        $leaveAccrued = round($monthsOfService * $leaveAccrualRate, 3);
-        $leaveTakenThisYear = (float) \App\Modules\Hr\Models\Leave::where('employee_id', $employee->id)
-            ->where('leave_type', 'annual')
-            ->where('status', 'approved')
-            ->whereYear('start_date', $year)
-            ->sum('days_count');
-        $leaveRemaining = max(0, round($leaveAccrued - $leaveTakenThisYear, 3));
-
-        return [
-            'payslip' => $payslip,
-            'employee' => $employee,
-            'company' => $company,
-            'companyLogo' => $companyLogo,
-            'payRun' => $payRun,
-            'contract' => $contract,
-            'seniority' => $seniority,
-            'taxParts' => $employee->taxParts(),
-            'overtimeHours' => $overtimeHours,
-            'leaveAccrualRate' => $leaveAccrualRate,
-            'leaveAccrued' => $leaveAccrued,
-            'leaveRemaining' => $leaveRemaining,
-            'leaveTakenThisYear' => $leaveTakenThisYear,
-        ];
-    }
     /** Suppression d'un bulletin */
     public function payslipDestroy(\App\Modules\Payroll\Models\Payslip $payslip)
     {
+        $this->authorize('deletePayslip', $payslip);
         $company = $this->company(request());
         if ($payslip->company_id !== $company->id) abort(403);
 

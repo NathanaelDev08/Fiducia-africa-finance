@@ -2,6 +2,7 @@
 
 namespace App\Console\Commands;
 
+use App\Modules\Payroll\Services\PayslipPdfData;
 use Illuminate\Console\Command;
 
 class BulletinTest extends Command
@@ -20,9 +21,10 @@ class BulletinTest extends Command
             return 1;
         }
 
-        $p->load(['company', 'employee.department', 'employee.position', 'payRun', 'items']);
-
-        $pdf = \Barryvdh\DomPDF\Facade\Pdf::loadView('payroll.payslip-pdf', ['payslip' => $p]);
+        $pdf = \Barryvdh\DomPDF\Facade\Pdf::loadView(
+            'payroll.payslip-pdf',
+            app(PayslipPdfData::class)->build($p),
+        );
         $pdf->setPaper('a4', 'portrait');
         $out = $pdf->output();
 

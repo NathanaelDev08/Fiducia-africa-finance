@@ -1,0 +1,345 @@
+<?php
+
+namespace Tests\Feature;
+
+use App\Models\Company;
+use App\Models\SystemModule;
+use App\Models\User;
+use App\Modules\Accounting\Models\Account;
+use App\Modules\Accounting\Models\ChartAccount;
+use App\Modules\Accounting\Models\Journal;
+use App\Modules\Hr\Models\ContractType;
+use App\Modules\Hr\Models\Employee;
+use App\Modules\Hr\Models\EmployeeContract;
+use App\Modules\Payroll\Models\PayItem;
+use App\Modules\Payroll\Models\PayRun;
+use App\Modules\Payroll\Models\Payslip;
+use App\Modules\Payroll\Services\PayrollAccountingService;
+use App\Modules\Payroll\Services\PayrollEngine;
+use App\Modules\Payroll\Services\PayrollRulesService;
+use App\Modules\Payroll\Services\PayrollPreflightService;
+use App\Policies\PayrollPolicy;
+use Illuminate\Foundation\Testing\RefreshDatabase;
+use Inertia\Testing\AssertableInertia as Assert;
+use Spatie\Permission\Models\Role;
+use Tests\TestCase;
+
+class PayrollWorkbookRulesTest extends TestCase
+{
+    use RefreshDatabase;
+
+    public function test_payroll_engine_uses_workbook_rates_and_saves_the_rules_snapshot(): void
+    {
+        [$company, $employee, $payRun] = $this->createPayrollFixture();
+
+        app(PayrollEngine::class)->calculatePayRun($payRun);
+
+        $payslip = $payRun->fresh()->payslips()->with('items.payItem')->firstOrFail();
+        $this->assertSame(300000.0, (float) $payslip->gross_salary);
+        $this->assertSame(300000.0, (float) $payslip->taxable_income);
+        $this->assertSame(63000.0, (float) $payslip->income_tax);
+        $this->assertSame(81900.0, (float) $payslip->total_deductions);
+        $this->assertSame(218100.0, (float) $payslip->net_salary);
+        $this->assertSame(
+            18900.0,
+            (float) $payslip->items->first(fn ($item) => $item->payItem->code === 'CNPS_RET_SAL')->amount
+        );
+        $this->assertSame('calculated', $payRun->fresh()->status);
+        $this->assertSame(
+            'PARAMETRE DE GESTION.xlsx — Feuil1',
+            $payRun->fresh()->payroll_rules_snapshot['source']
+        );
+    }
+
+    public function test_payroll_rules_load_config_file_when_laravel_cache_has_no_entry(): void
+    {
+        config(['ivorian_payroll' => null]);
+
+        $rules = app(PayrollRulesService::class)->defaults();
+
+        $this->assertSame('PARAMETRE DE GESTION.xlsx — Feuil1', $rules['source']);
+        $this->assertTrue($rules['provisional']);
+    }
+
+    public function test_accounting_uses_configured_syscohada_roles_and_posts_a_balanced_entry(): void
+    {
+        [$company, , $payRun] = $this->createPayrollFixture();
+        app(PayrollEngine::class)->calculatePayRun($payRun);
+        $payRun->update(['status' => 'validated']);
+
+        $rules = app(PayrollRulesService::class)->forCompany($company);
+        $chart = ChartAccount::create([
+            'company_id' => $company->id,
+            'name' => 'SYSCOHADA',
+            'slug' => 'syscohada-payroll-test',
+            'standard' => 'SYSCOHADA',
+            'is_default' => true,
+            'is_active' => true,
+        ]);
+        foreach (array_unique($rules['accounting']) as $number) {
+            Account::create([
+                'company_id' => $company->id,
+                'chart_account_id' => $chart->id,
+                'number' => $number,
+                'name' => "Compte {$number}",
+                'class_number' => (int) substr($number, 0, 1),
+                'type' => 'expense',
+                'is_active' => true,
+            ]);
+        }
+        Journal::create([
+            'company_id' => $company->id,
+            'code' => 'PA',
+            'name' => 'Paie',
+            'type' => 'payroll',
+            'is_active' => true,
+        ]);
+
+        $entry = app(PayrollAccountingService::class)->postPayRunToAccounting($payRun->fresh());
+
+        $this->assertSame('posted', $entry->status);
+        $this->assertSame((float) $entry->total_debit, (float) $entry->total_credit);
+        $this->assertGreaterThan(0, (float) $entry->total_debit);
+        $this->assertSame('posted', $payRun->fresh()->status);
+        $this->assertSame($entry->id, $payRun->fresh()->accounting_entry_id);
+
+        $user = User::create([
+            'name' => 'Payroll Admin',
+            'email' => 'payroll-admin@example.test',
+            'password' => bcrypt('password'),
+        ]);
+        Role::firstOrCreate(['name' => 'super-admin', 'guard_name' => 'web']);
+        $user->assignRole('super-admin');
+        $user->companies()->attach($company->id, ['role' => 'admin-company', 'is_active' => true]);
+        $this->actingAs($user)
+            ->withSession(['active_company_id' => $company->id])
+            ->post(route('payroll.payments.store', $payRun), [
+                'liability_code' => 'NET_SALARIES',
+                'payment_method' => 'bank',
+                'amount' => 100000,
+                'paid_on' => '2027-01-05',
+                'payment_reference' => 'VIR-001',
+            ])
+            ->assertRedirect()
+            ->assertSessionHasNoErrors();
+
+        $this->assertDatabaseHas('payroll_payments', [
+            'company_id' => $company->id,
+            'pay_run_id' => $payRun->id,
+            'liability_code' => 'NET_SALARIES',
+            'amount' => 100000,
+        ]);
+        $payment = \App\Modules\Payroll\Models\PayrollPayment::where('pay_run_id', $payRun->id)->firstOrFail();
+        $this->assertNotNull($payment->journal_entry_id);
+        $this->assertSame(
+            (float) $payment->journalEntry->total_debit,
+            (float) $payment->journalEntry->total_credit
+        );
+
+        $this->post(route('payroll.payments.store', $payRun), [
+            'liability_code' => 'NET_SALARIES',
+            'payment_method' => 'bank',
+            'amount' => 118101,
+            'paid_on' => '2027-01-06',
+        ])->assertSessionHasErrors(['amount']);
+    }
+
+    public function test_payroll_preflight_blocks_runs_without_bulletins(): void
+    {
+        [, , $payRun] = $this->createPayrollFixture();
+
+        $result = app(PayrollPreflightService::class)->inspect($payRun);
+
+        $this->assertFalse($result['can_validate']);
+        $this->assertSame('no_payslips', $result['issues'][0]['code']);
+    }
+
+    public function test_accounting_rejects_a_calculated_run_that_has_not_been_approved(): void
+    {
+        [, , $payRun] = $this->createPayrollFixture();
+        app(PayrollEngine::class)->calculatePayRun($payRun);
+
+        $this->expectException(\RuntimeException::class);
+        $this->expectExceptionMessage('validée');
+        app(PayrollAccountingService::class)->postPayRunToAccounting($payRun->fresh());
+    }
+
+    public function test_payroll_entry_approval_and_posting_permissions_are_separate(): void
+    {
+        [$company, , $payRun] = $this->createPayrollFixture();
+        $this->seed(\Database\Seeders\RoleSeeder::class);
+        $policy = app(PayrollPolicy::class);
+
+        $manager = $this->payrollUser($company, 'payroll-manager', 'manager');
+        $approver = $this->payrollUser($company, 'payroll-approver', 'approver');
+        $accountant = $this->payrollUser($company, 'accountant', 'accountant');
+
+        $this->assertTrue($policy->calculate($manager, $payRun));
+        $this->assertFalse($policy->validate($manager, $payRun));
+        $this->assertFalse($policy->post($manager, $payRun));
+        $this->assertFalse($policy->calculate($approver, $payRun));
+        $this->assertTrue($policy->validate($approver, $payRun));
+        $this->assertTrue($policy->post($accountant, $payRun));
+        $this->assertFalse($policy->validate($accountant, $payRun));
+    }
+
+    public function test_payslip_routes_enforce_view_and_delete_permissions(): void
+    {
+        [$company, $employee, $payRun] = $this->createPayrollFixture();
+        $this->seed(\Database\Seeders\RoleSeeder::class);
+        $approver = $this->payrollUser($company, 'payroll-approver', 'approver-payslip');
+        $module = SystemModule::firstOrCreate(
+            ['code' => 'payroll'],
+            ['name' => 'Paie', 'is_active' => true],
+        );
+        $approver->modules()->attach($module->id, [
+            'can_view' => true,
+            'can_create' => false,
+            'can_edit' => false,
+            'can_delete' => false,
+        ]);
+        $payslip = Payslip::create([
+            'company_id' => $company->id,
+            'pay_run_id' => $payRun->id,
+            'employee_id' => $employee->id,
+            'period_start' => '2026-12-01',
+            'period_end' => '2026-12-31',
+            'base_salary' => 300000,
+            'gross_salary' => 300000,
+            'total_earnings' => 300000,
+            'total_deductions' => 0,
+            'net_salary' => 300000,
+            'employer_contributions' => 0,
+            'taxable_income' => 300000,
+            'income_tax' => 0,
+        ]);
+
+        $this->actingAs($approver)
+            ->withSession(['active_company_id' => $company->id])
+            ->get(route('payroll.payslip.pdf', $payslip))
+            ->assertForbidden();
+
+        $this->delete(route('payroll.payslip.destroy', $payslip))->assertForbidden();
+        $this->assertDatabaseHas('payslips', ['id' => $payslip->id]);
+
+        $manager = $this->payrollUser($company, 'payroll-manager', 'manager-delete');
+        $this->assertTrue(app(PayrollPolicy::class)->deletePayslip($manager, $payslip));
+    }
+
+    private function payrollUser(Company $company, string $role, string $suffix): User
+    {
+        $user = User::create([
+            'name' => ucfirst($suffix),
+            'email' => "payroll-{$suffix}@example.test",
+            'password' => 'password',
+        ]);
+        $user->assignRole($role);
+        $user->companies()->attach($company->id, ['role' => $role, 'is_active' => true]);
+
+        return $user;
+    }
+
+    public function test_period_accepts_overtime_variables_with_quantity_only(): void
+    {
+        [$company, $employee, $payRun] = $this->createPayrollFixture();
+        $user = User::create([
+            'name' => 'Payroll Admin',
+            'email' => 'payroll-admin@example.test',
+            'password' => bcrypt('password'),
+        ]);
+        Role::firstOrCreate(['name' => 'super-admin', 'guard_name' => 'web']);
+        $user->assignRole('super-admin');
+        $user->companies()->attach($company->id, ['role' => 'admin-company', 'is_active' => true]);
+        $this->actingAs($user)
+            ->withSession(['active_company_id' => $company->id])
+            ->get(route('payroll.show', $payRun))
+            ->assertOk()
+            ->assertInertia(fn (Assert $page) => $page
+                ->component('Payroll/Show', false)
+                ->has('payrollReport.paymentReconciliation')
+                ->where('payrollReport.rules.provisional', true)
+            );
+        $payItem = PayItem::query()->whereNull('company_id')->where('code', 'HEURES_SUP_T1')->firstOrFail();
+
+        $this->actingAs($user)
+            ->withSession(['active_company_id' => $company->id])
+            ->post(route('payroll.variables.store', $payRun), [
+                'employee_id' => $employee->id,
+                'pay_item_id' => $payItem->id,
+                'quantity' => 2,
+                'effective_date' => '2026-12-15',
+                'description' => 'Heures du mois',
+            ])
+            ->assertRedirect()
+            ->assertSessionHasNoErrors();
+
+        $this->assertDatabaseHas('payroll_variables', [
+            'company_id' => $company->id,
+            'employee_id' => $employee->id,
+            'pay_run_id' => $payRun->id,
+            'pay_item_id' => $payItem->id,
+            'amount' => 0,
+            'quantity' => 2,
+        ]);
+
+        app(PayrollEngine::class)->calculatePayRun($payRun->fresh());
+        $overtimeItem = $payRun->fresh()->payslips()->firstOrFail()->items()
+            ->whereHas('payItem', fn ($query) => $query->where('code', 'HEURES_SUP_T1'))
+            ->firstOrFail();
+        $this->assertSame(3981.0, (float) $overtimeItem->amount);
+    }
+
+    public function test_non_ivoirian_employee_uses_the_configured_expatriate_rate(): void
+    {
+        [, $employee, $payRun] = $this->createPayrollFixture();
+        $employee->update(['nationality' => 'Ghanaian']);
+
+        app(PayrollEngine::class)->calculatePayRun($payRun);
+
+        $employerContribution = $payRun->fresh()->payslips()->firstOrFail()->items()
+            ->whereHas('payItem', fn ($query) => $query->where('code', 'CONTRIBUTION_EMPLOYEUR'))
+            ->firstOrFail();
+        $this->assertSame(12.0, (float) $employerContribution->rate);
+    }
+
+    private function createPayrollFixture(): array
+    {
+        $company = Company::create([
+            'name' => 'Entreprise Paie Test',
+            'slug' => 'entreprise-paie-test',
+            'currency' => 'XOF',
+            'timezone' => 'Africa/Abidjan',
+            'is_active' => true,
+        ]);
+        $employee = Employee::create([
+            'company_id' => $company->id,
+            'matricule' => 'EMP-TEST-1',
+            'first_name' => 'Awa',
+            'last_name' => 'Test',
+            'hire_date' => '2025-01-01',
+            'status' => 'active',
+            'marital_status' => 'single',
+        ]);
+        $contractType = ContractType::create(['name' => 'CDI Test', 'code' => 'CDI']);
+        EmployeeContract::create([
+            'company_id' => $company->id,
+            'employee_id' => $employee->id,
+            'contract_type_id' => $contractType->id,
+            'start_date' => '2025-01-01',
+            'base_salary' => 300000,
+            'has_cnps' => true,
+            'has_cmu' => false,
+            'status' => 'active',
+        ]);
+        $payRun = PayRun::create([
+            'company_id' => $company->id,
+            'name' => 'Paie Décembre 2026',
+            'reference' => 'PAIE-2026-12',
+            'period_start' => '2026-12-01',
+            'period_end' => '2026-12-31',
+            'status' => 'draft',
+        ]);
+
+        return [$company, $employee, $payRun];
+    }
+}
