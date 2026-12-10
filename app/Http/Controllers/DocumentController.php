@@ -3,6 +3,7 @@
 namespace App\Http\Controllers;
 
 use App\Models\Company;
+use App\Support\PdfBranding;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Schema;
@@ -13,15 +14,6 @@ class DocumentController extends Controller
     protected function company(): Company
     {
         return $this->currentCompany(request());
-    }
-
-    protected function b64(?string $relative): ?string
-    {
-        if (!$relative) return null;
-        $p = public_path($relative);
-        if (!file_exists($p)) return null;
-        $mime = str_ends_with(strtolower($p), '.png') ? 'image/png' : 'image/jpeg';
-        return 'data:' . $mime . ';base64,' . base64_encode(file_get_contents($p));
     }
 
     protected function output($pdf, string $filename, string $mode)
@@ -111,8 +103,7 @@ class DocumentController extends Controller
         $pdf = \Barryvdh\DomPDF\Facade\Pdf::loadView('documents.invoice-pdf', [
             'doc' => $doc,
             'company' => $company,
-            'logo' => $this->b64('images/logo.png'),
-            'companyLogo' => $this->b64($company->logo_path ?? null),
+            'brandLogo' => PdfBranding::logo($company),
         ]);
 
         return $this->output($pdf, strtolower($doc['number']) . '.pdf', $mode);
@@ -177,8 +168,7 @@ class DocumentController extends Controller
         $pdf = \Barryvdh\DomPDF\Facade\Pdf::loadView('documents.receipt-pdf', [
             'doc' => $doc,
             'company' => $company,
-            'logo' => $this->b64('images/logo.png'),
-            'companyLogo' => $this->b64($company->logo_path ?? null),
+            'brandLogo' => PdfBranding::logo($company),
         ]);
 
         return $this->output($pdf, strtolower($doc['number']) . '.pdf', $mode);
@@ -271,7 +261,72 @@ class DocumentController extends Controller
             }
         } catch (\Throwable $e) {}
 
+        try {
+            if (Schema::hasTable('tax_declarations')) {
+                foreach (DB::table('tax_declarations')->where('company_id', $cid)->orderByDesc('id')->limit(500)->get() as $declaration) {
+                    $docs->push([
+                        'id' => $declaration->id,
+                        'type' => 'declaration_fiscale',
+                        'label' => 'Déclaration fiscale',
+                        'reference' => $declaration->reference ?? ($declaration->tax_name ?? 'DECL-' . $declaration->id),
+                        'date' => $declaration->period ?? null,
+                        'party' => '—',
+                        'total' => (float) ($declaration->tax_amount ?? 0),
+                        'status' => $declaration->status ?? 'pending',
+                        'view' => null,
+                        'pdf' => null,
+                    ]);
+                }
+            }
+        } catch (\Throwable $e) {}
+
         $docs = $docs->sortByDesc(fn ($d) => $d['date'] ?? '')->values();
+        $entityTypes = [
+            'facture_vente' => 'sale_invoice',
+            'facture_achat' => 'purchase_invoice',
+            'recu_client' => 'customer_payment',
+            'recu_fournisseur' => 'supplier_payment',
+            'declaration_fiscale' => 'tax_declaration',
+        ];
+        $documentsByEntity = $docs->groupBy(fn (array $doc) => $entityTypes[$doc['type']] ?? null);
+        $attachments = collect();
+        if (Schema::hasTable('financial_attachments')) {
+            foreach ($documentsByEntity as $entityType => $entityDocs) {
+                if (! $entityType) {
+                    continue;
+                }
+                $attachments = $attachments->concat(
+                    DB::table('financial_attachments')
+                        ->where('company_id', $cid)
+                        ->where('entity_type', $entityType)
+                        ->whereIn('record_id', $entityDocs->pluck('id'))
+                        ->get(['id', 'entity_type', 'record_id', 'original_name', 'file_size', 'uploaded_by', 'created_at'])
+                );
+            }
+        }
+        $attachmentsByRecord = $attachments->groupBy(fn ($attachment) => $attachment->entity_type . ':' . $attachment->record_id);
+        $docs = $docs->map(function (array $doc) use ($entityTypes, $attachmentsByRecord, $request): array {
+            $entityType = $entityTypes[$doc['type']] ?? null;
+            $module = match ($entityType) {
+                'sale_invoice', 'customer_payment' => 'sales',
+                'purchase_invoice', 'supplier_payment' => 'purchasing',
+                'tax_declaration' => 'tax',
+                default => null,
+            };
+            $doc['entity_type'] = $entityType;
+            $doc['can_upload'] = $module !== null && $request->user()->hasModulePermission($module, 'can_create');
+            $doc['attachments'] = $entityType
+                ? ($attachmentsByRecord[$entityType . ':' . $doc['id']] ?? collect())->map(fn ($attachment) => [
+                    'id' => $attachment->id,
+                    'name' => $attachment->original_name,
+                    'size' => (int) $attachment->file_size,
+                    'uploaded_by' => $attachment->uploaded_by,
+                    'created_at' => $attachment->created_at,
+                ])->values()
+                : [];
+
+            return $doc;
+        });
 
         return Inertia::render('Documents/Index', [
             'documents' => $docs,
@@ -343,8 +398,7 @@ class DocumentController extends Controller
 
         $pdf = \Barryvdh\DomPDF\Facade\Pdf::loadView('documents.invoice-pdf', [
             'doc' => $doc, 'company' => $company,
-            'logo' => $this->b64('images/logo.png'),
-            'companyLogo' => $this->b64($company->logo_path ?? null),
+            'brandLogo' => PdfBranding::logo($company),
         ]);
 
         return $this->output($pdf, strtolower($doc['number']) . '.pdf', $mode);

@@ -1,14 +1,15 @@
 import ErpLayout from '@/Layouts/ErpLayout';
-import { Head } from '@inertiajs/react';
+import { Head, router } from '@inertiajs/react';
 import { useState } from 'react';
 import DataTable, { Column } from '@/Components/DataTable';
 import TabBar from '@/Components/TabBar';
-import { Eye, FileDown } from 'lucide-react';
+import { Eye, FileDown, Paperclip } from 'lucide-react';
 
 interface Doc {
     id: number; type: string; label: string; reference: string;
     date: string | null; party: string; total: number; status: string;
-    view: string; pdf: string;
+    view: string | null; pdf: string | null; entity_type: string | null; can_upload: boolean;
+    attachments: { id: number; name: string; size: number; uploaded_by: number | null; created_at: string }[];
 }
 
 interface Props { documents: Doc[]; company: any; }
@@ -69,14 +70,14 @@ export default function Index({ documents, company }: Props) {
             key: 'id', label: 'Documents', align: 'center', sortable: false,
             render: (d) => (
                 <span className="whitespace-nowrap">
-                    <a href={route(d.view, d.id)} target="_blank" rel="noopener noreferrer" className="text-blue-600 hover:text-blue-800 text-sm mr-2" title="Aperçu dans le navigateur" aria-label="Aperçu dans le navigateur">
-                        <Eye className="inline h-4 w-4" />
-                    </a>
-                    <a href={route(d.pdf, d.id)} className="text-red-600 hover:text-red-800 text-sm" title="Télécharger le PDF" aria-label="Télécharger le PDF">
-                        <FileDown className="inline h-4 w-4" />
-                    </a>
+                    {d.view && <a href={route(d.view, d.id)} target="_blank" rel="noopener noreferrer" className="mr-2 text-sm text-blue-600 hover:text-blue-800" title="Aperçu dans le navigateur" aria-label="Aperçu dans le navigateur"><Eye className="inline h-4 w-4" /></a>}
+                    {d.pdf && <a href={route(d.pdf, d.id)} className="text-sm text-red-600 hover:text-red-800" title="Télécharger le PDF" aria-label="Télécharger le PDF"><FileDown className="inline h-4 w-4" /></a>}
                 </span>
             ),
+        },
+        {
+            key: 'attachments', label: 'Justificatifs', sortable: false,
+            render: (d) => <AttachmentCell doc={d} />,
         },
     ];
 
@@ -107,5 +108,39 @@ export default function Index({ documents, company }: Props) {
                 </div>
             </div>
         </ErpLayout>
+    );
+}
+
+function AttachmentCell({ doc }: { doc: Doc }) {
+    const [uploading, setUploading] = useState(false);
+
+    const upload = (file?: File) => {
+        if (!file || !doc.entity_type) return;
+        setUploading(true);
+        router.post(route('documents.attachments.store'), {
+            entity_type: doc.entity_type,
+            record_id: doc.id,
+            file,
+        }, { forceFormData: true, preserveScroll: true, onFinish: () => setUploading(false) });
+    };
+
+    return (
+        <div className="min-w-40 space-y-1">
+            {doc.attachments.map((attachment) => (
+                <a key={attachment.id} href={route('documents.attachments.download', attachment.id)} className="block max-w-48 truncate text-xs text-blue-700 hover:underline" title={attachment.name}>
+                    <Paperclip className="mr-1 inline h-3 w-3" />{attachment.name}
+                </a>
+            ))}
+            {doc.can_upload && (
+                <label className="inline-flex cursor-pointer items-center gap-1 text-xs font-medium text-indigo-700 hover:underline">
+                    {uploading ? 'Envoi...' : '+ Ajouter'}
+                    <input type="file" accept=".pdf,.png,.jpg,.jpeg,.doc,.docx,.xls,.xlsx" className="sr-only" disabled={uploading} onChange={(event) => {
+                        upload(event.target.files?.[0]);
+                        event.currentTarget.value = '';
+                    }} />
+                </label>
+            )}
+            {doc.attachments.length === 0 && !doc.can_upload && <span className="text-xs text-slate-400">Aucun</span>}
+        </div>
     );
 }
