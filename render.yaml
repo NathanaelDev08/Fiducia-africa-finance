@@ -10,7 +10,7 @@ services:
     plan: free
     region: oregon
     healthCheckPath: /up
-    autoDeploy: true
+    autoDeployTrigger: checksPass
     envVars:
       - key: APP_NAME
         value: "FIDUCIA AFRIC"
@@ -55,14 +55,12 @@ services:
       - key: GOOGLE_APPS_SCRIPT_TOKEN
         sync: false
 
-      # Fichiers utilisateurs : Supabase Storage (S3 privé, URL signées).
+      # Fichiers utilisateurs : Supabase Storage privé (URLs signées).
       # Les clés S3 sont saisies dans le dashboard Render, jamais ici.
-      # Bascule en deux temps : UPLOADS_DISK reste "public" tant que le bucket
-      # et les clés ne sont pas créés, puis passe à "s3".
       - key: FILESYSTEM_DISK
         value: local
       - key: UPLOADS_DISK
-        value: public
+        value: s3
       - key: AWS_DEFAULT_REGION
         value: eu-west-1
       - key: AWS_BUCKET

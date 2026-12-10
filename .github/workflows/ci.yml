@@ -32,6 +32,9 @@ jobs:
       - name: Validate Composer files
         run: composer validate --no-check-publish
 
+      - name: Audit PHP dependencies
+        run: composer audit --locked
+
       - name: Install PHP dependencies
         run: composer install --prefer-dist --no-interaction --no-progress
 
@@ -49,3 +52,13 @@ jobs:
         env:
           APP_ENV: testing
           APP_KEY: base64:AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA=
+
+      - name: Run security audit
+        run: php artisan security:audit
+        env:
+          APP_ENV: production
+          APP_KEY: base64:AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA=
+          APP_URL: https://example.test
+          DB_CONNECTION: sqlite
+          DB_DATABASE: ':memory:'
+          DB_PASSWORD: ci-database-password-not-used

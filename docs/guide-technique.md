@@ -158,7 +158,8 @@ sauvegarde restaurable de la production.
 `render.yaml` déclare un service Web Docker sur le plan gratuit, région `oregon`,
 avec le contrôle `/up`. Il fixe `APP_ENV=production`, `APP_DEBUG=false`,
 `APP_TIMEZONE=UTC`, `APP_URL=https://fiducia-erp.onrender.com`, les sessions en
-cookie, la file en `sync` et les fichiers sur le disque `public`. La base
+cookie et la file en `sync`. En production, `UPLOADS_DISK` reste actuellement
+`public`; le changement local vers `s3` n'est pas encore déployé. La base
 PostgreSQL externe est configurée par les variables `DB_*` marquées `sync: false`
 dans la console Render, qui ne contient aucune valeur secrète dans le dépôt.
 
@@ -206,6 +207,11 @@ En particulier, `deploy/backup.sh` sauvegarde une base avec `DB_HOST`,
 une sauvegarde validée de l'installation Render utilisant `DATABASE_URL` et le
 stockage externe. Confirmer l'hébergeur réellement actif avant d'utiliser un
 script, une procédure de restauration ou de changer des variables.
+
+La stack `docker-compose.staging.yml` fournit maintenant une préproduction
+locale isolée. Sa procédure de migration et de vérification est documentée dans
+[`release-safety.md`](release-safety.md); elle ne provisionne aucun service
+cloud et ne doit pas recevoir de copie de données de production.
 
 ### Démarrage d'un conteneur
 
@@ -307,23 +313,25 @@ les principaux fichiers `.env`; vérifier le statut Git avant chaque commit.
 ## 9. Sauvegardes et reprise après incident
 
 1. Identifier d'abord le déploiement actif (Render/Neon/B2 ou VM Oracle/Supabase).
-2. Pour l'environnement actif, activer et vérifier la rétention/PITR offerte par
-   le fournisseur PostgreSQL et la version/rétention du bucket objet. Ces réglages
-   ne sont pas prouvés par le code seul : vérifier leurs consoles et factures.
-3. Définir une fréquence, une rétention, un responsable et un emplacement de
-   sauvegarde indépendant de la production; protéger toute sauvegarde contenant
-   des données personnelles et chiffrer avant transfert externe.
+2. Le forfait gratuit Supabase n'inclut pas les sauvegardes automatiques. La
+   procédure locale chiffrée est décrite dans
+   [`backup-supabase-local.md`](backup-supabase-local.md) et fournie par
+   `deploy/backup-supabase-local.sh`. Elle n'envoie pas les données à un service
+   tiers et ne remplace pas une copie hors site.
+3. La sauvegarde de la base ne comprend pas les objets du bucket Supabase
+   Storage. Prévoir et vérifier séparément la protection des fichiers utilisateurs.
 4. Tester périodiquement une restauration dans un environnement isolé, jamais
    directement en production. Vérifier données, pièces jointes, connexion et
    cohérence inter-modules.
 5. Pour Oracle, lire entièrement `deploy/README-ORACLE.md` et confirmer les
-   variables/volumes avant `deploy/backup.sh`. Ce script copie aussi un fichier
-   de configuration qui peut contenir des secrets : limiter ses permissions,
-   chiffrer et contrôler sa rétention.
+   variables/volumes avant `deploy/backup.sh`. Le script exige une clé GPG
+   publique de sauvegarde, chiffre les dumps et n'inclut pas `.env.production`;
+   la clé privée doit rester hors du serveur.
 
-**État du dépôt :** la présence d'un script de sauvegarde Oracle ne prouve pas
-qu'une sauvegarde automatique de l'environnement actuellement en ligne est
-configurée. Noter ici la dernière restauration testée, son environnement et son
+**État actuel :** aucune sauvegarde automatique gratuite de la base active n'est
+confirmée. Le script local doit être exécuté par une personne ayant l'accès
+Supabase; aucune sauvegarde ni restauration de production n'a été exécutée par
+ce dépôt. Noter ici la dernière restauration testée, son environnement et son
 responsable après vérification opérationnelle :
 
 - Environnement sauvegardé : à confirmer
@@ -366,3 +374,28 @@ autorisées.
 
 Toute modification durable de la topologie doit mettre à jour ensemble ce guide,
 les fichiers d'infrastructure concernés et les procédures de sauvegarde/restauration.
+
+## 12. Parcours des contrôles financiers
+
+- **Rapprochement bancaire :** importer un relevé CSV dans Trésorerie, ouvrir
+  l'onglet Rapprochement, examiner les écritures suggérées puis confirmer chaque
+  correspondance manuellement. Le relevé n'est finalisable qu'une fois toutes
+  les lignes rapprochées.
+- **Paie :** calculer la période, examiner les contrôles bloquants et alertes
+  inhabituelles, puis valider avec le rôle ayant `payroll.validate`. La
+  comptabilisation exige une période validée et le droit `payroll.post`; le
+  rôle Comptable reçoit ce droit via `RoleSeeder`. Les validations et
+  comptabilisations sont inscrites dans l'historique de la période.
+- **Échéances :** `routes/console.php` déclenche chaque jour à 07:00 la
+  génération des notifications en base pour les échéances déclaratives, les
+  factures à régler/encaisser, les contrats et les documents RH. Le planificateur
+  Laravel doit être actif.
+- **Tableau de bord :** sélectionner les dates « Du » et « Au » pour filtrer les
+  indicateurs et l'activité de la période. La trésorerie et les soldes de
+  créances/dettes restent des soldes courants.
+- **Pièces justificatives :** dans Documents, utiliser « Ajouter » pour une
+  facture, un paiement ou une déclaration, puis ouvrir le nom du fichier pour le
+  télécharger. Le contrôleur vérifie l'entreprise active et le droit de création
+  du module; les téléchargements restent authentifiés. Le disque
+  `financial_documents` est privé; en production, il requiert le stockage S3
+  privé configuré.
