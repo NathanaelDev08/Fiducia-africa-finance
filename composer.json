@@ -3,11 +3,11 @@
     "type": "project",
     "description": "Fiducia Africa Conseil Finance",
     "require": {
-        "php": "^8.2",
+        "php": "^8.3",
         "barryvdh/laravel-dompdf": "^3.1",
         "inertiajs/inertia-laravel": "^2.0",
-        "laravel/framework": "^12.74",
-        "laravel/tinker": "^2.9",
+        "laravel/framework": "^13.46",
+        "laravel/tinker": "^3.0",
         "league/flysystem-aws-s3-v3": "^3.0",
         "spatie/laravel-activitylog": "^4.8",
         "spatie/laravel-permission": "^6.9",
@@ -19,7 +19,7 @@
         "laravel/sail": "^1.26",
         "mockery/mockery": "^1.6",
         "nunomaduro/collision": "^8.0",
-        "phpunit/phpunit": "^11.0",
+        "phpunit/phpunit": "^12.0",
         "spatie/laravel-ignition": "^2.4"
     },
     "config": {
@@ -27,11 +27,21 @@
         "preferred-install": "dist",
         "sort-packages": true,
         "platform": {
-            "php": "8.2"
+            "php": "8.3"
         },
         "platform-check": false,
         "audit": {
-            "block-insecure": false
+            "block-insecure": false,
+            "ignore": {
+                "GHSA-5wcm-3v2w-8362": {
+                    "apply": "audit",
+                    "reason": "GHSA-5wcm-3v2w-8362 marks Laravel 13.27.0 and later as patched; this project uses 13.46.0. Packagist currently flattens the Laravel 12 and 13 version ranges."
+                },
+                "GHSA-78fx-h6xr-vch4": {
+                    "apply": "audit",
+                    "reason": "GHSA-78fx-h6xr-vch4 marks versions before 12.1.1 as affected on Laravel 12; Laravel 13.46.0 is outside the affected range. Packagist currently flattens the version ranges."
+                }
+            }
         }
     },
     "extra": {
