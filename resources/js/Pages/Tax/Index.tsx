@@ -1,16 +1,31 @@
 import ErpLayout from '@/Layouts/ErpLayout';
 import { Head, router } from '@inertiajs/react';
 import { FormEvent, ReactNode, useEffect, useState } from 'react';
-import { FilePlus2, Pencil, Plus, Trash2 } from 'lucide-react';
+import { AlertTriangle, Download, Eye, FilePlus2, FilePenLine, Pencil, Plus, Trash2 } from 'lucide-react';
 import ViewSwitcher, { ViewMode } from '@/Components/ViewSwitcher';
 import KanbanBoard from '@/Components/KanbanBoard';
 import TabBar from '@/Components/TabBar';
 
 interface TaxRow { id: number; code: string; name: string; type: string; is_active: boolean; rate: number | null; effective_from: string | null; rates_count: number; }
-interface DeclarationRow { id: number; tax_name: string; year: number | null; month: number | null; base_amount: number; tax_amount: number; status: string; }
-interface DeadlineRow { id: number; name: string; deadline_date: string | null; status: string; }
+interface DeclarationRow {
+    id: number; type: string | null; tax_name: string; year: number | null; month: number | null; period?: string;
+    base_amount: number; tax_amount: number | null; status: string; its_data: Record<string, string | number | null>;
+    regime_code?: string | null; is_provisional?: boolean; declaration_data?: { profile?: Record<string, any> };
+    documents?: { id: number; file_name: string; version: number; created_at: string }[];
+}
+interface DeadlineRow { id: number; name: string; deadline_date: string | null; status: string; is_provisional?: boolean; source?: string | null; }
+interface ItsFormField { key: string; label: string; type: 'text' | 'number'; defaultValue?: string | number | null; }
+interface ItsFormRow { label: string; fields: ItsFormField[]; }
+interface ItsFormSection { title: string; rows: ItsFormRow[]; }
+interface TaxProfile {
+    regime: string; annual_turnover: string | null; currency: string; activity: string; has_cga: boolean;
+    service_center: string; suggestion: { code: string; label: string } | null; obligations: { name: string; periodicity: string; due: string }[];
+}
 
-interface Props { taxes: TaxRow[]; declarations: DeclarationRow[]; deadlines: DeadlineRow[]; initialTab: string; }
+interface Props {
+    taxes: TaxRow[]; declarations: DeclarationRow[]; deadlines: DeadlineRow[]; initialTab: string;
+    itsFormSections: ItsFormSection[]; taxProfile: TaxProfile; taxNotice: string;
+}
 
 type TabKey = 'taxes' | 'declarations' | 'echeances';
 
@@ -28,7 +43,7 @@ const statusCfg: Record<string, { label: string; cls: string }> = {
 
 const fmt = (v: number) => (v || 0).toLocaleString('fr-FR');
 
-export default function Index({ taxes, declarations, deadlines, initialTab }: Props) {
+export default function Index({ taxes, declarations, deadlines, initialTab, itsFormSections, taxProfile, taxNotice }: Props) {
     const [activeTab, setActiveTab] = useState<TabKey>((initialTab as TabKey) || 'taxes');
 
     useEffect(() => {
@@ -58,7 +73,7 @@ export default function Index({ taxes, declarations, deadlines, initialTab }: Pr
 
                     <div className="bg-white dark:bg-gray-800 rounded-b-lg shadow-sm p-6">
                         {activeTab === 'taxes' && <TaxesTab taxes={taxes} />}
-                        {activeTab === 'declarations' && <DeclarationsTab declarations={declarations} />}
+                        {activeTab === 'declarations' && <DeclarationsTab declarations={declarations} itsFormSections={itsFormSections} taxProfile={taxProfile} taxNotice={taxNotice} />}
                         {activeTab === 'echeances' && <EcheancesTab deadlines={deadlines} />}
                     </div>
                 </div>
@@ -253,8 +268,17 @@ function RateModal({ tax, onClose }: { tax: TaxRow; onClose: () => void }) {
 }
 
 /* ═══════════ ONGLET DÉCLARATIONS ═══════════ */
-function DeclarationsTab({ declarations }: { declarations: DeclarationRow[] }) {
+function DeclarationsTab({ declarations, itsFormSections, taxProfile, taxNotice }: {
+    declarations: DeclarationRow[];
+    itsFormSections: ItsFormSection[];
+    taxProfile: TaxProfile;
+    taxNotice: string;
+}) {
     const [period, setPeriod] = useState(new Date().toISOString().slice(0, 7));
+    const [year, setYear] = useState(new Date().getFullYear());
+    const [confirmXofTurnover, setConfirmXofTurnover] = useState(false);
+    const [itsModal, setItsModal] = useState<DeclarationRow | null>(null);
+    const [regimeModal, setRegimeModal] = useState<DeclarationRow | null>(null);
 
     const generate = (e: FormEvent) => {
         e.preventDefault();
@@ -262,55 +286,137 @@ function DeclarationsTab({ declarations }: { declarations: DeclarationRow[] }) {
         router.post(route('tax.declarations.generate'), { year: y, month: m });
     };
 
-    const setStatus = (id: number, status: string) => router.put(route('tax.declarations.status', id), { status });
+    const generateRegimeDraft = (e: FormEvent) => {
+        e.preventDefault();
+        router.post(route('tax.declarations.regime.generate'), {
+            year,
+            ...(taxProfile.currency !== 'XOF' && confirmXofTurnover ? { confirm_xof_turnover: true } : {}),
+        });
+    };
 
-    const periodLabel = (d: DeclarationRow) => d.month && d.year ? String(d.month).padStart(2, '0') + '/' + d.year : '—';
+    const setStatus = (declaration: DeclarationRow, status: string) => {
+        let confirmProvisional = false;
+        if (declaration.is_provisional && ['filed', 'paid'].includes(status)) {
+            if (!window.confirm('Cette fiche utilise des paramètres provisoires du classeur. Avez-vous vérifié les montants et échéances auprès de la DGI ou du centre des impôts ?')) return;
+            confirmProvisional = true;
+        }
+        router.put(route('tax.declarations.status', declaration.id), {
+            status,
+            ...(confirmProvisional ? { confirm_provisional: true } : {}),
+        });
+    };
+
+    const periodLabel = (d: DeclarationRow) => d.period || (d.month && d.year ? String(d.month).padStart(2, '0') + '/' + d.year : '—');
 
     return (
         <div>
-            <form onSubmit={generate} className="flex flex-wrap items-end gap-3 mb-5 p-4 bg-gray-50 dark:bg-gray-700/50 rounded-lg">
+            <form onSubmit={generate} className="mb-5 flex flex-wrap items-end gap-3 rounded-lg bg-gray-50 p-4 dark:bg-gray-700/50">
                 <Field label="Période à déclarer">
-                    <input type="month" value={period} onChange={(e) => setPeriod(e.target.value)} className="rounded-md border-gray-300 dark:border-gray-600 dark:bg-gray-700 dark:text-gray-200 text-sm" />
+                    <input type="month" value={period} onChange={(e) => setPeriod(e.target.value)} className="rounded-md border-gray-300 text-sm dark:border-gray-600 dark:bg-gray-700 dark:text-gray-200" />
                 </Field>
-                <button type="submit" className="bg-indigo-600 hover:bg-indigo-700 text-white text-sm py-2 px-4 rounded-md flex items-center gap-1">
-                    <FilePlus2 className="h-4 w-4" /> Générer les déclarations
+                <button type="submit" className="flex items-center gap-1 rounded-md bg-indigo-600 px-4 py-2 text-sm text-white hover:bg-indigo-700">
+                    <FilePlus2 className="h-4 w-4" /> Générer les déclarations mensuelles
                 </button>
-                <p className="text-xs text-gray-500 w-full">TVA calculée sur les ventes du mois (comptes 7) • Taxe sur salaires calculée sur la masse salariale (paie du mois).</p>
+                <p className="w-full text-xs text-gray-500">Calculs basés sur les ventes et la paie disponibles.</p>
             </form>
+
+            <section className="mb-5 rounded-lg border border-amber-300 bg-amber-50 p-4 text-amber-950">
+                <div className="flex items-start gap-2">
+                    <AlertTriangle className="mt-0.5 h-5 w-5 shrink-0" />
+                    <div className="w-full">
+                        <h3 className="font-semibold">Préparation selon le régime fiscal</h3>
+                        <p className="mt-1 text-sm">{taxNotice}</p>
+                        <p className="mt-1 text-sm">
+                            Régime sélectionné : <strong>{taxProfile.regime}</strong>
+                            {taxProfile.suggestion && taxProfile.suggestion.code !== taxProfile.regime
+                                ? ` · suggestion selon le CA : ${taxProfile.suggestion.label} (à confirmer)`
+                                : ''}
+                        </p>
+                        {taxProfile.currency !== 'XOF' && (
+                            <label className="mt-2 flex items-center gap-2 text-sm font-medium">
+                                <input type="checkbox" checked={confirmXofTurnover} onChange={(event) => setConfirmXofTurnover(event.target.checked)} />
+                                Je confirme que le chiffre d'affaires du profil est converti en FCFA/XOF (devise comptable : {taxProfile.currency}).
+                            </label>
+                        )}
+                        {taxProfile.obligations?.length > 0 && (
+                            <ul className="mt-2 list-inside list-disc text-xs">
+                                {taxProfile.obligations.map((obligation) => (
+                                    <li key={obligation.name}><strong>{obligation.name}</strong> — {obligation.periodicity}; {obligation.due}</li>
+                                ))}
+                            </ul>
+                        )}
+                        <form onSubmit={generateRegimeDraft} className="mt-3 flex flex-wrap items-end gap-3">
+                            <Field label="Exercice fiscal">
+                                <input type="number" min="2000" max="2100" value={year} onChange={(event) => setYear(Number(event.target.value))} className="rounded-md border-amber-400 text-sm" />
+                            </Field>
+                            <button type="submit" disabled={taxProfile.currency !== 'XOF' && !confirmXofTurnover} className="rounded-md bg-amber-800 px-4 py-2 text-sm text-white hover:bg-amber-900 disabled:cursor-not-allowed disabled:opacity-50">
+                                Créer une fiche de préparation
+                            </button>
+                        </form>
+                    </div>
+                </div>
+            </section>
 
             <div className="overflow-x-auto">
                 <table className="w-full text-sm">
-                    <thead className="bg-gray-50 dark:bg-gray-700 border-b">
+                    <thead className="border-b bg-gray-50 dark:bg-gray-700">
                         <tr>
-                            <th className="p-3 text-left text-xs text-gray-600 dark:text-gray-300 uppercase">Période</th>
-                            <th className="p-3 text-left text-xs text-gray-600 dark:text-gray-300 uppercase">Déclaration</th>
-                            <th className="p-3 text-right text-xs text-gray-600 dark:text-gray-300 uppercase">Base</th>
-                            <th className="p-3 text-right text-xs text-gray-600 dark:text-gray-300 uppercase">Montant dû</th>
-                            <th className="p-3 text-center text-xs text-gray-600 dark:text-gray-300 uppercase">Statut</th>
-                            <th className="p-3 text-right text-xs text-gray-600 dark:text-gray-300 uppercase">Actions</th>
+                            <th className="p-3 text-left text-xs uppercase text-gray-600 dark:text-gray-300">Période</th>
+                            <th className="p-3 text-left text-xs uppercase text-gray-600 dark:text-gray-300">Déclaration</th>
+                            <th className="p-3 text-right text-xs uppercase text-gray-600 dark:text-gray-300">Base</th>
+                            <th className="p-3 text-right text-xs uppercase text-gray-600 dark:text-gray-300">Montant dû</th>
+                            <th className="p-3 text-center text-xs uppercase text-gray-600 dark:text-gray-300">Statut</th>
+                            <th className="p-3 text-right text-xs uppercase text-gray-600 dark:text-gray-300">Actions</th>
                         </tr>
                     </thead>
                     <tbody className="divide-y divide-gray-100 dark:divide-gray-700">
-                        {declarations.length === 0 && <tr><td colSpan={6} className="p-6 text-center text-gray-400">Aucune déclaration — générez une période ci-dessus</td></tr>}
+                        {declarations.length === 0 && <tr><td colSpan={6} className="p-6 text-center text-gray-400">Aucune déclaration</td></tr>}
                         {declarations.map((d) => {
                             const cfg = statusCfg[d.status] || statusCfg.pending;
                             return (
                                 <tr key={d.id} className="hover:bg-gray-50 dark:hover:bg-gray-700/50">
                                     <td className="p-3 font-mono font-semibold">{periodLabel(d)}</td>
-                                    <td className="p-3">{d.tax_name}</td>
+                                    <td className="p-3">
+                                        {d.tax_name}
+                                        {d.is_provisional && <span className="ml-2 rounded-full bg-amber-100 px-2 py-0.5 text-xs text-amber-800">Provisoire</span>}
+                                    </td>
                                     <td className="p-3 text-right font-mono">{fmt(d.base_amount)}</td>
-                                    <td className="p-3 text-right font-mono font-bold">{fmt(d.tax_amount)}</td>
-                                    <td className="p-3 text-center"><span className={'px-2 py-1 rounded-full text-xs font-semibold ' + cfg.cls}>{cfg.label}</span></td>
-                                    <td className="p-3 text-right whitespace-nowrap">
-                                        {d.status === 'pending' && (
-                                            <button onClick={() => setStatus(d.id, 'filed')} className="text-blue-600 hover:text-blue-800 text-xs font-medium mr-2"> Déposer</button>
+                                    <td className="p-3 text-right font-mono font-bold">{d.tax_amount === null ? 'À compléter' : fmt(d.tax_amount)}</td>
+                                    <td className="p-3 text-center"><span className={'rounded-full px-2 py-1 text-xs font-semibold ' + cfg.cls}>{cfg.label}</span></td>
+                                    <td className="whitespace-nowrap p-3 text-right">
+                                        {(['ts', 'payroll', 'tax_on_salaries'].includes(d.type || '') || /its|salaire/i.test(d.tax_name)) && (
+                                            <>
+                                                <button onClick={() => setItsModal(d)} className="mr-2 inline-flex items-center gap-1 text-xs font-medium text-indigo-600 hover:text-indigo-800">
+                                                    <FilePenLine className="h-3.5 w-3.5" /> Saisir ITS
+                                                </button>
+                                                <a href={route('tax.declarations.its.view', d.id)} target="_blank" rel="noreferrer" className="mr-2 inline-flex items-center gap-1 text-xs font-medium text-indigo-600 hover:text-indigo-800">
+                                                    <Eye className="h-3.5 w-3.5" /> Voir PDF
+                                                </a>
+                                                <a href={route('tax.declarations.its.print', d.id)} className="mr-2 inline-flex items-center gap-1 text-xs font-medium text-indigo-600 hover:text-indigo-800">
+                                                    <Download className="h-3.5 w-3.5" /> Télécharger
+                                                </a>
+                                            </>
                                         )}
-                                        {d.status === 'filed' && (
-                                            <button onClick={() => setStatus(d.id, 'paid')} className="text-green-600 hover:text-green-800 text-xs font-medium mr-2"> Payer</button>
+                                        {d.type === 'regime_tax' && (
+                                            <>
+                                                {d.status === 'pending' && (
+                                                    <button onClick={() => setRegimeModal(d)} className="mr-2 inline-flex items-center gap-1 text-xs font-medium text-indigo-600 hover:text-indigo-800">
+                                                        <Pencil className="h-3.5 w-3.5" /> Simuler / modifier
+                                                    </button>
+                                                )}
+                                                <a href={route('tax.declarations.regime.pdf', d.id)} className="mr-2 inline-flex items-center gap-1 text-xs font-medium text-indigo-600 hover:text-indigo-800">
+                                                    <Download className="h-3.5 w-3.5" /> PDF et archiver
+                                                </a>
+                                                {d.documents?.map((document) => (
+                                                    <a key={document.id} href={route('tax.declarations.documents.download', document.id)} className="mr-2 text-xs text-gray-500 underline">
+                                                        v{document.version}
+                                                    </a>
+                                                ))}
+                                            </>
                                         )}
-                                        {(d.status === 'pending' || d.status === 'filed') && (
-                                            <button onClick={() => setStatus(d.id, 'late')} className="text-red-600 hover:text-red-800 text-xs font-medium">Retard</button>
-                                        )}
+                                        {d.status === 'pending' && <button onClick={() => setStatus(d, 'filed')} className="mr-2 text-xs font-medium text-blue-600 hover:text-blue-800">Déposer</button>}
+                                        {d.status === 'filed' && <button onClick={() => setStatus(d, 'paid')} className="mr-2 text-xs font-medium text-green-600 hover:text-green-800">Payer</button>}
+                                        {(d.status === 'pending' || d.status === 'filed') && <button onClick={() => setStatus(d, 'late')} className="text-xs font-medium text-red-600 hover:text-red-800">Retard</button>}
                                         {d.status === 'paid' && <span className="text-xs text-gray-400">Soldée</span>}
                                     </td>
                                 </tr>
@@ -319,7 +425,117 @@ function DeclarationsTab({ declarations }: { declarations: DeclarationRow[] }) {
                     </tbody>
                 </table>
             </div>
+            {itsModal && <ItsDeclarationModal declaration={itsModal} sections={itsFormSections} onClose={() => setItsModal(null)} />}
+            {regimeModal && <RegimeDeclarationModal declaration={regimeModal} onClose={() => setRegimeModal(null)} />}
         </div>
+    );
+}
+
+function RegimeDeclarationModal({ declaration, onClose }: { declaration: DeclarationRow; onClose: () => void }) {
+    const profile = declaration.declaration_data?.profile || {};
+    const [data, setData] = useState({
+        turnover: String(profile.turnover ?? declaration.base_amount ?? ''),
+        taxable_profit: profile.taxable_profit == null ? '' : String(profile.taxable_profit),
+        activity: String(profile.activity ?? 'other'),
+        has_cga: Boolean(profile.has_cga),
+        notes: String(profile.notes ?? ''),
+    });
+
+    const submit = (event: FormEvent) => {
+        event.preventDefault();
+        router.put(route('tax.declarations.regime.update', declaration.id), data, { onSuccess: onClose });
+    };
+
+    return (
+        <Modal title={`Modifier la fiche fiscale — ${declaration.period}`} onClose={onClose}>
+            <form onSubmit={submit} className="space-y-4">
+                <Field label="Chiffre d'affaires annuel TTC (FCFA/XOF)">
+                    <input type="number" min="0" step="0.01" value={data.turnover} onChange={(e) => setData({ ...data, turnover: e.target.value })} required className="w-full rounded-md border-gray-300 text-sm" />
+                </Field>
+                <Field label="Bénéfice imposable (FCFA) — requis pour RSI/RNI">
+                    <input type="number" min="0" step="0.01" value={data.taxable_profit} onChange={(e) => setData({ ...data, taxable_profit: e.target.value })} className="w-full rounded-md border-gray-300 text-sm" />
+                </Field>
+                <Field label="Activité principale">
+                    <select value={data.activity} onChange={(e) => setData({ ...data, activity: e.target.value })} className="w-full rounded-md border-gray-300 text-sm">
+                        <option value="commerce">Commerce</option>
+                        <option value="other">Services, industrie et autres activités</option>
+                        <option value="telecommunications_tic">Télécommunications / TIC</option>
+                    </select>
+                </Field>
+                <label className="flex items-center gap-2 text-sm">
+                    <input type="checkbox" checked={data.has_cga} onChange={(e) => setData({ ...data, has_cga: e.target.checked })} />
+                    Adhérent à un centre de gestion agréé (CGA)
+                </label>
+                <Field label="Notes et éléments à vérifier">
+                    <textarea value={data.notes} onChange={(e) => setData({ ...data, notes: e.target.value })} rows={3} className="w-full rounded-md border-gray-300 text-sm" />
+                </Field>
+                <div className="flex justify-end gap-2 border-t pt-3">
+                    <button type="button" onClick={onClose} className="rounded-md border px-4 py-2 text-sm">Annuler</button>
+                    <button type="submit" className="rounded-md bg-indigo-600 px-4 py-2 text-sm text-white">Enregistrer et recalculer</button>
+                </div>
+            </form>
+        </Modal>
+    );
+}
+
+function ItsDeclarationModal({ declaration, sections, onClose }: { declaration: DeclarationRow; sections: ItsFormSection[]; onClose: () => void }) {
+    const [values, setValues] = useState<Record<string, string>>(() => {
+        const defaults = sections.flatMap((section) => section.rows.flatMap((row) => row.fields))
+            .filter((field) => field.defaultValue !== undefined)
+            .map((field) => [field.key, String(field.defaultValue ?? '')]);
+        const saved = Object.entries(declaration.its_data || {}).map(([key, value]) => [key, value === null ? '' : String(value)]);
+        return Object.fromEntries([...defaults, ...saved]);
+    });
+    const [dirtyFields, setDirtyFields] = useState<Set<string>>(new Set());
+    const updateField = (key: string, value: string) => {
+        setValues((current) => ({ ...current, [key]: value }));
+        setDirtyFields((current) => new Set(current).add(key));
+    };
+
+    const submit = (event: FormEvent) => {
+        event.preventDefault();
+        const data = Object.fromEntries(Array.from(dirtyFields).map((key) => [key, values[key] || null]));
+        router.put(route('tax.declarations.its.update', declaration.id), data, { onSuccess: onClose });
+    };
+
+    return (
+        <Modal title={`Déclaration ITS — ${declaration.month ? String(declaration.month).padStart(2, '0') : ''}/${declaration.year || ''}`} onClose={onClose}>
+            <form onSubmit={submit} className="space-y-5">
+                <p className="text-sm text-gray-500 dark:text-gray-400">
+                    Les champs laissés vides restent vides sur le PDF. Les montants connus de la paie sont repris automatiquement tant qu’ils ne sont pas remplacés.
+                </p>
+                <div className="max-h-[65vh] space-y-5 overflow-y-auto pr-2">
+                    {sections.map((section) => (
+                        <section key={section.title} className="space-y-3">
+                            <h4 className="border-b border-gray-200 pb-2 text-sm font-semibold text-gray-900 dark:border-gray-700 dark:text-gray-100">{section.title}</h4>
+                            {section.rows.map((row) => (
+                                <fieldset key={row.label} className="rounded-md border border-gray-200 p-3 dark:border-gray-700">
+                                    <legend className="px-1 text-xs font-medium text-gray-700 dark:text-gray-300">{row.label}</legend>
+                                    <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+                                        {row.fields.map((field) => (
+                                            <Field key={field.key} label={field.label}>
+                                                <input
+                                                    type={field.type}
+                                                    step={field.type === 'number' ? 'any' : undefined}
+                                                    min={field.type === 'number' ? '0' : undefined}
+                                                    value={values[field.key] || ''}
+                                                    onChange={(event) => updateField(field.key, event.target.value)}
+                                                    className="w-full rounded-md border-gray-300 text-sm dark:border-gray-600 dark:bg-gray-700 dark:text-gray-200"
+                                                />
+                                            </Field>
+                                        ))}
+                                    </div>
+                                </fieldset>
+                            ))}
+                        </section>
+                    ))}
+                </div>
+                <div className="flex justify-end gap-2 border-t border-gray-200 pt-3 dark:border-gray-700">
+                    <button type="button" onClick={onClose} className="rounded-md border border-gray-300 px-4 py-2 text-sm dark:border-gray-600">Annuler</button>
+                    <button type="submit" className="rounded-md bg-indigo-600 px-4 py-2 text-sm text-white hover:bg-indigo-700">Enregistrer la saisie</button>
+                </div>
+            </form>
+        </Modal>
     );
 }
 
@@ -327,6 +543,17 @@ function DeclarationsTab({ declarations }: { declarations: DeclarationRow[] }) {
 function EcheancesTab({ deadlines }: { deadlines: DeadlineRow[] }) {
     const [modal, setModal] = useState(false);
     const [form, setForm] = useState({ name: '', deadline_date: new Date().toISOString().split('T')[0] });
+    const today = new Date();
+    today.setHours(0, 0, 0, 0);
+    const alertFor = (deadline: DeadlineRow) => {
+        if (!deadline.deadline_date || deadline.status === 'done') return null;
+        const dueDate = new Date(`${deadline.deadline_date}T00:00:00`);
+        const days = Math.ceil((dueDate.getTime() - today.getTime()) / 86_400_000);
+        if (days < 0) return 'Échéance passée';
+        if (days <= 7) return 'À traiter sous 7 jours';
+        return null;
+    };
+    const alerts = deadlines.filter((deadline) => alertFor(deadline));
 
     const submit = (e: FormEvent) => {
         e.preventDefault();
@@ -334,10 +561,20 @@ function EcheancesTab({ deadlines }: { deadlines: DeadlineRow[] }) {
     };
 
     const toggle = (d: DeadlineRow) => router.put(route('tax.deadlines.update', d.id), { status: d.status === 'done' ? 'pending' : 'done' });
+    const generateRegimeDeadlines = () => router.post(route('tax.deadlines.generate'));
 
     return (
         <div>
-            <div className="flex justify-end mb-4">
+            {alerts.length > 0 && (
+                <div className="mb-4 flex items-center gap-2 rounded-md border border-red-300 bg-red-50 p-3 text-sm text-red-800">
+                    <AlertTriangle className="h-4 w-4 shrink-0" />
+                    {alerts.length} échéance(s) passée(s) ou à traiter dans les 7 jours.
+                </div>
+            )}
+            <div className="mb-4 flex justify-between gap-3">
+                <button onClick={generateRegimeDeadlines} className="rounded-md border border-amber-400 px-4 py-2 text-sm text-amber-900 hover:bg-amber-50">
+                    Générer les échéances du régime
+                </button>
                 <button onClick={() => setModal(true)} className="bg-indigo-600 hover:bg-indigo-700 text-white text-sm py-2 px-4 rounded-md flex items-center gap-1">
                     <Plus className="h-4 w-4" /> Ajouter une échéance
                 </button>
@@ -358,7 +595,11 @@ function EcheancesTab({ deadlines }: { deadlines: DeadlineRow[] }) {
                             const cfg = statusCfg[d.status] || statusCfg.pending;
                             return (
                                 <tr key={d.id} className="hover:bg-gray-50 dark:hover:bg-gray-700/50">
-                                    <td className="p-3 font-medium">{d.name}</td>
+                                    <td className="p-3 font-medium">
+                                        {d.name}
+                                        {d.is_provisional && <span className="ml-2 rounded-full bg-amber-100 px-2 py-0.5 text-xs text-amber-800">À confirmer</span>}
+                                        {alertFor(d) && <span className="ml-2 rounded-full bg-red-100 px-2 py-0.5 text-xs text-red-800">{alertFor(d)}</span>}
+                                    </td>
                                     <td className="p-3">{d.deadline_date || '—'}</td>
                                     <td className="p-3 text-center"><span className={'px-2 py-1 rounded-full text-xs font-semibold ' + cfg.cls}>{cfg.label}</span></td>
                                     <td className="p-3 text-right">

@@ -5,15 +5,28 @@ namespace App\Modules\Tax\Http\Controllers;
 use App\Http\Controllers\Controller;
 use App\Models\Company;
 use App\Modules\Tax\Models\Tax;
+use App\Modules\Tax\Models\TaxDeclaration;
+use App\Modules\Tax\Models\TaxDeclarationDocument;
+use App\Modules\Tax\Services\TaxDeclarationService;
+use App\Modules\Tax\Services\FiscalCalendarService;
+use App\Modules\Tax\Services\ItsDeclarationPdfData;
+use App\Modules\Tax\Services\TaxRegimeService;
+use App\Support\PdfBranding;
+use Barryvdh\DomPDF\Facade\Pdf;
 use Illuminate\Http\Request;
 use Illuminate\Validation\Rule;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Schema;
+use Illuminate\Support\Facades\Storage;
+use Illuminate\Validation\ValidationException;
 use Inertia\Inertia;
 
 class TaxController extends Controller
 {
-    public function __construct()
+    public function __construct(
+        private TaxRegimeService $taxRegimes,
+        private TaxDeclarationService $taxDeclarations,
+    )
     {
         $this->middleware('module:tax');
     }
@@ -76,27 +89,68 @@ class TaxController extends Controller
                     $query->orderByDesc('period_start');
                 }
 
-                $declarations = $query->limit(60)->get()->map(function ($d) {
+                $declarationRows = $query->limit(60)->get();
+                $documentHistory = Schema::hasTable('tax_declaration_documents')
+                    ? DB::table('tax_declaration_documents')
+                        ->where('company_id', $company->id)
+                            ->whereIn('tax_declaration_id', $declarationRows->pluck('id'))
+                        ->orderByDesc('version')
+                        ->get(['id', 'tax_declaration_id', 'file_name', 'version', 'created_at'])
+                        ->groupBy('tax_declaration_id')
+                    : collect();
+
+                $declarations = $declarationRows->map(function ($d) use ($documentHistory) {
                     $year = $d->year ?? null;
                     $month = $d->month ?? null;
+                    $period = (string) ($d->period ?? '');
                     if ((! $year || ! $month) && preg_match('/^(\d{4})-(\d{2})$/', (string) ($d->period ?? ''), $matches)) {
                         $year = (int) $matches[1];
                         $month = (int) $matches[2];
+                    } elseif (! $year && preg_match('/^\d{4}$/', $period)) {
+                        $year = (int) $period;
                     }
+
+                    $declarationData = $d->declaration_data ?? null;
+                    if (is_string($declarationData)) {
+                        $declarationData = json_decode($declarationData, true) ?: [];
+                    }
+                    $isProvisional = (bool) ($d->is_provisional ?? false);
+                    $estimatedTax = $isProvisional && is_array($declarationData)
+                        ? ($declarationData['estimate']['estimated_tax'] ?? null)
+                        : null;
 
                     return [
                         'id' => $d->id,
+                        'type' => $d->type ?? null,
+                        'period' => $period,
                         'tax_name' => $d->tax_name ?? ($d->name ?? match ($d->type ?? null) {
                             'vat' => 'Déclaration TVA',
                             'tax_on_salaries' => 'Impôt sur les salaires',
                             'corporate_income_tax' => 'Impôt sur les sociétés',
+                            'regime_tax' => 'Déclaration de préparation — ' . ($d->regime_code ?? 'régime fiscal'),
                             default => 'Déclaration',
                         }),
                         'year' => $year,
                         'month' => $month,
                         'base_amount' => (float) ($d->base_amount ?? $d->taxable_amount ?? 0),
-                        'tax_amount' => (float) ($d->tax_amount ?? $d->vat_amount ?? $d->total_vat ?? $d->vat_due ?? 0),
+                        'tax_amount' => $isProvisional && $estimatedTax === null
+                            ? null
+                            : (float) ($estimatedTax ?? $d->tax_amount ?? $d->vat_amount ?? $d->total_vat ?? $d->vat_due ?? 0),
                         'status' => $d->status ?? 'pending',
+                        'regime_code' => $d->regime_code ?? null,
+                        'is_provisional' => $isProvisional,
+                        'declaration_data' => is_array($declarationData) ? $declarationData : [],
+                        'documents' => ($documentHistory[$d->id] ?? collect())->map(fn ($document) => [
+                            'id' => $document->id,
+                            'file_name' => $document->file_name,
+                            'version' => $document->version,
+                            'created_at' => $document->created_at,
+                        ])->values(),
+                        'documents_count' => ($documentHistory[$d->id] ?? collect())->count(),
+                        'provisional_confirmed_at' => $d->provisional_confirmed_at ?? null,
+                        'its_data' => isset($d->its_data) && is_string($d->its_data)
+                            ? (json_decode($d->its_data, true) ?: [])
+                            : (is_array($d->its_data ?? null) ? $d->its_data : []),
                     ];
                 });
             } catch (\Throwable $e) {}
@@ -119,6 +173,8 @@ class TaxController extends Controller
                         'name' => $d->name,
                         'deadline_date' => $d->deadline_date ?? ($d->due_date ?? null),
                         'status' => $d->status ?? 'pending',
+                        'is_provisional' => (bool) ($d->is_provisional ?? false),
+                        'source' => $d->source ?? null,
                     ]);
             } catch (\Throwable $e) {}
         }
@@ -128,6 +184,21 @@ class TaxController extends Controller
             'declarations' => $declarations,
             'deadlines' => $deadlines,
             'initialTab' => $request->query('tab', 'taxes'),
+            'itsFormSections' => app(ItsDeclarationPdfData::class)->formSections(),
+            'taxProfile' => [
+                'regime' => $company->tax_regime,
+                'annual_turnover' => $company->annual_turnover,
+                'currency' => $company->currency,
+                'activity' => $company->tax_activity ?? 'other',
+                'has_cga' => (bool) $company->has_approved_management_center,
+                'service_center' => $company->tax_service_center ?? 'cdi',
+                'suggestion' => $company->currency === 'XOF'
+                    ? $this->taxRegimes->suggestRegime($company->annual_turnover === null ? null : (float) $company->annual_turnover)
+                    : null,
+                'obligations' => $this->taxRegimes->obligations((string) $company->tax_regime),
+            ],
+            'taxRegimes' => $this->taxRegimes->catalog(),
+            'taxNotice' => config('ivorian_tax.notice'),
         ]);
     }
 
@@ -322,6 +393,231 @@ class TaxController extends Controller
             : 'Aucune nouvelle déclaration (déjà générées ou aucune base imposable).');
     }
 
+    public function generateRegimeDeclaration(Request $request)
+    {
+        $company = $this->company($request);
+        $data = $request->validate(['year' => 'required|integer|min:2000|max:2100']);
+        if (! in_array($company->tax_regime, Company::TAX_REGIMES, true)) {
+            throw ValidationException::withMessages([
+                'tax_regime' => 'Sélectionnez un régime fiscal dans Paramètres > Entreprise avant de générer une fiche.',
+            ]);
+        }
+        if ($company->currency !== 'XOF') {
+            $request->validate([
+                'confirm_xof_turnover' => ['required', 'accepted'],
+            ], [
+                'confirm_xof_turnover.required' => 'Confirmez que le chiffre d’affaires saisi est en FCFA/XOF avant de créer une estimation.',
+                'confirm_xof_turnover.accepted' => 'Confirmez que le chiffre d’affaires saisi est en FCFA/XOF avant de créer une estimation.',
+            ]);
+        }
+
+        abort_unless(Schema::hasTable('tax_declarations'), 503, 'Le stockage des déclarations fiscales n’est pas disponible.');
+
+        $declaration = $this->taxDeclarations->generateRegimeDraft($company, (int) $data['year']);
+
+        return back()->with('success', "La fiche de préparation {$declaration->reference} a été créée en brouillon provisoire.");
+    }
+
+    public function generateRegimeDeadlines(Request $request, FiscalCalendarService $calendar)
+    {
+        $company = $this->company($request);
+        $created = $calendar->generateForCompany($company);
+
+        return back()->with(
+            'success',
+            $created > 0
+                ? "{$created} échéance(s) indicative(s) ont été ajoutées. Vérifiez chaque date auprès du centre des impôts."
+                : 'Aucune échéance datée n’a été générée pour ce régime; les obligations restent à vérifier auprès du centre des impôts.'
+        );
+    }
+
+    public function updateRegimeDeclaration(Request $request, int $id)
+    {
+        $company = $this->company($request);
+        $declaration = TaxDeclaration::query()
+            ->where('company_id', $company->id)
+            ->where('type', 'regime_tax')
+            ->where('status', 'pending')
+            ->findOrFail($id);
+
+        $data = $request->validate([
+            'turnover' => 'required|numeric|min:0|max:9999999999999999',
+            'taxable_profit' => 'nullable|numeric|min:0|max:9999999999999999',
+            'activity' => 'required|in:commerce,other,telecommunications_tic',
+            'has_cga' => 'required|boolean',
+            'notes' => 'nullable|string|max:5000',
+        ]);
+
+        $this->taxDeclarations->updateRegimeDraft($declaration, $data);
+
+        return back()->with('success', 'La fiche provisoire a été mise à jour et recalculée.');
+    }
+
+    public function downloadRegimeDeclarationPdf(Request $request, int $id)
+    {
+        $company = $this->company($request);
+        $declaration = TaxDeclaration::query()
+            ->where('company_id', $company->id)
+            ->where('type', 'regime_tax')
+            ->findOrFail($id);
+
+        $pdf = Pdf::loadView('tax.regime-preparation-pdf', [
+            'company' => $company,
+            'declaration' => $declaration,
+            'profile' => $declaration->declaration_data['profile'] ?? [],
+            'estimate' => $declaration->declaration_data['estimate'] ?? [],
+            'notice' => config('ivorian_tax.notice'),
+            'source' => config('ivorian_tax.source'),
+            'generatedAt' => now(),
+        ])->setPaper('a4', 'portrait');
+
+        $nextVersion = ((int) TaxDeclarationDocument::query()
+            ->where('company_id', $company->id)
+            ->where('tax_declaration_id', $declaration->id)
+            ->max('version')) + 1;
+        $fileName = sprintf('preparation-fiscale-%s-%s-v%d.pdf', $declaration->regime_code, $declaration->period, $nextVersion);
+        $path = sprintf('companies/%d/tax-declarations/%d/%s', $company->id, $declaration->id, $fileName);
+
+        if (! Storage::disk('local')->put($path, $pdf->output())) {
+            abort(500, 'Impossible d’archiver le PDF de préparation fiscale.');
+        }
+
+        TaxDeclarationDocument::create([
+            'company_id' => $company->id,
+            'tax_declaration_id' => $declaration->id,
+            'generated_by' => $request->user()?->id,
+            'file_name' => $fileName,
+            'storage_path' => $path,
+            'version' => $nextVersion,
+        ]);
+
+        return Storage::disk('local')->download($path, $fileName);
+    }
+
+    public function downloadDeclarationDocument(Request $request, int $documentId)
+    {
+        $company = $this->company($request);
+        $document = TaxDeclarationDocument::query()
+            ->where('company_id', $company->id)
+            ->findOrFail($documentId);
+
+        abort_unless(Storage::disk('local')->exists($document->storage_path), 404, 'Le PDF archivé est introuvable.');
+
+        return Storage::disk('local')->download($document->storage_path, $document->file_name);
+    }
+
+    public function printItsDeclaration(Request $request, int $id, ItsDeclarationPdfData $pdfData)
+    {
+        [$pdf, $filename] = $this->itsDeclarationPdf($request, $id, $pdfData);
+
+        return $pdf->download($filename);
+    }
+
+    public function viewItsDeclaration(Request $request, int $id, ItsDeclarationPdfData $pdfData)
+    {
+        [$pdf, $filename] = $this->itsDeclarationPdf($request, $id, $pdfData);
+
+        return $pdf->stream($filename);
+    }
+
+    private function itsDeclarationPdf(Request $request, int $id, ItsDeclarationPdfData $pdfData): array
+    {
+        $company = $this->company($request);
+        $table = $this->declarationsTable();
+        abort_unless($table && Schema::hasColumn($table, 'type'), 404);
+
+        $declaration = DB::table($table)
+            ->where('id', $id)
+            ->where('company_id', $company->id)
+            ->first();
+
+        abort_unless($declaration, 404);
+
+        $type = strtolower((string) ($declaration->type ?? ''));
+        $label = mb_strtolower((string) ($declaration->tax_name ?? $declaration->name ?? ''));
+        abort_unless(
+            in_array($type, ['ts', 'payroll', 'tax_on_salaries'], true)
+                || str_contains($label, 'its')
+                || str_contains($label, 'salaire'),
+            404
+        );
+
+        $period = (string) ($declaration->period ?? '');
+        if (preg_match('/^(\d{4})-(\d{2})$/', $period, $matches)) {
+            $year = (int) $matches[1];
+            $month = (int) $matches[2];
+        } else {
+            $year = (int) ($declaration->year ?? 0);
+            $month = (int) ($declaration->month ?? 0);
+        }
+
+        abort_unless($year >= 2000 && $year <= 2100 && $month >= 1 && $month <= 12, 404);
+
+        $data = $pdfData->build($company, $year, $month, $this->itsDeclarationFields($declaration));
+        $pdf = Pdf::loadView('tax.its-declaration-pdf', [
+            'company' => $company,
+            'brandLogo' => PdfBranding::logo($company),
+            'declaration' => $declaration,
+            ...$data,
+        ])->setPaper('a4', 'portrait');
+
+        return [$pdf, sprintf('declaration-its-%04d-%02d.pdf', $year, $month)];
+    }
+
+    public function updateItsDeclaration(Request $request, int $id, ItsDeclarationPdfData $pdfData)
+    {
+        $company = $this->company($request);
+        $table = $this->declarationsTable();
+        abort_unless($table && Schema::hasColumn($table, 'type') && Schema::hasColumn($table, 'its_data'), 404);
+
+        $declaration = DB::table($table)
+            ->where('id', $id)
+            ->where('company_id', $company->id)
+            ->first();
+        abort_unless($declaration, 404);
+
+        $this->assertItsDeclaration($declaration);
+        $fields = $request->validate($pdfData->validationRules());
+        $fields = array_map(static fn ($value) => $value === '' ? null : $value, $fields);
+        $storedFields = $this->itsDeclarationFields($declaration) ?? [];
+        foreach ($fields as $key => $value) {
+            if ($value === null) {
+                unset($storedFields[$key]);
+            } else {
+                $storedFields[$key] = $value;
+            }
+        }
+
+        DB::table($table)
+            ->where('id', $id)
+            ->where('company_id', $company->id)
+            ->update(['its_data' => json_encode($storedFields, JSON_THROW_ON_ERROR), 'updated_at' => now()]);
+
+        return back()->with('success', 'Informations de la déclaration ITS enregistrées.');
+    }
+
+    private function itsDeclarationFields(object $declaration): ?array
+    {
+        $stored = $declaration->its_data ?? null;
+        if (is_string($stored)) {
+            $stored = json_decode($stored, true);
+        }
+
+        return is_array($stored) ? $stored : null;
+    }
+
+    private function assertItsDeclaration(object $declaration): void
+    {
+        $type = strtolower((string) ($declaration->type ?? ''));
+        $label = mb_strtolower((string) ($declaration->tax_name ?? $declaration->name ?? ''));
+        abort_unless(
+            in_array($type, ['ts', 'payroll', 'tax_on_salaries'], true)
+                || str_contains($label, 'its')
+                || str_contains($label, 'salaire'),
+            404
+        );
+    }
+
     public function updateStatus(Request $request, int $id)
     {
         $company = $this->company($request);
@@ -330,9 +626,31 @@ class TaxController extends Controller
         $table = $this->declarationsTable();
         if (!$table) return back()->with('error', 'Table introuvable.');
 
+        $declaration = DB::table($table)
+            ->where('id', $id)
+            ->where('company_id', $company->id)
+            ->first();
+        abort_unless($declaration, 404);
+
+        $confirmProvisional = false;
+        if (
+            (bool) ($declaration->is_provisional ?? false)
+            && in_array($data['status'], ['filed', 'paid'], true)
+            && empty($declaration->provisional_confirmed_at)
+        ) {
+            $request->validate([
+                'confirm_provisional' => ['required', 'accepted'],
+            ], [
+                'confirm_provisional.required' => 'Confirmez les paramètres provisoires avant de marquer la déclaration comme déposée ou payée.',
+                'confirm_provisional.accepted' => 'Confirmez les paramètres provisoires avant de marquer la déclaration comme déposée ou payée.',
+            ]);
+            $confirmProvisional = true;
+        }
+
         try {
             $update = ['status' => $data['status'], 'updated_at' => now()];
             if (in_array($data['status'], ['filed', 'paid'])) $update['filed_at'] = now();
+            if ($confirmProvisional) $update['provisional_confirmed_at'] = now();
             DB::table($table)->where('id', $id)->where('company_id', $company->id)->update($update);
         } catch (\Throwable $e) {
             try {

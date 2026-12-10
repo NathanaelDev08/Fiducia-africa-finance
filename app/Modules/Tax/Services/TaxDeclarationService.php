@@ -7,9 +7,82 @@ use App\Modules\Payroll\Models\Payslip;
 use App\Modules\Tax\Models\Tax;
 use App\Modules\Tax\Models\TaxDeclaration;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Validation\ValidationException;
+use InvalidArgumentException;
 
 class TaxDeclarationService
 {
+    public function generateRegimeDraft(Company $company, int $year): TaxDeclaration
+    {
+        if (! in_array($company->tax_regime, Company::TAX_REGIMES, true)) {
+            throw new InvalidArgumentException('Le profil de l’entreprise ne contient pas de régime fiscal valide.');
+        }
+
+        $existing = TaxDeclaration::query()
+            ->where('company_id', $company->id)
+            ->where('type', 'regime_tax')
+            ->where('period', (string) $year)
+            ->first();
+        if ($existing && $existing->status !== 'pending') {
+            throw ValidationException::withMessages([
+                'year' => 'Cette fiche a déjà été déposée ou payée et ne peut pas être régénérée.',
+            ]);
+        }
+
+        return $this->saveRegimeDraft($company, $year, [
+            'turnover' => (float) ($company->annual_turnover ?? 0),
+            'activity' => $company->tax_activity ?? 'other',
+            'has_cga' => (bool) $company->has_approved_management_center,
+            'taxable_profit' => null,
+            'notes' => null,
+        ]);
+    }
+
+    public function updateRegimeDraft(TaxDeclaration $declaration, array $input): TaxDeclaration
+    {
+        $profile = $declaration->declaration_data['profile'] ?? [];
+
+        return $this->saveRegimeDraft($declaration->company, (int) $declaration->period, [
+            'turnover' => (float) $input['turnover'],
+            'activity' => $input['activity'] ?? $profile['activity'] ?? 'other',
+            'has_cga' => (bool) ($input['has_cga'] ?? $profile['has_cga'] ?? false),
+            'taxable_profit' => isset($input['taxable_profit']) && $input['taxable_profit'] !== ''
+                ? (float) $input['taxable_profit']
+                : null,
+            'notes' => $input['notes'] ?? $declaration->notes,
+        ]);
+    }
+
+    private function saveRegimeDraft(Company $company, int $year, array $profile): TaxDeclaration
+    {
+        $estimate = app(TaxRegimeService::class)->simulate([
+            'regime' => $company->tax_regime,
+            'turnover' => $profile['turnover'],
+            'activity' => $profile['activity'],
+            'has_cga' => $profile['has_cga'],
+            'taxable_profit' => $profile['taxable_profit'],
+        ]);
+
+        return TaxDeclaration::updateOrCreate(
+            ['company_id' => $company->id, 'type' => 'regime_tax', 'period' => (string) $year],
+            [
+                'reference' => strtoupper($company->tax_regime) . '-' . $year,
+                'regime_code' => $company->tax_regime,
+                'due_date' => null,
+                'status' => 'pending',
+                'base_amount' => $profile['turnover'],
+                'tax_amount' => $estimate['estimated_tax'] ?? 0,
+                'notes' => $profile['notes'],
+                'declaration_data' => [
+                    'profile' => $profile,
+                    'estimate' => $estimate,
+                ],
+                'is_provisional' => true,
+                'provisional_confirmed_at' => null,
+            ]
+        );
+    }
+
     /**
      * Génère les déclarations mensuelles (TVA + Taxe sur salaires) pour une période YYYY-MM
      */
