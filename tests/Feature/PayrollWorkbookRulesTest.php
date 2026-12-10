@@ -18,7 +18,9 @@ use App\Modules\Payroll\Services\PayrollAccountingService;
 use App\Modules\Payroll\Services\PayrollEngine;
 use App\Modules\Payroll\Services\PayrollRulesService;
 use App\Modules\Payroll\Services\PayrollPreflightService;
+use App\Modules\Payroll\Services\PayslipPdfData;
 use App\Policies\PayrollPolicy;
+use App\Modules\Tax\Services\ItsDeclarationPdfData;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Inertia\Testing\AssertableInertia as Assert;
 use Spatie\Permission\Models\Role;
@@ -49,6 +51,41 @@ class PayrollWorkbookRulesTest extends TestCase
             'PARAMETRE DE GESTION.xlsx — Feuil1',
             $payRun->fresh()->payroll_rules_snapshot['source']
         );
+    }
+
+    public function test_payroll_displays_cmu_shares_and_ricf_without_changing_the_net_its(): void
+    {
+        [$company, $employee, $payRun] = $this->createPayrollFixture();
+        $employee->update(['dependents_count' => 2]);
+        $employee->contracts()->firstOrFail()->update(['has_cmu' => true]);
+
+        app(PayrollEngine::class)->calculatePayRun($payRun);
+
+        $payslip = $payRun->fresh()->payslips()->with('items.payItem')->firstOrFail();
+        $items = $payslip->items->keyBy(fn ($item) => $item->payItem->code);
+
+        $this->assertSame(500.0, (float) $items['CMU_SAL']->amount);
+        $this->assertSame(500.0, (float) $items['CMU_PAT']->amount);
+        $this->assertSame('employee_contribution', $items['CMU_SAL']->type);
+        $this->assertSame('employer_contribution', $items['CMU_PAT']->type);
+        $this->assertStringContainsString('50 %', $items['CMU_SAL']->name);
+        $this->assertStringContainsString('50 %', $items['CMU_PAT']->name);
+        $this->assertSame(11000.0, (float) $items['RICF']->amount);
+        $this->assertSame('tax_credit', $items['RICF']->type);
+        $this->assertSame(52000.0, (float) $items['ITS']->amount);
+        $this->assertSame(52000.0, (float) $payslip->income_tax);
+        $this->assertSame(71400.0, (float) $payslip->total_deductions);
+        $this->assertSame(228600.0, (float) $payslip->net_salary);
+
+        $payslipHtml = view('payroll.payslip-pdf', app(PayslipPdfData::class)->build($payslip))->render();
+        $this->assertStringContainsString('RICF — réduction de l’impôt pour charges de famille', $payslipHtml);
+        $this->assertStringContainsString('CMU — part salariale (50 %)', $payslipHtml);
+        $this->assertStringContainsString('CMU — part patronale (50 %)', $payslipHtml);
+
+        $itsData = app(ItsDeclarationPdfData::class)->build($company, 2026, 12);
+        $this->assertSame(63000.0, $itsData['itsFields']['gross_income_tax']);
+        $this->assertSame(11000.0, $itsData['itsFields']['family_tax_reduction']);
+        $this->assertSame(52000.0, $itsData['itsFields']['net_income_tax']);
     }
 
     public function test_payroll_rules_load_config_file_when_laravel_cache_has_no_entry(): void

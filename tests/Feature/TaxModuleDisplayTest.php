@@ -65,6 +65,100 @@ class TaxModuleDisplayTest extends TestCase
         $this->assertSame('2026-12-15', $props['deadlines'][0]['deadline_date']);
     }
 
+    public function test_monthly_declarations_use_payroll_its_and_respect_vat_regime_applicability(): void
+    {
+        $company = Company::create([
+            'name' => 'Entreprise TCE',
+            'slug' => 'entreprise-tce',
+            'currency' => 'XOF',
+            'timezone' => 'Africa/Abidjan',
+            'tax_regime' => 'tce',
+            'is_active' => true,
+        ]);
+        $taxId = DB::table('taxes')->insertGetId([
+            'company_id' => $company->id,
+            'name' => 'TVA 18%',
+            'code' => 'TVA_18',
+            'type' => 'vat',
+            'scope' => 'company',
+            'is_active' => true,
+            'created_at' => now(),
+            'updated_at' => now(),
+        ]);
+        DB::table('tax_rates')->insert([
+            'tax_id' => $taxId,
+            'rate' => 18,
+            'effective_from' => '2020-01-01',
+            'is_active' => true,
+            'created_at' => now(),
+            'updated_at' => now(),
+        ]);
+
+        $employeeId = DB::table('employees')->insertGetId([
+            'company_id' => $company->id,
+            'matricule' => 'TCE-001',
+            'first_name' => 'Awa',
+            'last_name' => 'Test',
+            'hire_date' => '2025-01-01',
+            'created_at' => now(),
+            'updated_at' => now(),
+        ]);
+        $payRunId = DB::table('pay_runs')->insertGetId([
+            'company_id' => $company->id,
+            'name' => 'Paie Décembre 2026',
+            'period_start' => '2026-12-01',
+            'period_end' => '2026-12-31',
+            'created_at' => now(),
+            'updated_at' => now(),
+        ]);
+        DB::table('payslips')->insert([
+            'company_id' => $company->id,
+            'pay_run_id' => $payRunId,
+            'employee_id' => $employeeId,
+            'status' => 'calculated',
+            'period_start' => '2026-12-01',
+            'period_end' => '2026-12-31',
+            'base_salary' => 300000,
+            'gross_salary' => 300000,
+            'total_earnings' => 300000,
+            'total_deductions' => 52000,
+            'net_salary' => 248000,
+            'taxable_income' => 300000,
+            'income_tax' => 52000,
+            'created_at' => now(),
+            'updated_at' => now(),
+        ]);
+
+        $request = Request::create('/fiscalite/declarations/generer', 'POST', ['year' => 2026, 'month' => 12]);
+        $request->attributes->set('company', $company);
+        $request->headers->set('Referer', '/fiscalite');
+        app(TaxController::class)->generate($request);
+
+        $this->assertDatabaseHas('tax_declarations', [
+            'company_id' => $company->id,
+            'type' => 'tax_on_salaries',
+            'period' => '2026-12',
+            'base_amount' => 300000,
+            'tax_amount' => 52000,
+            'regime_code' => 'tce',
+        ]);
+        $this->assertDatabaseMissing('tax_declarations', [
+            'company_id' => $company->id,
+            'type' => 'vat',
+            'period' => '2026-12',
+        ]);
+
+        $pageRequest = Request::create('/fiscalite?tab=declarations');
+        $pageRequest->attributes->set('company', $company);
+        $pageRequest->headers->set('X-Inertia', 'true');
+        $props = app(TaxController::class)->index($pageRequest)->toResponse($pageRequest)->getData(true)['props'];
+        $itsDeclaration = collect($props['declarations'])->firstWhere('type', 'tax_on_salaries');
+        $this->assertSame('Impôt sur les traitements et salaires (ITS)', $itsDeclaration['tax_name']);
+        $this->assertEquals(52000.0, $itsDeclaration['tax_amount']);
+        $this->assertSame('tce', $props['taxProfile']['regime']);
+        $this->assertSame('Entreprenant — Taxe communale (TCE)', $props['taxProfile']['regime_label']);
+    }
+
     public function test_its_declaration_pdf_data_uses_only_the_company_and_selected_month_payroll(): void
     {
         $company = Company::create([

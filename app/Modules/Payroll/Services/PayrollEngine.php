@@ -76,6 +76,7 @@ class PayrollEngine
         $payslip->base_salary = $baseSalary;
         $earnings = [];
         $deductions = [];
+        $taxCredits = [];
         $employeeContributions = [];
         $employerContributions = [];
 
@@ -243,10 +244,14 @@ class PayrollEngine
 
         if ($contract->has_cmu) {
             $cmuAmount = (float) $rules['cmu']['monthly_per_affiliated_employee'];
-            $cmuEmployee = round($cmuAmount * (float) $rules['cmu']['employee_share_percent'] / 100, 0);
+            $employeeShare = (float) $rules['cmu']['employee_share_percent'];
+            $employerShare = 100 - $employeeShare;
+            $cmuEmployee = round($cmuAmount * $employeeShare / 100, 0);
             $cmuEmployer = $cmuAmount - $cmuEmployee;
-            $employeeContributions[] = $this->generatedLine($employee, 'CMU_SAL', 'CMU (part salariale)', $cmuAmount, $rules['cmu']['employee_share_percent'], $cmuEmployee, 'employee_contribution');
-            $employerContributions[] = $this->generatedLine($employee, 'CMU_PAT', 'CMU (part patronale)', $cmuAmount, 100 - (float) $rules['cmu']['employee_share_percent'], $cmuEmployer, 'employer_contribution');
+            $employeeShareLabel = rtrim(rtrim(number_format($employeeShare, 2, ',', ' '), '0'), ',');
+            $employerShareLabel = rtrim(rtrim(number_format($employerShare, 2, ',', ' '), '0'), ',');
+            $employeeContributions[] = $this->generatedLine($employee, 'CMU_SAL', "CMU — part salariale ({$employeeShareLabel} %)", $cmuAmount, $employeeShare, $cmuEmployee, 'employee_contribution');
+            $employerContributions[] = $this->generatedLine($employee, 'CMU_PAT', "CMU — part patronale ({$employerShareLabel} %)", $cmuAmount, $employerShare, $cmuEmployer, 'employer_contribution');
         }
 
         $trainingBase = max(0, $taxableGross);
@@ -273,13 +278,24 @@ class PayrollEngine
             ->filter(fn (array $line) => str_starts_with($line['item']->code, 'CNPS_'))
             ->sum('amount');
         $taxableIncome = max(0, $taxableGross - ($rules['its']['deduct_employee_cnps'] ? $employeeCnps : 0));
-        $incomeTax = $this->calculateIncomeTax($taxableIncome, $employee, $rules['its']);
+        $incomeTaxBreakdown = $this->calculateIncomeTaxBreakdown($taxableIncome, $employee, $rules['its']);
+        $incomeTax = $incomeTaxBreakdown['net_tax'];
+        if ($incomeTaxBreakdown['ricf'] > 0) {
+            $ricfItem = $this->systemPayItem($employee, 'RICF', 'RICF — réduction de l’impôt pour charges de famille', 'tax_credit');
+            $taxCredits[] = $this->line(
+                $ricfItem,
+                'tax_credit',
+                $taxableIncome,
+                null,
+                $incomeTaxBreakdown['ricf']
+            );
+        }
         $displayRate = $rules['its']['display_rate_percent']
             ?? $this->incomeTaxRate($taxableIncome, $rules['its']['brackets']);
         $taxItem = $this->systemPayItem($employee, 'ITS', 'Impôt sur les traitements et salaires (ITS)', 'tax');
         $deductions[] = $this->line($taxItem, 'tax', $taxableIncome, $displayRate ?? $effectiveRate, $incomeTax);
 
-        foreach (array_merge($earnings, $employeeContributions, $employerContributions, $deductions) as $line) {
+        foreach (array_merge($earnings, $employeeContributions, $employerContributions, $taxCredits, $deductions) as $line) {
             PayslipItem::create([
                 'payslip_id' => $payslip->id,
                 'pay_item_id' => $line['item']->id,
@@ -413,19 +429,25 @@ class PayrollEngine
 
     private function isCalculatedByRule(string $code): bool
     {
-        return preg_match('/^(?:SALAIRE_BASE|SALAIRE_CATEGORIEL|SURSALAIRE|ITS|CNPS_|CMU_|FDFP_|CONTRIBUTION_EMPLOYEUR|PRIME_ANCIENNETE|HEURES_SUP|HS_)/i', $code) === 1;
+        return preg_match('/^(?:SALAIRE_BASE|SALAIRE_CATEGORIEL|SURSALAIRE|ITS|RICF|CNPS_|CMU_|FDFP_|CONTRIBUTION_EMPLOYEUR|PRIME_ANCIENNETE|HEURES_SUP|HS_)/i', $code) === 1;
     }
 
-    private function calculateIncomeTax(float $taxableIncome, Employee $employee, array $rules): float
+    private function calculateIncomeTaxBreakdown(float $taxableIncome, Employee $employee, array $rules): array
     {
         $rate = $this->incomeTaxRate($taxableIncome, $rules['brackets']);
         $grossTax = $taxableIncome * ($rate / 100);
         $taxParts = min($employee->taxParts(), (float) $rules['maximum_tax_parts']);
         $eligibleHalfParts = max(0, ($taxParts - 1) / 0.5);
         $maximumHalfParts = max(0, ((float) $rules['maximum_tax_parts'] - 1) / 0.5);
-        $ricf = min($eligibleHalfParts, $maximumHalfParts) * (float) $rules['ricf_per_half_part'];
+        $eligibleRicf = min($eligibleHalfParts, $maximumHalfParts) * (float) $rules['ricf_per_half_part'];
+        $ricf = min($eligibleRicf, $grossTax);
+        $roundingDecimals = (int) $rules['rounding_decimals'];
 
-        return round(max(0, $grossTax - $ricf), (int) $rules['rounding_decimals']);
+        return [
+            'gross_tax' => round($grossTax, $roundingDecimals),
+            'ricf' => round($ricf, $roundingDecimals),
+            'net_tax' => round(max(0, $grossTax - $ricf), $roundingDecimals),
+        ];
     }
 
     private function incomeTaxRate(float $taxableIncome, array $brackets): float

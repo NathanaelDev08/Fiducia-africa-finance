@@ -95,7 +95,7 @@
     $taxPartsLabel = rtrim(rtrim(number_format((float) $taxParts, 1, ',', ' '), '0'), ',');
     $earnings = $payslip->items->where('type', 'earning')->sortBy('display_order');
     $employeeLines = $payslip->items
-        ->whereIn('type', ['employee_contribution', 'tax', 'deduction'])
+        ->whereIn('type', ['employee_contribution', 'tax', 'tax_credit', 'deduction'])
         ->sortBy('display_order');
     $employerLines = $payslip->items->where('type', 'employer_contribution')->sortBy('display_order');
     $hasBaseSalaryItem = $earnings->contains(
@@ -274,11 +274,11 @@
         <tbody>
             @forelse ($employerRows as $pair)
                 <tr>
-                    <td>{{ $pair[0]->name }}</td>
-                    <td>{{ $fmt($pair[0]->amount) }}</td>
+                    <td>{{ $pair->first()->name }}</td>
+                    <td>{{ $fmt($pair->first()->amount) }}</td>
                     @if ($pair->count() > 1)
-                        <td>{{ $pair[1]->name }}</td>
-                        <td>{{ $fmt($pair[1]->amount) }}</td>
+                        <td>{{ $pair->skip(1)->first()->name }}</td>
+                        <td>{{ $fmt($pair->skip(1)->first()->amount) }}</td>
                     @else
                         <td></td>
                         <td></td>

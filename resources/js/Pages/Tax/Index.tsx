@@ -18,7 +18,7 @@ interface ItsFormField { key: string; label: string; type: 'text' | 'number'; de
 interface ItsFormRow { label: string; fields: ItsFormField[]; }
 interface ItsFormSection { title: string; rows: ItsFormRow[]; }
 interface TaxProfile {
-    regime: string; annual_turnover: string | null; currency: string; activity: string; has_cga: boolean;
+    regime: string; regime_label: string; annual_turnover: string | null; currency: string; activity: string; has_cga: boolean;
     service_center: string; suggestion: { code: string; label: string } | null; obligations: { name: string; periodicity: string; due: string }[];
 }
 
@@ -327,7 +327,7 @@ function DeclarationsTab({ declarations, itsFormSections, taxProfile, taxNotice 
                         <h3 className="font-semibold">Préparation selon le régime fiscal</h3>
                         <p className="mt-1 text-sm">{taxNotice}</p>
                         <p className="mt-1 text-sm">
-                            Régime sélectionné : <strong>{taxProfile.regime}</strong>
+                            Régime sélectionné : <strong>{taxProfile.regime_label || taxProfile.regime}</strong>
                             {taxProfile.suggestion && taxProfile.suggestion.code !== taxProfile.regime
                                 ? ` · suggestion selon le CA : ${taxProfile.suggestion.label} (à confirmer)`
                                 : ''}
@@ -337,13 +337,6 @@ function DeclarationsTab({ declarations, itsFormSections, taxProfile, taxNotice 
                                 <input type="checkbox" checked={confirmXofTurnover} onChange={(event) => setConfirmXofTurnover(event.target.checked)} />
                                 Je confirme que le chiffre d'affaires du profil est converti en FCFA/XOF (devise comptable : {taxProfile.currency}).
                             </label>
-                        )}
-                        {taxProfile.obligations?.length > 0 && (
-                            <ul className="mt-2 list-inside list-disc text-xs">
-                                {taxProfile.obligations.map((obligation) => (
-                                    <li key={obligation.name}><strong>{obligation.name}</strong> — {obligation.periodicity}; {obligation.due}</li>
-                                ))}
-                            </ul>
                         )}
                         <form onSubmit={generateRegimeDraft} className="mt-3 flex flex-wrap items-end gap-3">
                             <Field label="Exercice fiscal">
@@ -355,6 +348,25 @@ function DeclarationsTab({ declarations, itsFormSections, taxProfile, taxNotice 
                         </form>
                     </div>
                 </div>
+            </section>
+
+            <section className="mb-5 rounded-lg border border-indigo-200 bg-indigo-50 p-4 text-indigo-950">
+                <h3 className="font-semibold">Impôts et déclarations du régime sélectionné</h3>
+                <p className="mt-1 text-xs text-indigo-800">
+                    Les obligations ci-dessous suivent le régime configuré pour l’entreprise. Leur périodicité et leur applicabilité restent à confirmer auprès du centre des impôts.
+                </p>
+                {taxProfile.obligations?.length > 0 ? (
+                    <ul className="mt-3 grid gap-2 sm:grid-cols-2">
+                        {taxProfile.obligations.map((obligation) => (
+                            <li key={obligation.name} className="rounded-md border border-indigo-100 bg-white p-3 text-sm">
+                                <strong>{obligation.name}</strong>
+                                <div className="mt-1 text-xs text-indigo-800">{obligation.periodicity} — {obligation.due}</div>
+                            </li>
+                        ))}
+                    </ul>
+                ) : (
+                    <p className="mt-3 text-sm">Aucune obligation de régime n’est configurée pour ce profil.</p>
+                )}
             </section>
 
             <div className="overflow-x-auto">

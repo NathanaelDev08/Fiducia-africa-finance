@@ -237,6 +237,16 @@ class ItsDeclarationPdfData
                 })
                 ->sum('amount');
         }
+        $familyTaxReduction = (float) $payslips
+            ->flatMap(fn (Payslip $payslip) => $payslip->items)
+            ->filter(function ($item): bool {
+                $name = mb_strtolower((string) $item->name);
+
+                return $item->type === 'tax_credit'
+                    || str_contains($name, 'ricf')
+                    || str_contains($name, 'charges de famille');
+            })
+            ->sum('amount');
 
         $defaults = array_fill_keys(array_keys($this->validationRules()), null);
         $defaults['company_name'] = $company->name;
@@ -256,6 +266,8 @@ class ItsDeclarationPdfData
             $defaults['salary_amount'] = $payslips->sum('gross_salary');
             $defaults['salary_headcount'] = $payslips->pluck('employee_id')->unique()->count();
             $defaults['taxable_total_its'] = $payslips->sum('taxable_income');
+            $defaults['gross_income_tax'] = $incomeTax + $familyTaxReduction;
+            $defaults['family_tax_reduction'] = $familyTaxReduction;
             $defaults['net_income_tax'] = $incomeTax;
         }
         $itsFields = $savedFields === null ? $defaults : array_replace($defaults, $savedFields);

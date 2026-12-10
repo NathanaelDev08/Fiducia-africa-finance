@@ -572,7 +572,7 @@ function PayrollVariables({ payRun, employees, payItems, variables, report }: {
                                 ) : report.statutoryLines.map((line, index) => (
                                     <tr key={`${line.label}-${index}`}>
                                         <td className="p-2">{line.label}</td>
-                                        <td className="p-2">{line.type === 'tax' ? 'Impôt' : line.type === 'employee_contribution' ? 'Part salariale' : 'Part patronale'}</td>
+                                        <td className="p-2">{line.type === 'tax' ? 'Impôt' : line.type === 'tax_credit' ? 'Réduction RICF' : line.type === 'employee_contribution' ? 'Part salariale' : 'Part patronale'}</td>
                                         <td className="p-2 text-right">{formatMoney(line.amount)}</td>
                                     </tr>
                                 ))}

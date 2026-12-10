@@ -212,7 +212,7 @@ class PayrollController extends Controller
 
         $statutoryLines = $payRun->payslips
             ->flatMap(fn ($payslip) => $payslip->items)
-            ->filter(fn ($item) => in_array($item->type, ['employee_contribution', 'employer_contribution', 'tax'], true))
+            ->filter(fn ($item) => in_array($item->type, ['employee_contribution', 'employer_contribution', 'tax', 'tax_credit'], true))
             ->groupBy(fn ($item) => $item->type . ':' . ($item->pay_item_id ?? $item->name))
             ->map(fn ($items) => [
                 'label' => $items->first()->name,

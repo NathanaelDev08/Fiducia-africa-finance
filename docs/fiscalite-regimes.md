@@ -26,6 +26,8 @@ Le classeur mentionne une TVA standard de 18 %, un seuil de 200 000 000 FCFA TTC
 4. Le PDF généré est archivé avec une version et peut être téléchargé ultérieurement. Il ne reproduit pas un formulaire DGI non fourni.
 5. Les valeurs provisoires doivent être confirmées explicitement avant de marquer une fiche comme déposée ou payée.
 6. Dans **Fiscalité > Échéances**, générer les dates indicatives du régime. Les échéances apparaissent avec un avertissement et les alertes d’interface signalent les dates passées ou dans les sept prochains jours.
+7. La déclaration mensuelle ITS reprend la base imposable et l’impôt net calculés sur les bulletins de la période. Le RICF appliqué est affiché séparément sur le bulletin et préremplit les rubriques d’impôt brut, de réduction pour charges de famille et d’impôt net de la préparation ITS.
+8. La liste des obligations dans **Fiscalité > Déclarations** suit le régime sélectionné. La génération de TVA respecte l’applicabilité configurée pour ce régime; les obligations et échéances restent indicatives et doivent être confirmées.
 
 ## Points explicitement incertains
 

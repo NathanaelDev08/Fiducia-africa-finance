@@ -125,7 +125,7 @@ class TaxController extends Controller
                         'period' => $period,
                         'tax_name' => $d->tax_name ?? ($d->name ?? match ($d->type ?? null) {
                             'vat' => 'Déclaration TVA',
-                            'tax_on_salaries' => 'Impôt sur les salaires',
+                            'tax_on_salaries' => 'Impôt sur les traitements et salaires (ITS)',
                             'corporate_income_tax' => 'Impôt sur les sociétés',
                             'regime_tax' => 'Déclaration de préparation — ' . ($d->regime_code ?? 'régime fiscal'),
                             default => 'Déclaration',
@@ -133,7 +133,7 @@ class TaxController extends Controller
                         'year' => $year,
                         'month' => $month,
                         'base_amount' => (float) ($d->base_amount ?? $d->taxable_amount ?? 0),
-                        'tax_amount' => $isProvisional && $estimatedTax === null
+                        'tax_amount' => $isProvisional && ($d->type ?? null) === 'regime_tax' && $estimatedTax === null
                             ? null
                             : (float) ($estimatedTax ?? $d->tax_amount ?? $d->vat_amount ?? $d->total_vat ?? $d->vat_due ?? 0),
                         'status' => $d->status ?? 'pending',
@@ -187,6 +187,7 @@ class TaxController extends Controller
             'itsFormSections' => app(ItsDeclarationPdfData::class)->formSections(),
             'taxProfile' => [
                 'regime' => $company->tax_regime,
+                'regime_label' => config('ivorian_tax.regimes.' . $company->tax_regime . '.label', $company->tax_regime),
                 'annual_turnover' => $company->annual_turnover,
                 'currency' => $company->currency,
                 'activity' => $company->tax_activity ?? 'other',
@@ -325,6 +326,7 @@ class TaxController extends Controller
 
         $start = \Carbon\Carbon::create($data['year'], $data['month'], 1)->startOfMonth();
         $end = $start->copy()->endOfMonth();
+        $regime = config('ivorian_tax.regimes.' . $company->tax_regime, []);
 
         $revenue = $this->sumAccountClass($company, '7', $start, $end);
         $payroll = 0;
@@ -345,7 +347,12 @@ class TaxController extends Controller
             $rateValue = $rate ? (float) $rate->rate : 0;
 
             $base = 0;
-            if ($tax->type === 'vat') $base = $revenue;
+            if ($tax->type === 'vat') {
+                if (! ($regime['vat_applicable'] ?? false)) {
+                    continue;
+                }
+                $base = $revenue;
+            }
             elseif (in_array($tax->type, ['ts', 'payroll']) || str_contains(strtoupper((string) $tax->code), 'TS')) $base = $payroll;
             else continue;
 
@@ -386,6 +393,59 @@ class TaxController extends Controller
             $insert['updated_at'] = now();
 
             try { DB::table($table)->insert($insert); $created++; } catch (\Throwable $e) {}
+        }
+
+        if (
+            $table === 'tax_declarations'
+            && Schema::hasTable('payslips')
+            && Schema::hasColumn($table, 'type')
+            && Schema::hasColumn($table, 'period')
+            && Schema::hasColumn($table, 'base_amount')
+            && Schema::hasColumn($table, 'tax_amount')
+        ) {
+            $period = $start->format('Y-m');
+            $payrollSummary = DB::table('payslips')
+                ->where('company_id', $company->id)
+                ->whereBetween('period_start', [$start->toDateString(), $end->toDateString()])
+                ->selectRaw('COUNT(*) as payslip_count, SUM(COALESCE(taxable_income, 0)) as taxable_income, SUM(COALESCE(income_tax, 0)) as income_tax')
+                ->first();
+
+            if ((int) $payrollSummary->payslip_count > 0) {
+                $dueDay = ($company->tax_service_center ?? 'cdi') === 'cdi' ? 15 : 10;
+                $row = [
+                    'company_id' => $company->id,
+                    'type' => 'tax_on_salaries',
+                    'reference' => 'ITS-' . str_replace('-', '', $period),
+                    'period' => $period,
+                    'due_date' => $start->copy()->addMonthNoOverflow()->day($dueDay)->toDateString(),
+                    'status' => 'pending',
+                    'base_amount' => (float) $payrollSummary->taxable_income,
+                    'tax_amount' => (float) $payrollSummary->income_tax,
+                    'notes' => 'Montant ITS calculé à partir des bulletins de paie; règles et échéance à confirmer auprès du centre des impôts.',
+                    'is_provisional' => true,
+                    'regime_code' => $company->tax_regime,
+                    'created_at' => now(),
+                    'updated_at' => now(),
+                ];
+                $columns = Schema::getColumnListing($table);
+                $row = array_intersect_key($row, array_flip($columns));
+                $existing = DB::table($table)
+                    ->where('company_id', $company->id)
+                    ->where('type', 'tax_on_salaries')
+                    ->where('period', $period)
+                    ->first();
+
+                if (! $existing) {
+                    DB::table($table)->insert($row);
+                    $created++;
+                } elseif ($existing->status === 'pending') {
+                    unset($row['created_at']);
+                    DB::table($table)
+                        ->where('id', $existing->id)
+                        ->update($row);
+                    $created++;
+                }
+            }
         }
 
         return back()->with('success', $created > 0
