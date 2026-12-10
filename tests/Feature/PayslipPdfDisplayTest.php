@@ -33,7 +33,8 @@ class PayslipPdfDisplayTest extends TestCase
         $this->assertStringContainsString('780 000', $html);
         $this->assertStringContainsString('60 060', $html);
         $this->assertStringContainsString('15 600', $html);
-        $this->assertStringContainsString('707 850 FCFA', $html);
+        $this->assertStringContainsString('49 140', $html);
+        $this->assertStringContainsString('691 860 FCFA', $html);
         $this->assertStringContainsString('2,5 j', $html);
         $this->assertStringContainsString('0 jour', $html);
         $this->assertStringNotContainsString('2,500', $html);
@@ -81,18 +82,18 @@ class PayslipPdfDisplayTest extends TestCase
         $payslip = new Payslip([
             'base_salary' => 720000,
             'gross_salary' => 780000,
-            'total_deductions' => 72150,
-            'taxable_income' => 746850,
+            'total_deductions' => 88140,
+            'taxable_income' => 730860,
             'employer_contributions' => 75660,
-            'net_salary' => 707850,
+            'net_salary' => 691860,
         ]);
         $deductions = collect([
             new PayslipItem([
                 'name' => '[DÉMO] Cotisation CNPS salariale',
                 'type' => 'employee_contribution',
                 'base_amount' => 780000,
-                'rate' => 4.25,
-                'amount' => 33150,
+                'rate' => 6.3,
+                'amount' => 49140,
                 'display_order' => 90,
             ]),
             new PayslipItem([

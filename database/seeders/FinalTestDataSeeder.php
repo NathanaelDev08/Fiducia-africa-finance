@@ -167,7 +167,7 @@ class FinalTestDataSeeder extends Seeder
             $transport = 60000;
             $gross = $base + $anciennete + $transport;
             $cnpsBase = min($gross, 1200000);
-            $cnpsSal = round($cnpsBase * 0.0425);          // part salariale
+            $cnpsSal = round($cnpsBase * 0.063);           // part salariale
             $taxable = max(0, $gross - $cnpsSal);
             $ir = round($taxable * 0.05);                   // impôt
             $cnpsPat = round($cnpsBase * 0.077);            // part patronale
@@ -203,7 +203,7 @@ class FinalTestDataSeeder extends Seeder
                     ['name' => 'Salaire de base', 'type' => 'earning', 'base_amount' => $base, 'rate' => 100, 'amount' => $base, 'is_earning' => true, 'display_order' => 1],
                     ['name' => "Prime d'ancienneté (5%)", 'type' => 'earning', 'base_amount' => $base, 'rate' => 5, 'amount' => $anciennete, 'is_earning' => true, 'display_order' => 2],
                     ['name' => 'Prime de transport', 'type' => 'earning', 'base_amount' => $transport, 'rate' => 0, 'amount' => $transport, 'is_earning' => true, 'display_order' => 3],
-                    ['name' => 'CNPS Retraite (part salariale)', 'type' => 'employee_contribution', 'base_amount' => $cnpsBase, 'rate' => 4.25, 'amount' => $cnpsSal, 'is_earning' => false, 'display_order' => 10],
+                    ['name' => 'CNPS Retraite (part salariale)', 'type' => 'employee_contribution', 'base_amount' => $cnpsBase, 'rate' => 6.3, 'amount' => $cnpsSal, 'is_earning' => false, 'display_order' => 10],
                     ['name' => 'Impôt sur salaire (IR)', 'type' => 'deduction', 'base_amount' => $taxable, 'rate' => 5, 'amount' => $ir, 'is_earning' => false, 'display_order' => 11],
                     ['name' => 'CNPS Retraite (part patronale)', 'type' => 'employer_contribution', 'base_amount' => $cnpsBase, 'rate' => 7.7, 'amount' => $cnpsPat, 'is_earning' => false, 'display_order' => 20],
                     ['name' => 'Accidents du travail', 'type' => 'employer_contribution', 'base_amount' => $cnpsBase, 'rate' => 2, 'amount' => $at, 'is_earning' => false, 'display_order' => 21],

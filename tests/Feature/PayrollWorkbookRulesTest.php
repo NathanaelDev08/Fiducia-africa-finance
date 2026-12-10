@@ -5,6 +5,7 @@ namespace Tests\Feature;
 use App\Models\Company;
 use App\Models\SystemModule;
 use App\Models\User;
+use App\Modules\Accounting\Database\Seeders\SyscohadaChartSeeder;
 use App\Modules\Accounting\Models\Account;
 use App\Modules\Accounting\Models\ChartAccount;
 use App\Modules\Accounting\Models\Journal;
@@ -25,9 +26,11 @@ use App\Modules\Payroll\Services\PayslipPdfData;
 use App\Modules\Tax\Services\ItsDeclarationPdfData;
 use App\Policies\PayrollPolicy;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\Artisan;
 use Illuminate\Support\Facades\DB;
 use Inertia\Testing\AssertableInertia as Assert;
 use Spatie\Permission\Models\Role;
+use Symfony\Component\Console\Output\BufferedOutput;
 use Tests\TestCase;
 
 class PayrollWorkbookRulesTest extends TestCase
@@ -147,6 +150,108 @@ class PayrollWorkbookRulesTest extends TestCase
             JSON_THROW_ON_ERROR
         );
         $this->assertSame(6.3, (float) $savedRules['cnps']['employee_retirement_rate']);
+    }
+
+    public function test_demo_populator_uses_6_3_percent_for_employee_cnps(): void
+    {
+        $company = Company::create([
+            'name' => '[CHARGE TEST] Cotisation CNPS',
+            'slug' => 'charge-test-cotisation-cnps',
+            'currency' => 'XOF',
+            'timezone' => 'Africa/Abidjan',
+            'is_active' => true,
+        ]);
+        $this->seed(SyscohadaChartSeeder::class);
+        ContractType::create(['name' => 'CDI Test', 'code' => 'CDI']);
+
+        $populateDemoData = function () use ($company): void {
+            $output = new BufferedOutput;
+            $exitCode = Artisan::call('demo-data:populate', [
+                '--company' => $company->id,
+                '--confirm' => "POPULATE_DEMO_{$company->id}",
+            ], $output);
+            $this->assertSame(0, $exitCode, $output->fetch());
+        };
+        $populateDemoData();
+        DB::table('social_contribution_rates')
+            ->whereIn('social_contribution_id', function ($query) use ($company) {
+                $query->select('id')
+                    ->from('social_contributions')
+                    ->where('code', "DEMO-{$company->id}-CNPS");
+            })
+            ->update(['employee_rate' => 4.25]);
+        $populateDemoData();
+
+        $contribution = DB::table('social_contribution_rates')
+            ->join('social_contributions', 'social_contributions.id', '=', 'social_contribution_rates.social_contribution_id')
+            ->where('social_contributions.code', "DEMO-{$company->id}-CNPS")
+            ->first();
+
+        $this->assertNotNull($contribution);
+        $this->assertSame(6.3, (float) $contribution->employee_rate);
+        $this->assertSame(7.7, (float) $contribution->employer_rate);
+        $this->assertSame(1200000.0, (float) $contribution->ceiling);
+
+        $employeeCnps = DB::table('payslip_items')
+            ->join('pay_items', 'pay_items.id', '=', 'payslip_items.pay_item_id')
+            ->join('payslips', 'payslips.id', '=', 'payslip_items.payslip_id')
+            ->where('payslips.company_id', $company->id)
+            ->where('payslips.gross_salary', 780000)
+            ->where('pay_items.code', "DEMO-{$company->id}-PAY-CNPS-EMP")
+            ->first();
+
+        $this->assertNotNull($employeeCnps);
+        $this->assertSame(6.3, (float) $employeeCnps->rate);
+        $this->assertSame(780000.0, (float) $employeeCnps->base_amount);
+        $this->assertSame(49140.0, (float) $employeeCnps->amount);
+    }
+
+    public function test_demo_cnps_rate_migration_updates_only_the_demo_contribution(): void
+    {
+        $demoContributionId = DB::table('social_contributions')->insertGetId([
+            'code' => 'DEMO-3-CNPS',
+            'name' => '[DÉMO] Cotisation sociale',
+            'organism' => 'CNPS',
+            'is_active' => true,
+            'created_at' => now(),
+            'updated_at' => now(),
+        ]);
+        $otherContributionId = DB::table('social_contributions')->insertGetId([
+            'code' => 'CNPS_RET',
+            'name' => 'CNPS - Retraite',
+            'organism' => 'CNPS',
+            'is_active' => true,
+            'created_at' => now(),
+            'updated_at' => now(),
+        ]);
+        foreach ([$demoContributionId, $otherContributionId] as $contributionId) {
+            DB::table('social_contribution_rates')->insert([
+                'social_contribution_id' => $contributionId,
+                'employee_rate' => 4.25,
+                'employer_rate' => 7.7,
+                'ceiling' => 1200000,
+                'effective_from' => '2026-01-01',
+                'is_active' => true,
+                'created_at' => now(),
+                'updated_at' => now(),
+            ]);
+        }
+
+        $migration = require base_path('app/Modules/Payroll/Database/Migrations/2026_12_10_000005_correct_demo_cnps_employee_rate.php');
+        $migration->up();
+
+        $this->assertDatabaseHas('social_contribution_rates', [
+            'social_contribution_id' => $demoContributionId,
+            'employee_rate' => 6.3,
+            'employer_rate' => 7.7,
+            'ceiling' => 1200000,
+        ]);
+        $this->assertDatabaseHas('social_contribution_rates', [
+            'social_contribution_id' => $otherContributionId,
+            'employee_rate' => 4.25,
+            'employer_rate' => 7.7,
+            'ceiling' => 1200000,
+        ]);
     }
 
     public function test_payroll_displays_cmu_shares_and_ricf_without_changing_the_net_its(): void

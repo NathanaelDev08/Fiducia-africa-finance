@@ -383,7 +383,7 @@ class TestDataSeeder extends Seeder
         if (!$this->hasTable('social_contributions')) { echo "[AVERTISSEMENT] Table social_contributions absente\n"; return; }
 
         $contribs = [
-            ['code' => 'CNPS_RP', 'name' => 'CNPS Retraite Plafonnée', 'organism' => 'CNPS', 'employee_rate' => 4.25, 'employer_rate' => 7.7, 'ceiling' => 1200000, 'effective_from' => now()->startOfYear()->toDateString()],
+            ['code' => 'CNPS_RP', 'name' => 'CNPS Retraite Plafonnée', 'organism' => 'CNPS', 'employee_rate' => 6.3, 'employer_rate' => 7.7, 'ceiling' => 1200000, 'effective_from' => now()->startOfYear()->toDateString()],
             ['code' => 'CNPS_AT', 'name' => 'Accidents du travail', 'organism' => 'CNPS', 'employee_rate' => 0, 'employer_rate' => 2.0, 'ceiling' => null, 'effective_from' => now()->startOfYear()->toDateString()],
             ['code' => 'CNPS_PF', 'name' => 'Prestations familiales', 'organism' => 'CNPS', 'employee_rate' => 0, 'employer_rate' => 5.75, 'ceiling' => null, 'effective_from' => now()->startOfYear()->toDateString()],
             ['code' => 'IR_ITS', 'name' => 'Impôt sur les salaires', 'organism' => 'État', 'employee_rate' => 5, 'employer_rate' => 0, 'ceiling' => null, 'effective_from' => now()->startOfYear()->toDateString()],
@@ -445,7 +445,7 @@ class TestDataSeeder extends Seeder
             $gross = $base + $anciennete + $transport;
 
             $cnpsBase = min($gross, 1200000);
-            $cnpsSal = round($cnpsBase * 0.0425);
+            $cnpsSal = round($cnpsBase * 0.063);
             $cnpsPat = round($cnpsBase * 0.077);
             $at = round($cnpsBase * 0.02);
             $pf = round($gross * 0.0575);
@@ -477,7 +477,7 @@ class TestDataSeeder extends Seeder
                     ['code' => 'SAL_BASE', 'label' => 'Salaire de base', 'type' => 'earning', 'base' => $base, 'rate' => 100, 'amount' => $base, 'sort_order' => 1],
                     ['code' => 'PRIME_ANC', 'label' => "Prime d'ancienneté (5%)", 'type' => 'earning', 'base' => $base, 'rate' => 5, 'amount' => $anciennete, 'sort_order' => 2],
                     ['code' => 'PRIME_TRANS', 'label' => 'Prime de transport', 'type' => 'earning', 'base' => $transport, 'rate' => 0, 'amount' => $transport, 'sort_order' => 3],
-                    ['code' => 'CNPS_RP', 'label' => 'CNPS Retraite (part salariale)', 'type' => 'employee_contribution', 'base' => $cnpsBase, 'rate' => 4.25, 'amount' => $cnpsSal, 'sort_order' => 10],
+                    ['code' => 'CNPS_RP', 'label' => 'CNPS Retraite (part salariale)', 'type' => 'employee_contribution', 'base' => $cnpsBase, 'rate' => 6.3, 'amount' => $cnpsSal, 'sort_order' => 10],
                     ['code' => 'IR_ITS', 'label' => 'Impôt sur salaire', 'type' => 'deduction', 'base' => $gross - $cnpsSal, 'rate' => 5, 'amount' => $ir, 'sort_order' => 11],
                     ['code' => 'CNPS_PAT', 'label' => 'CNPS Retraite (part patronale)', 'type' => 'employer_contribution', 'base' => $cnpsBase, 'rate' => 7.7, 'amount' => $cnpsPat, 'sort_order' => 20],
                     ['code' => 'CNPS_AT', 'label' => 'Accidents du travail', 'type' => 'employer_contribution', 'base' => $cnpsBase, 'rate' => 2, 'amount' => $at, 'sort_order' => 21],

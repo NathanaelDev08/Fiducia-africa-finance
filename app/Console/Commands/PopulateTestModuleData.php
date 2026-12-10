@@ -186,7 +186,7 @@ class PopulateTestModuleData extends Command
             'is_active' => true,
         ]);
         $payslipPayItems = [
-            ['code' => 'PAY-CNPS-EMP', 'name' => '[DÉMO] Cotisation CNPS salariale', 'type' => 'employee_contribution', 'rate' => 4.25, 'order' => 10],
+            ['code' => 'PAY-CNPS-EMP', 'name' => '[DÉMO] Cotisation CNPS salariale', 'type' => 'employee_contribution', 'rate' => 6.3, 'order' => 10],
             ['code' => 'PAY-ITS', 'name' => '[DÉMO] Impôt sur salaire', 'type' => 'tax', 'rate' => 5, 'order' => 20],
             ['code' => 'PAY-CNPS-ER', 'name' => '[DÉMO] Cotisation CNPS patronale', 'type' => 'employer_contribution', 'rate' => 7.7, 'order' => 30],
             ['code' => 'PAY-AT', 'name' => '[DÉMO] Accidents du travail', 'type' => 'employer_contribution', 'rate' => 2, 'order' => 31],
@@ -216,19 +216,23 @@ class PopulateTestModuleData extends Command
             'organism' => 'CNPS',
             'is_active' => true,
         ]);
-        $this->insertOnce('social_contribution_rates', [
+        $rateIdentity = [
             'social_contribution_id' => $contributionId,
             'effective_from' => now()->startOfYear()->toDateString(),
-        ], [
-            'employee_rate' => 4.25,
+        ];
+        $rateValues = [
+            'employee_rate' => 6.3,
             'employer_rate' => 7.7,
             'ceiling' => 1200000,
             'is_active' => true,
-        ]);
+        ];
+        $this->insertOnce('social_contribution_rates', $rateIdentity, $rateValues);
+        $this->updateDemoRow('social_contribution_rates', $rateIdentity, $rateValues);
 
         foreach ($employees as $employee) {
             $gross = $employee['salary'] + 60000;
-            $employeeCnps = (int) round($gross * 0.0425);
+            $employeeCnpsBase = min($gross, 1200000);
+            $employeeCnps = (int) round($employeeCnpsBase * 0.063);
             $incomeTax = (int) round($gross * 0.05);
             $deductions = $employeeCnps + $incomeTax;
             $employerCnps = (int) round($gross * 0.077);
@@ -303,7 +307,7 @@ class PopulateTestModuleData extends Command
                 $lineValues = [
                     'pay_item_id' => $item['id'],
                     'type' => $item['type'],
-                    'base_amount' => $gross,
+                    'base_amount' => $item['code'] === 'PAY-CNPS-EMP' ? $employeeCnpsBase : $gross,
                     'rate' => $item['rate'],
                     'amount' => $amount,
                     'is_earning' => false,
