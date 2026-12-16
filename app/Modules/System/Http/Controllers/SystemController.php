@@ -14,6 +14,7 @@ use App\Modules\System\Models\ExchangeRate;
 use App\Modules\System\Services\AlertService;
 use Illuminate\Http\Request;
 use Inertia\Inertia;
+use Symfony\Component\HttpFoundation\StreamedResponse;
 
 class SystemController extends Controller
 {
@@ -117,6 +118,31 @@ class SystemController extends Controller
     public function importIndex(Request $request)
     {
         return Inertia::render('System/Import', ['lastImport'=>session('lastImport')]);
+    }
+
+    public function downloadImportTemplate(string $template): StreamedResponse
+    {
+        $templates = [
+            'employees' => ['first_name', 'last_name', 'email', 'phone', 'hire_date'],
+            'journal' => ['entry_date', 'journal_code', 'reference', 'description', 'account_number', 'debit', 'credit'],
+            'accounts' => ['number', 'name', 'class', 'type'],
+            'bank-statement' => ['date', 'reference', 'description', 'debit', 'credit'],
+            'cash-transactions' => ['transaction_date', 'reference', 'description', 'type', 'amount'],
+        ];
+
+        abort_unless(isset($templates[$template]), 404);
+
+        return response()->streamDownload(static function () use ($templates, $template): void {
+            $output = fopen('php://output', 'w');
+            if ($output === false) {
+                throw new \RuntimeException('Impossible de générer le modèle CSV.');
+            }
+
+            fputcsv($output, $templates[$template], ',', '"', '', "\r\n");
+            fclose($output);
+        }, "modele_{$template}.csv", [
+            'Content-Type' => 'text/csv; charset=UTF-8',
+        ]);
     }
 
     public function importEmployees(Request $request)

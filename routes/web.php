@@ -309,6 +309,7 @@ Route::middleware(['auth'])->group(function () {
     Route::post('/notifications/{notification}/read', [SystemController::class, 'markNotificationRead'])->name('notifications.read');
     Route::get('/audit', [SystemController::class, 'audit'])->name('audit.index');
     Route::get('/imports', [SystemController::class, 'importIndex'])->name('import.index');
+    Route::get('/imports/templates/{template}', [SystemController::class, 'downloadImportTemplate'])->name('imports.templates.download');
     Route::post('/imports/employees', [SystemController::class, 'importEmployees'])->name('import.employees');
     Route::post('/imports/journal', [SystemController::class, 'importJournal'])->name('import.journal');
 });

@@ -3,7 +3,7 @@ import { Head, router } from '@inertiajs/react';
 import { useState } from 'react';
 import { PageProps } from '@/types';
 import Tabs from '@/Components/Tabs';
-import { FileText, BookOpen, Notebook, Scale, List, Upload } from 'lucide-react';
+import { FileText, BookOpen, Notebook, Scale, List, Upload, Download } from 'lucide-react';
 import ViewSwitcher, { ViewMode } from '@/Components/ViewSwitcher';
 import KanbanBoard from '@/Components/KanbanBoard';
 
@@ -145,6 +145,12 @@ function ImportAccountsModal({ onClose }: Readonly<{ onClose: () => void }>) {
                             La classe est déduite du premier chiffre du numéro si elle est absente, et le type est déduit de la classe SYSCOHADA si absent.
                             Un compte dont le numéro existe déjà est mis à jour ; sinon il est créé.
                         </p>
+                        <a
+                            href={route('imports.templates.download', { template: 'accounts' })}
+                            className="mt-3 inline-flex items-center gap-2 text-sm font-medium text-indigo-600 hover:text-indigo-800 dark:text-indigo-400"
+                        >
+                            <Download className="h-4 w-4" /> Télécharger le modèle CSV
+                        </a>
                     </div>
                     <div className="flex justify-end gap-3 border-t border-gray-200 pt-4 dark:border-gray-700">
                         <button

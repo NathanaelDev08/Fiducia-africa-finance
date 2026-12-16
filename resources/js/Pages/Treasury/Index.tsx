@@ -50,6 +50,7 @@ function StatementsTab({statements,bankAccounts}: Readonly<{statements:Statement
   const importFile=(file:File)=>{setImporting(true);router.post(route('treasury.import'),{file},{forceFormData:true,onFinish:()=>setImporting(false)});};
   return (<div>
     <div className="flex justify-end gap-2 mb-4">
+      <a href={route('imports.templates.download',{template:'bank-statement'})} className="px-4 py-2 text-sm text-indigo-700 border border-indigo-200 rounded-md hover:bg-indigo-50">Télécharger le modèle CSV</a>
       <label className={`px-4 py-2 text-sm text-white rounded-md cursor-pointer ${importing?'bg-gray-400':'bg-emerald-600 hover:bg-emerald-700'}`}>
         {importing?'Importation...':'Importer CSV'}
         <input type="file" accept=".csv,.txt" className="hidden" disabled={importing} onChange={(event)=>event.target.files?.[0]&&importFile(event.target.files[0])}/>
@@ -384,6 +385,7 @@ function CashImportModal({ registerId, onClose, onSuccess, file, setFile }: Read
         <div>
           <label htmlFor="cash-import-file" className="block mb-1 text-sm font-medium text-gray-700">Fichier CSV / JSON</label>
           <input id="cash-import-file" type="file" accept=".csv,.txt,.json" onChange={(e) => setFile(e.target.files?.[0] ?? null)} className="w-full text-sm" required />
+          <a href={route('imports.templates.download',{template:'cash-transactions'})} className="mt-2 inline-flex text-sm font-medium text-indigo-600 hover:text-indigo-800">Télécharger le modèle CSV</a>
         </div>
         <ModalFooter onClose={onClose} />
       </form>

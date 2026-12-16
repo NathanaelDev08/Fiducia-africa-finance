@@ -87,6 +87,28 @@ class BulkFormsIntegrationTest extends TestCase
         ]);
     }
 
+    public function test_import_templates_download_with_headers_expected_by_each_import(): void
+    {
+        $templates = [
+            'employees' => 'first_name,last_name,email,phone,hire_date',
+            'journal' => 'entry_date,journal_code,reference,description,account_number,debit,credit',
+            'accounts' => 'number,name,class,type',
+            'bank-statement' => 'date,reference,description,debit,credit',
+            'cash-transactions' => 'transaction_date,reference,description,type,amount',
+        ];
+
+        foreach ($templates as $template => $headers) {
+            $this->get(route('imports.templates.download', ['template' => $template]))
+                ->assertOk()
+                ->assertHeader('content-type', 'text/csv; charset=UTF-8')
+                ->assertHeader('content-disposition', "attachment; filename=modele_{$template}.csv")
+                ->assertStreamedContent($headers."\r\n");
+        }
+
+        $this->get(route('imports.templates.download', ['template' => 'unknown']))
+            ->assertNotFound();
+    }
+
     public function test_bulk_account_import_is_visible_on_the_accounting_screen(): void
     {
         $rows = [['Numéro', 'Libellé', 'Classe', 'Type']];
