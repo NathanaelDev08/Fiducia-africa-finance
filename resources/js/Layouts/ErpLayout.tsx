@@ -58,6 +58,7 @@ export default function ErpLayout({ children }: PropsWithChildren) {
     }, [showingNavigationDropdown]);
 
     const menuItems = [
+        { name: 'Applications', href: route('applications.index'), icon: Grid3X3 },
         { name: 'Tableau de bord', href: route('dashboard', { view: 'dashboard' }), icon: LayoutDashboard },
         { name: 'Comptabilité', href: route('accounting.index'), icon: BookOpen },
         { name: 'Ressources Humaines', href: route('hr.index'), icon: Users },
