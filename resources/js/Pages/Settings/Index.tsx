@@ -1,4 +1,5 @@
 import SettingsCrud from './SettingsCrud';
+import CustomFieldsSection from './CustomFieldsSection';
 import { useState } from 'react'; // Add this import
 import ErpLayout from '@/Layouts/ErpLayout';
 import { Head, Link, router, useForm } from '@inertiajs/react';
@@ -39,7 +40,9 @@ export default function SettingsIndex(props: any) {
         journals = [], charts = [], settings = {}, fiscalYears = [], supportRequests = [],
         regimeSuggestion = null, taxRegimeHistory = [],
         taxRegimes = [],
+        dashboardPreferences = {},
         payrollRules = null,
+        customFields = [],
     } = props;
 
     const changeTab = (t: string) => {
@@ -82,7 +85,8 @@ export default function SettingsIndex(props: any) {
                     {tab === 'taxes' && <TaxesSection taxes={taxes} />}
                     {tab === 'payroll' && <PayrollSection contributions={contributions} payItems={pay_items} rules={payrollRules} company={company} />}
                     {tab === 'accounting' && <AccountingSection journals={journals} charts={charts} fiscalYears={fiscalYears} />}
-                    {tab === 'general' && <GeneralSection settings={settings} company={company} />}
+                    {tab === 'general' && <GeneralSection settings={settings} company={company} dashboardPreferences={dashboardPreferences} />}
+                    {tab === 'custom-fields' && <CustomFieldsSection fields={customFields} />}
                     {['taxes','payroll','accounting','users'].includes(tab) && <SettingsCrud tab={tab} />}
                     {tab === 'user-management' && <UserManagementSection users={users} company={company} modules={modules} />}
                     {tab === 'support' && <SupportRequestsSection requests={supportRequests} />}
@@ -770,12 +774,16 @@ function AccountingSection({ journals, charts, fiscalYears = [] }: any) {
     );
 }
 
-function GeneralSection({ settings, company }: any) {
+function GeneralSection({ settings, company, dashboardPreferences }: any) {
     const { data, setData, put, processing } = useForm({
         language: settings?.language?.value || 'fr',
         timezone: settings?.timezone?.value || 'Africa/Abidjan',
         invoice_payment_days: settings?.invoice_payment_days?.value || '30',
     });
+    const initialHomeView = dashboardPreferences?.home_view === 'launcher' ? 'launcher' : 'dashboard';
+    const [savedHomeView, setSavedHomeView] = useState<'dashboard' | 'launcher'>(initialHomeView);
+    const [homeView, setHomeView] = useState<'dashboard' | 'launcher'>(initialHomeView);
+    const [savingHomeView, setSavingHomeView] = useState(false);
 
     const submit = (e: any) => {
         e.preventDefault();
@@ -783,47 +791,115 @@ function GeneralSection({ settings, company }: any) {
     };
 
     return (
-        <div className="bg-white rounded-lg shadow">
-            <div className="flex items-center gap-3 px-6 py-4 border-b border-gray-200">
-                <span className="text-2xl"></span>
-                <div>
-                    <h2 className="text-lg font-semibold text-gray-800">Préférences système</h2>
-                    <p className="text-sm text-gray-500">Paramètres généraux de fonctionnement</p>
+        <div className="space-y-6">
+            <div className="bg-white rounded-lg shadow">
+                <div className="flex items-center gap-3 px-6 py-4 border-b border-gray-200">
+                    <span className="text-2xl"></span>
+                    <div>
+                        <h2 className="text-lg font-semibold text-gray-800">Préférences système</h2>
+                        <p className="text-sm text-gray-500">Paramètres généraux de fonctionnement</p>
+                    </div>
                 </div>
+                <form onSubmit={submit} className="p-6 space-y-4">
+                    <div>
+                        <label className="block mb-1 text-sm font-medium text-gray-700"> Langue de l'interface</label>
+                        <select value={data.language} onChange={(e) => setData('language', e.target.value)}
+                            className="w-full border-gray-300 rounded-md shadow-sm focus:border-gray-900 focus:ring-gray-900">
+                            <option value="fr"> Français</option>
+                            <option value="en"> English</option>
+                        </select>
+                    </div>
+                    <div>
+                        <label className="block mb-1 text-sm font-medium text-gray-700"> Fuseau horaire</label>
+                        <select value={data.timezone} onChange={(e) => setData('timezone', e.target.value)}
+                            className="w-full border-gray-300 rounded-md shadow-sm focus:border-gray-900 focus:ring-gray-900">
+                            <option value="Africa/Abidjan">Africa/Abidjan (GMT+0)</option>
+                            <option value="Africa/Dakar">Africa/Dakar (GMT+0)</option>
+                            <option value="Africa/Lagos">Africa/Lagos (GMT+1)</option>
+                            <option value="Europe/Paris">Europe/Paris (GMT+1)</option>
+                        </select>
+                    </div>
+                    <div>
+                        <label className="block mb-1 text-sm font-medium text-gray-700"> Délai de paiement factures (jours)</label>
+                        <input type="number" value={data.invoice_payment_days}
+                            onChange={(e) => setData('invoice_payment_days', e.target.value)}
+                            min="0" max="90"
+                            className="w-full border-gray-300 rounded-md shadow-sm focus:border-gray-900 focus:ring-gray-900" />
+                    </div>
+                    <div className="flex justify-end pt-4">
+                        <button type="submit" disabled={processing}
+                            className="px-4 py-2 text-white bg-gray-900 rounded-md hover:bg-gray-800 disabled:opacity-50">
+                             Enregistrer
+                        </button>
+                    </div>
+                </form>
             </div>
-            <form onSubmit={submit} className="p-6 space-y-4">
-                <div>
-                    <label className="block mb-1 text-sm font-medium text-gray-700"> Langue de l'interface</label>
-                    <select value={data.language} onChange={(e) => setData('language', e.target.value)}
-                        className="w-full border-gray-300 rounded-md shadow-sm focus:border-gray-900 focus:ring-gray-900">
-                        <option value="fr"> Français</option>
-                        <option value="en"> English</option>
-                    </select>
+
+            <div className="overflow-hidden rounded-lg bg-white shadow">
+                <div className="border-b border-gray-200 px-6 py-4">
+                    <h2 className="text-lg font-semibold text-gray-800">Affichage de l’accueil</h2>
+                    <p className="mt-1 text-sm text-gray-500">
+                        Choisissez votre page d’accueil. Ce réglage est personnel à votre compte dans cette entreprise.
+                    </p>
                 </div>
-                <div>
-                    <label className="block mb-1 text-sm font-medium text-gray-700"> Fuseau horaire</label>
-                    <select value={data.timezone} onChange={(e) => setData('timezone', e.target.value)}
-                        className="w-full border-gray-300 rounded-md shadow-sm focus:border-gray-900 focus:ring-gray-900">
-                        <option value="Africa/Abidjan">Africa/Abidjan (GMT+0)</option>
-                        <option value="Africa/Dakar">Africa/Dakar (GMT+0)</option>
-                        <option value="Africa/Lagos">Africa/Lagos (GMT+1)</option>
-                        <option value="Europe/Paris">Europe/Paris (GMT+1)</option>
-                    </select>
-                </div>
-                <div>
-                    <label className="block mb-1 text-sm font-medium text-gray-700"> Délai de paiement factures (jours)</label>
-                    <input type="number" value={data.invoice_payment_days}
-                        onChange={(e) => setData('invoice_payment_days', e.target.value)}
-                        min="0" max="90"
-                        className="w-full border-gray-300 rounded-md shadow-sm focus:border-gray-900 focus:ring-gray-900" />
-                </div>
-                <div className="flex justify-end pt-4">
-                    <button type="submit" disabled={processing}
-                        className="px-4 py-2 text-white bg-gray-900 rounded-md hover:bg-gray-800 disabled:opacity-50">
-                         Enregistrer
-                    </button>
-                </div>
-            </form>
+                <form
+                    onSubmit={(event) => {
+                        event.preventDefault();
+                        setSavingHomeView(true);
+                        router.patch(route('dashboard.preferences'), { home_view: homeView }, {
+                            preserveScroll: true,
+                            onSuccess: () => setSavedHomeView(homeView),
+                            onFinish: () => setSavingHomeView(false),
+                        });
+                    }}
+                    className="space-y-5 p-6"
+                >
+                    <fieldset className="grid gap-3 sm:grid-cols-2">
+                        <legend className="sr-only">Mode d’affichage de la page d’accueil</legend>
+                        <label className={`flex cursor-pointer gap-3 rounded-xl border p-4 transition-colors ${
+                            homeView === 'dashboard' ? 'border-indigo-500 bg-indigo-50/60' : 'border-gray-200 hover:bg-gray-50'
+                        }`}>
+                            <input
+                                type="radio"
+                                name="home_view"
+                                value="dashboard"
+                                checked={homeView === 'dashboard'}
+                                onChange={() => setHomeView('dashboard')}
+                                className="mt-1 text-indigo-600 focus:ring-indigo-500"
+                            />
+                            <span>
+                                <span className="block font-semibold text-gray-800">Tableau de bord classique</span>
+                                <span className="mt-1 block text-sm text-gray-500">Conserver l’accueil actuel avec vos indicateurs et activités récentes.</span>
+                            </span>
+                        </label>
+                        <label className={`flex cursor-pointer gap-3 rounded-xl border p-4 transition-colors ${
+                            homeView === 'launcher' ? 'border-indigo-500 bg-indigo-50/60' : 'border-gray-200 hover:bg-gray-50'
+                        }`}>
+                            <input
+                                type="radio"
+                                name="home_view"
+                                value="launcher"
+                                checked={homeView === 'launcher'}
+                                onChange={() => setHomeView('launcher')}
+                                className="mt-1 text-indigo-600 focus:ring-indigo-500"
+                            />
+                            <span>
+                                <span className="block font-semibold text-gray-800">Lanceur d’applications</span>
+                                <span className="mt-1 block text-sm text-gray-500">Ouvrir une grille visuelle pour accéder rapidement aux modules.</span>
+                            </span>
+                        </label>
+                    </fieldset>
+                    <div className="flex justify-end">
+                        <button
+                            type="submit"
+                            disabled={savingHomeView || homeView === savedHomeView}
+                            className="rounded-md bg-gray-900 px-4 py-2 text-white hover:bg-gray-800 disabled:cursor-not-allowed disabled:opacity-50"
+                        >
+                            {savingHomeView ? 'Enregistrement…' : 'Enregistrer mon affichage'}
+                        </button>
+                    </div>
+                </form>
+            </div>
         </div>
     );
 }

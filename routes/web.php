@@ -1,6 +1,7 @@
 <?php
 
 use App\Http\Controllers\Auth\AccountActivationController;
+use App\Http\Controllers\AppLauncherController;
 use App\Http\Controllers\Auth\FirstLoginOtpController;
 use App\Http\Controllers\Auth\ForcePasswordChangeController;
 use App\Http\Controllers\CompanySwitchController;
@@ -14,6 +15,7 @@ use App\Http\Controllers\Inertia\RapportsController;
 use App\Http\Controllers\Inertia\RhController;
 use App\Http\Controllers\ProfileAvatarController;
 use App\Http\Controllers\ProfileController;
+use App\Http\Controllers\RecordActivityController;
 use App\Http\Controllers\Settings\SupportAccessRequestController;
 use App\Http\Controllers\SuperAdmin\UserManagementController;
 use App\Http\Controllers\Support\SupportController;
@@ -29,6 +31,7 @@ use App\Modules\Purchasing\Http\Controllers\PurchasingController;
 use App\Modules\Reporting\Http\Controllers\ReportingController;
 use App\Modules\Sales\Http\Controllers\SalesController;
 use App\Modules\Settings\Http\Controllers\SettingsController;
+use App\Modules\Settings\Http\Controllers\CustomFieldController;
 use App\Modules\System\Http\Controllers\SystemController;
 use App\Modules\Tax\Http\Controllers\TaxController;
 use App\Modules\Treasury\Http\Controllers\CashController;
@@ -82,6 +85,7 @@ Route::middleware(['auth', 'support.account'])->prefix('support')->name('support
 
 Route::middleware(['auth', 'verified'])->group(function () {
     Route::get('/dashboard', ErpDashboardController::class)->name('dashboard');
+    Route::get('/applications', AppLauncherController::class)->name('applications.index');
     Route::patch('/dashboard/preferences', [ErpDashboardController::class, 'updatePreferences'])->name('dashboard.preferences');
 
     // Comptabilité
@@ -176,6 +180,15 @@ Route::middleware(['auth'])->prefix('hr')->name('hr.')->group(function () {
     Route::post('/employees/{employee}/photo', [EmployeeController::class, 'storePhoto'])->name('employees.photo.store');
 });
 
+Route::middleware(['auth', 'set_active_company'])->prefix('record-activities')->name('record-activities.')->group(function () {
+    Route::get('/{entityType}/{recordId}', [RecordActivityController::class, 'index'])
+        ->where(['entityType' => 'employee|client|supplier|sales_invoice|purchase_invoice|pay_run|cash_register', 'recordId' => '[0-9]+'])
+        ->name('index');
+    Route::post('/{entityType}/{recordId}', [RecordActivityController::class, 'store'])
+        ->where(['entityType' => 'employee|client|supplier|sales_invoice|purchase_invoice|pay_run|cash_register', 'recordId' => '[0-9]+'])
+        ->name('store');
+});
+
 // ===== CRUD Référentiels RH =====
 Route::middleware(['auth'])->prefix('hr')->name('hr.')->group(function () {
     Route::get('/referentials', [ReferentialController::class, 'index'])->name('referentials.index');
@@ -236,7 +249,12 @@ Route::middleware(['auth'])->prefix('achats')->name('purchasing.')->group(functi
     Route::put('/orders/{order}/status', [PurchasingController::class, 'updateOrderStatus'])->name('orders.status');
     Route::delete('/orders/{order}', [PurchasingController::class, 'destroyOrder'])->name('orders.destroy');
     Route::post('/invoices', [PurchasingController::class, 'storeInvoice'])->name('invoices.store');
+    Route::post('/invoices/{invoice}/submit', [PurchasingController::class, 'submitInvoice'])->name('invoices.submit');
+    Route::post('/invoices/{invoice}/approve', [PurchasingController::class, 'approveInvoice'])->name('invoices.approve');
+    Route::post('/invoices/{invoice}/reject', [PurchasingController::class, 'rejectInvoice'])->name('invoices.reject');
+    Route::post('/invoices/{invoice}/cancel', [PurchasingController::class, 'cancelInvoice'])->name('invoices.cancel');
     Route::post('/invoices/{invoice}/post', [PurchasingController::class, 'postInvoice'])->name('invoices.post');
+    Route::post('/invoices/{invoice}/credit-note', [PurchasingController::class, 'createCreditNote'])->name('invoices.credit-note');
     Route::delete('/invoices/{invoice}', [PurchasingController::class, 'destroyInvoice'])->name('invoices.destroy');
     Route::post('/payments', [PurchasingController::class, 'storePayment'])->name('payments.store');
     Route::post('/payments/{payment}/post', [PurchasingController::class, 'postPayment'])->name('payments.post');
@@ -250,10 +268,18 @@ Route::middleware(['auth'])->prefix('ventes')->name('sales.')->group(function ()
     Route::put('/clients/{client}', [SalesController::class, 'updateClient'])->name('clients.update');
     Route::delete('/clients/{client}', [SalesController::class, 'destroyClient'])->name('clients.destroy');
     Route::post('/orders', [SalesController::class, 'storeOrder'])->name('orders.store');
+    Route::post('/orders/{order}/convert', [SalesController::class, 'convertOrder'])->name('orders.convert');
     Route::put('/orders/{order}/status', [SalesController::class, 'updateOrderStatus'])->name('orders.status');
     Route::delete('/orders/{order}', [SalesController::class, 'destroyOrder'])->name('orders.destroy');
     Route::post('/invoices', [SalesController::class, 'storeInvoice'])->name('invoices.store');
+    Route::post('/invoices/{invoice}/submit', [SalesController::class, 'submitInvoice'])->name('invoices.submit');
+    Route::post('/invoices/{invoice}/approve', [SalesController::class, 'approveInvoice'])->name('invoices.approve');
+    Route::post('/invoices/{invoice}/reject', [SalesController::class, 'rejectInvoice'])->name('invoices.reject');
+    Route::post('/invoices/{invoice}/cancel', [SalesController::class, 'cancelInvoice'])->name('invoices.cancel');
     Route::post('/invoices/{invoice}/post', [SalesController::class, 'postInvoice'])->name('invoices.post');
+    Route::post('/invoices/{invoice}/sent', [SalesController::class, 'markInvoiceSent'])->name('invoices.sent');
+    Route::post('/invoices/{invoice}/viewed', [SalesController::class, 'markInvoiceViewed'])->name('invoices.viewed');
+    Route::post('/invoices/{invoice}/credit-note', [SalesController::class, 'createCreditNote'])->name('invoices.credit-note');
     Route::delete('/invoices/{invoice}', [SalesController::class, 'destroyInvoice'])->name('invoices.destroy');
     Route::post('/payments', [SalesController::class, 'storePayment'])->name('payments.store');
     Route::post('/payments/{payment}/post', [SalesController::class, 'postPayment'])->name('payments.post');
@@ -280,6 +306,8 @@ Route::middleware(['auth'])->prefix('stock')->name('inventory.')->group(function
 });
 
 // ===== Module Trésorerie =====
+Route::middleware(['auth'])->get('/caisse', [CashController::class, 'index'])->name('cash.index');
+
 Route::middleware(['auth'])->prefix('tresorerie')->name('treasury.')->group(function () {
     Route::get('/', [TreasuryController::class, 'index'])->name('index');
     Route::post('/statements', [TreasuryController::class, 'storeStatement'])->name('store');
@@ -292,6 +320,7 @@ Route::middleware(['auth'])->prefix('tresorerie')->name('treasury.')->group(func
     Route::delete('/lines/{line}', [TreasuryController::class, 'destroyLine'])->name('lines.destroy');
 
     Route::post('/cash/registers', [CashController::class, 'storeRegister'])->name('cash.registers.store');
+    Route::post('/cash/registers/{register}/close', [CashController::class, 'closeRegister'])->name('cash.registers.close');
     Route::delete('/cash/registers/{register}', [CashController::class, 'destroyRegister'])->name('cash.registers.destroy');
     Route::post('/cash/transactions', [CashController::class, 'storeTransaction'])->name('cash.transactions.store');
     Route::delete('/cash/transactions/{transaction}', [CashController::class, 'destroyTransaction'])->name('cash.transactions.destroy');
@@ -344,6 +373,8 @@ Route::middleware(['auth'])->group(function () {
 // ===== Module Paramétrage (Settings) =====
 Route::middleware(['auth'])->prefix('parametrage')->name('settings.')->group(function () {
     Route::get('/', [SettingsController::class, 'index'])->name('index');
+    Route::post('/custom-fields', [CustomFieldController::class, 'store'])->name('custom-fields.store');
+    Route::delete('/custom-fields/{customField}', [CustomFieldController::class, 'destroy'])->name('custom-fields.destroy');
     Route::post('/support-requests/{supportRequest}/approve', [SupportAccessRequestController::class, 'approve'])->name('support-requests.approve');
     Route::post('/support-requests/{supportRequest}/deny', [SupportAccessRequestController::class, 'deny'])->name('support-requests.deny');
     Route::post('/support-requests/{supportRequest}/revoke', [SupportAccessRequestController::class, 'revoke'])->name('support-requests.revoke');

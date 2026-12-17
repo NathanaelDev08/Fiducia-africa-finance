@@ -4,6 +4,7 @@ import { useState, useEffect, Fragment } from 'react';
 import { CalendarDays, Download, FileText, Plus, RotateCcw, Search, Trash2, Users, UserRoundCheck, UserRoundX } from 'lucide-react';
 import SummaryCard from '@/Components/SummaryCard';
 import TabBar from '@/Components/TabBar';
+import useModulePermissions from '@/Components/useModulePermissions';
 
 interface Employee { id:number; matricule:string; full_name:string; email:string|null; phone:string|null; sex:string|null; hire_date:string; status:string; department:{id:number;name:string}|null; position:{id:number;name:string}|null; }
 interface Department { id:number; code:string; name:string; is_active:boolean; positions_count:number; employees_count:number; }
@@ -60,6 +61,7 @@ export default function Index(p:Props){
 
 /* ===== EMPLOYÉS ===== */
 function EmployesTab({employees,stats,allDepartments}:any){
+  const {canCreate,canEdit,canDelete}=useModulePermissions('hr');
   const [search,setSearch]=useState('');const [status,setStatus]=useState('');
   const [modal,setModal]=useState<null|{mode:'create'}|{mode:'edit';item:Employee}>(null);
   const [del,setDel]=useState<Employee|null>(null);
@@ -73,7 +75,7 @@ function EmployesTab({employees,stats,allDepartments}:any){
     <div className="flex flex-wrap gap-3 mb-4 items-center">
       <input type="text" placeholder="Rechercher..." value={search} onChange={e=>setSearch(e.target.value)} className="rounded-md border-gray-300 text-sm max-w-xs"/>
       <select value={status} onChange={e=>setStatus(e.target.value)} className="rounded-md border-gray-300 text-sm"><option value="">Tous</option>{Object.entries(EMP_STATUS).map(([k,v])=><option key={k} value={k}>{v.label}</option>)}</select>
-      <button onClick={()=>setModal({mode:'create'})} className="ml-auto bg-indigo-600 hover:bg-indigo-700 text-white text-sm py-2 px-4 rounded-md">+ Nouvel employé</button>
+      {canCreate&&<button onClick={()=>setModal({mode:'create'})} className="ml-auto bg-indigo-600 hover:bg-indigo-700 text-white text-sm py-2 px-4 rounded-md">+ Nouvel employé</button>}
     </div>
     <div className="overflow-x-auto"><table className="w-full text-sm">
       <thead className="bg-gray-50 border-b"><tr>
@@ -87,8 +89,8 @@ function EmployesTab({employees,stats,allDepartments}:any){
           <td className="p-3 text-center"><span className={'px-2 py-1 rounded-full text-xs font-semibold '+c.color}>{c.label}</span></td>
           <td className="p-3 text-right">
             <Link href={route('hr.employees.show',e.id)} className="text-indigo-600 hover:underline text-xs mr-2">Voir</Link>
-            <button onClick={()=>setModal({mode:'edit',item:e})} className="text-blue-600 hover:underline text-xs mr-2">Modifier</button>
-            <button onClick={()=>setDel(e)} className="text-red-600 hover:underline text-xs">Supprimer</button>
+            {canEdit&&<button onClick={()=>setModal({mode:'edit',item:e})} className="text-blue-600 hover:underline text-xs mr-2">Modifier</button>}
+            {canDelete&&<button onClick={()=>setDel(e)} className="text-red-600 hover:underline text-xs">Supprimer</button>}
           </td></tr>);})}
       </tbody></table></div>
     {modal&&<EmployeeModal mode={modal.mode} item={modal.mode==='edit'?modal.item:undefined} departments={allDepartments} onClose={()=>setModal(null)}/>}
@@ -98,10 +100,11 @@ function EmployesTab({employees,stats,allDepartments}:any){
 
 /* ===== CONTRATS (CRUD) ===== */
 function ContratsTab({contracts = [],allEmployees,contractTypes,cnpsEmployeeRate}:{contracts?:Contract[];allEmployees:AllEmployee[];contractTypes:ContractType[];cnpsEmployeeRate:number}){
+  const {canCreate,canEdit,canDelete}=useModulePermissions('hr');
   const [modal,setModal]=useState<null|{mode:'create'}|{mode:'edit';item:Contract}>(null);
   const [del,setDel]=useState<Contract|null>(null);
   return (<div>
-    <div className="flex justify-end mb-4"><button onClick={()=>setModal({mode:'create'})} className="bg-indigo-600 hover:bg-indigo-700 text-white text-sm py-2 px-4 rounded-md">+ Contrat</button></div>
+    <div className="flex justify-end mb-4">{canCreate&&<button onClick={()=>setModal({mode:'create'})} className="bg-indigo-600 hover:bg-indigo-700 text-white text-sm py-2 px-4 rounded-md">+ Contrat</button>}</div>
     <div className="overflow-x-auto"><table className="w-full text-sm">
       <thead className="bg-gray-50 border-b"><tr>
         <th className="p-3 text-left text-xs text-gray-600 uppercase">N°</th><th className="p-3 text-left text-xs text-gray-600 uppercase">Employé</th>
@@ -128,8 +131,8 @@ function ContratsTab({contracts = [],allEmployees,contractTypes,cnpsEmployeeRate
             </div>
           </td>
           <td className="p-3 text-center"><span className={'px-2 py-1 rounded-full text-xs font-semibold '+(c.status==='active'?'bg-green-100 text-green-800':'bg-gray-100 text-gray-700')}>{c.status}</span></td>
-          <td className="p-3 text-right"><button onClick={()=>setModal({mode:'edit',item:c})} className="text-blue-600 hover:underline text-xs mr-3">Modifier</button>
-          <button onClick={()=>setDel(c)} className="text-red-600 hover:underline text-xs">Supprimer</button></td>
+          <td className="p-3 text-right">{canEdit&&<button onClick={()=>setModal({mode:'edit',item:c})} className="text-blue-600 hover:underline text-xs mr-3">Modifier</button>}
+          {canDelete&&<button onClick={()=>setDel(c)} className="text-red-600 hover:underline text-xs">Supprimer</button>}</td>
         </tr>))}</tbody></table></div>
     {modal&&<ContractModal mode={modal.mode} item={modal.mode==='edit'?modal.item:undefined} allEmployees={allEmployees} contractTypes={contractTypes} cnpsEmployeeRate={cnpsEmployeeRate} onClose={()=>setModal(null)}/>}
     {del&&<ConfirmDelete label={'contrat '+del.employee.full_name} onClose={()=>setDel(null)} onConfirm={()=>router.delete(route('hr.contracts.destroy',del.id))}/>}
@@ -208,6 +211,7 @@ function ContractModal({mode,item,allEmployees,contractTypes,cnpsEmployeeRate,on
 
 /* ===== CONGÉS (workflow) ===== */
 function CongesTab({leaves = [],allEmployees,leaveBalances = []}:{leaves?:Leave[];allEmployees:any[];leaveBalances?:LeaveBalance[]}){
+  const {canCreate,canEdit,canDelete}=useModulePermissions('hr');
   const [modal,setModal]=useState(false);
   const [del,setDel]=useState<Leave|null>(null);
   return (<div>
@@ -229,7 +233,7 @@ function CongesTab({leaves = [],allEmployees,leaveBalances = []}:{leaves?:Leave[
             </td>
           </tr>))}</tbody></table></div>
     </div>}
-    <div className="flex justify-end mb-4"><button onClick={()=>setModal(true)} className="bg-indigo-600 hover:bg-indigo-700 text-white text-sm py-2 px-4 rounded-md">+ Demande de congé</button></div>
+    <div className="flex justify-end mb-4">{canCreate&&<button onClick={()=>setModal(true)} className="bg-indigo-600 hover:bg-indigo-700 text-white text-sm py-2 px-4 rounded-md">+ Demande de congé</button>}</div>
     <div className="overflow-x-auto"><table className="w-full text-sm">
       <thead className="bg-gray-50 border-b"><tr>
         <th className="p-3 text-left text-xs text-gray-600 uppercase">Employé</th><th className="p-3 text-left text-xs text-gray-600 uppercase">Type</th>
@@ -243,11 +247,11 @@ function CongesTab({leaves = [],allEmployees,leaveBalances = []}:{leaves?:Leave[
           <td className="p-3 text-center">{l.days_count}</td>
           <td className="p-3 text-center"><span className={'px-2 py-1 rounded-full text-xs font-semibold '+(l.status==='approved'?'bg-green-100 text-green-800':l.status==='rejected'?'bg-red-100 text-red-800':'bg-yellow-100 text-yellow-800')}>{l.status==='approved'?'Approuvé':l.status==='rejected'?'Rejeté':'En attente'}</span></td>
           <td className="p-3 text-right">
-            {l.status==='pending'&&<>
+            {canEdit&&l.status==='pending'&&<>
               <button onClick={()=>router.post(route('hr.leaves.approve',l.id))} className="text-green-600 hover:underline text-xs mr-2">Valider</button>
               <button onClick={()=>router.post(route('hr.leaves.reject',l.id))} className="text-red-600 hover:underline text-xs mr-2">Refuser</button>
             </>}
-            <button onClick={()=>setDel(l)} className="text-red-600 hover:underline text-xs">Supprimer</button>
+            {canDelete&&<button onClick={()=>setDel(l)} className="text-red-600 hover:underline text-xs">Supprimer</button>}
           </td></tr>))}</tbody></table></div>
     {modal&&<LeaveModal allEmployees={allEmployees} onClose={()=>setModal(false)}/>}
     {del&&<ConfirmDelete label={'congé '+del.employee.full_name} onClose={()=>setDel(null)} onConfirm={()=>router.delete(route('hr.leaves.destroy',del.id))}/>}
@@ -279,6 +283,7 @@ function LeaveModal({allEmployees,onClose}:{allEmployees:any[];onClose:()=>void}
 
 /* ===== DOCUMENTS (upload) ===== */
 function DocumentsTab({documents = [],allEmployees}:{documents?:Doc[];allEmployees:any[]}){
+  const {canCreate,canDelete}=useModulePermissions('hr');
   const [modal,setModal]=useState(false);
   const [del,setDel]=useState<Doc|null>(null);
   const [search,setSearch]=useState('');
@@ -334,7 +339,7 @@ function DocumentsTab({documents = [],allEmployees}:{documents?:Doc[];allEmploye
             {documentTypes.map(type=><option key={type} value={type}>{type}</option>)}
           </select>
         </label>
-        <button
+        {canCreate&&<button
           type="button"
           onClick={()=>setModal(true)}
           disabled={!canAddDocument}
@@ -343,7 +348,7 @@ function DocumentsTab({documents = [],allEmployees}:{documents?:Doc[];allEmploye
         >
           <Plus aria-hidden="true" className="h-4 w-4"/>
           Ajouter un document
-        </button>
+        </button>}
       </div>}
     </div>
 
@@ -358,7 +363,7 @@ function DocumentsTab({documents = [],allEmployees}:{documents?:Doc[];allEmploye
             ? 'Ajoutez une pièce administrative pour la retrouver ici et suivre sa date d’expiration.'
             : 'Ajoutez d’abord un employé actif pour pouvoir lui associer un document.'}
         </p>
-        {canAddDocument&&<button
+        {canAddDocument&&canCreate&&<button
           type="button"
           onClick={()=>setModal(true)}
           className="mt-5 inline-flex items-center gap-2 rounded-lg bg-[#1a3a6a] px-5 py-2.5 text-sm font-semibold text-white shadow-sm transition hover:bg-[#142d52] focus:outline-none focus:ring-2 focus:ring-blue-300 focus:ring-offset-2"
@@ -423,10 +428,10 @@ function DocumentsTab({documents = [],allEmployees}:{documents?:Doc[];allEmploye
                     ):<span className="text-sm text-slate-400">Aucun fichier</span>}
                   </td>
                   <td className="px-5 py-4 text-right">
-                    <button type="button" onClick={()=>setDel(document)} aria-label={`Supprimer ${document.name}`} className="inline-flex items-center gap-2 rounded-lg px-3 py-2 text-sm font-semibold text-rose-700 transition hover:bg-rose-50 focus:outline-none focus:ring-2 focus:ring-rose-300">
+                    {canDelete&&<button type="button" onClick={()=>setDel(document)} aria-label={`Supprimer ${document.name}`} className="inline-flex items-center gap-2 rounded-lg px-3 py-2 text-sm font-semibold text-rose-700 transition hover:bg-rose-50 focus:outline-none focus:ring-2 focus:ring-rose-300">
                       <Trash2 aria-hidden="true" className="h-4 w-4"/>
                       Supprimer
-                    </button>
+                    </button>}
                   </td>
                 </tr>
               ))}
@@ -471,10 +476,11 @@ function DocumentModal({allEmployees,onClose}:{allEmployees:any[];onClose:()=>vo
 
 /* ===== RÉFÉRENTIELS (identiques à avant) ===== */
 function DepartementsTab({data}:{data:Department[]}){
+  const {canCreate,canEdit,canDelete}=useModulePermissions('hr');
   const [modal,setModal]=useState<null|{mode:'create'}|{mode:'edit';item:Department}>(null);
   const [del,setDel]=useState<Department|null>(null);
   return (<div>
-    <div className="flex justify-end mb-4"><button onClick={()=>setModal({mode:'create'})} className="bg-indigo-600 hover:bg-indigo-700 text-white text-sm py-2 px-4 rounded-md">+ Ajouter</button></div>
+    <div className="flex justify-end mb-4">{canCreate&&<button onClick={()=>setModal({mode:'create'})} className="bg-indigo-600 hover:bg-indigo-700 text-white text-sm py-2 px-4 rounded-md">+ Ajouter</button>}</div>
     <table className="w-full text-sm"><thead className="bg-gray-50 border-b"><tr>
       <th className="p-3 text-left text-xs text-gray-600 uppercase">Code</th><th className="p-3 text-left text-xs text-gray-600 uppercase">Nom</th>
       <th className="p-3 text-center text-xs text-gray-600 uppercase">Postes</th><th className="p-3 text-center text-xs text-gray-600 uppercase">Employés</th>
@@ -482,18 +488,19 @@ function DepartementsTab({data}:{data:Department[]}){
       <tbody className="divide-y">{data.map(d=>(<tr key={d.id} className="hover:bg-gray-50">
         <td className="p-3 font-mono text-xs">{d.code}</td><td className="p-3 font-medium">{d.name}</td>
         <td className="p-3 text-center">{d.positions_count}</td><td className="p-3 text-center">{d.employees_count}</td>
-        <td className="p-3 text-right"><button onClick={()=>setModal({mode:'edit',item:d})} className="text-blue-600 hover:underline text-xs mr-3">Modifier</button>
-        <button onClick={()=>setDel(d)} className="text-red-600 hover:underline text-xs">Supprimer</button></td></tr>))}</tbody></table>
+        <td className="p-3 text-right">{canEdit&&<button onClick={()=>setModal({mode:'edit',item:d})} className="text-blue-600 hover:underline text-xs mr-3">Modifier</button>}
+        {canDelete&&<button onClick={()=>setDel(d)} className="text-red-600 hover:underline text-xs">Supprimer</button>}</td></tr>))}</tbody></table>
     {modal&&<DeptModal mode={modal.mode} item={modal.mode==='edit'?modal.item:undefined} onClose={()=>setModal(null)}/>}
     {del&&<ConfirmDelete label={del.name} onClose={()=>setDel(null)} onConfirm={()=>router.delete(route('hr.referentials.departments.destroy',del.id))}/>}
   </div>);
 }
 function PostesTab({data,allDepartments}:{data:Position[];allDepartments:any[]}){
+  const {canCreate,canEdit,canDelete}=useModulePermissions('hr');
   const [modal,setModal]=useState<null|{mode:'create'}|{mode:'edit';item:Position}>(null);
   const [del,setDel]=useState<Position|null>(null);
   const [expanded,setExpanded]=useState<number|null>(null);
   return (<div>
-    <div className="flex justify-end mb-4"><button onClick={()=>setModal({mode:'create'})} className="bg-indigo-600 hover:bg-indigo-700 text-white text-sm py-2 px-4 rounded-md">+ Ajouter</button></div>
+    <div className="flex justify-end mb-4">{canCreate&&<button onClick={()=>setModal({mode:'create'})} className="bg-indigo-600 hover:bg-indigo-700 text-white text-sm py-2 px-4 rounded-md">+ Ajouter</button>}</div>
     <table className="w-full text-sm"><thead className="bg-gray-50 border-b"><tr>
       <th className="p-3 text-left text-xs text-gray-600 uppercase">Code</th><th className="p-3 text-left text-xs text-gray-600 uppercase">Nom</th>
       <th className="p-3 text-left text-xs text-gray-600 uppercase">Département</th><th className="p-3 text-center text-xs text-gray-600 uppercase">Employés</th>
@@ -507,8 +514,8 @@ function PostesTab({data,allDepartments}:{data:Position[];allDepartments:any[]})
               {p.employees_count} {p.employees_count>0&&(expanded===p.id?'▲':'▼')}
             </button>
           </td>
-          <td className="p-3 text-right"><button onClick={()=>setModal({mode:'edit',item:p})} className="text-blue-600 hover:underline text-xs mr-3">Modifier</button>
-          <button onClick={()=>setDel(p)} className="text-red-600 hover:underline text-xs">Supprimer</button></td></tr>
+          <td className="p-3 text-right">{canEdit&&<button onClick={()=>setModal({mode:'edit',item:p})} className="text-blue-600 hover:underline text-xs mr-3">Modifier</button>}
+          {canDelete&&<button onClick={()=>setDel(p)} className="text-red-600 hover:underline text-xs">Supprimer</button>}</td></tr>
         {expanded===p.id&&p.employees_count>0&&(<tr key={p.id+'-detail'} className="bg-gray-50">
           <td colSpan={5} className="p-3">
             <ul className="flex flex-wrap gap-x-6 gap-y-1">
@@ -524,17 +531,18 @@ function PostesTab({data,allDepartments}:{data:Position[];allDepartments:any[]})
   </div>);
 }
 function TypesTab({data}:{data:ContractType[]}){
+  const {canCreate,canEdit,canDelete}=useModulePermissions('hr');
   const [modal,setModal]=useState<null|{mode:'create'}|{mode:'edit';item:ContractType}>(null);
   const [del,setDel]=useState<ContractType|null>(null);
   return (<div>
-    <div className="flex justify-end mb-4"><button onClick={()=>setModal({mode:'create'})} className="bg-indigo-600 hover:bg-indigo-700 text-white text-sm py-2 px-4 rounded-md">+ Ajouter</button></div>
+    <div className="flex justify-end mb-4">{canCreate&&<button onClick={()=>setModal({mode:'create'})} className="bg-indigo-600 hover:bg-indigo-700 text-white text-sm py-2 px-4 rounded-md">+ Ajouter</button>}</div>
     <table className="w-full text-sm"><thead className="bg-gray-50 border-b"><tr>
       <th className="p-3 text-left text-xs text-gray-600 uppercase">Code</th><th className="p-3 text-left text-xs text-gray-600 uppercase">Nom</th>
       <th className="p-3 text-right text-xs text-gray-600 uppercase">Actions</th></tr></thead>
       <tbody className="divide-y">{data.map(c=>(<tr key={c.id} className="hover:bg-gray-50">
         <td className="p-3 font-mono text-xs">{c.code}</td><td className="p-3 font-medium">{c.name}</td>
-        <td className="p-3 text-right"><button onClick={()=>setModal({mode:'edit',item:c})} className="text-blue-600 hover:underline text-xs mr-3">Modifier</button>
-        <button onClick={()=>setDel(c)} className="text-red-600 hover:underline text-xs">Supprimer</button></td></tr>))}</tbody></table>
+        <td className="p-3 text-right">{canEdit&&<button onClick={()=>setModal({mode:'edit',item:c})} className="text-blue-600 hover:underline text-xs mr-3">Modifier</button>}
+        {canDelete&&<button onClick={()=>setDel(c)} className="text-red-600 hover:underline text-xs">Supprimer</button>}</td></tr>))}</tbody></table>
     {modal&&<TypeModal mode={modal.mode} item={modal.mode==='edit'?modal.item:undefined} onClose={()=>setModal(null)}/>}
     {del&&<ConfirmDelete label={del.name} onClose={()=>setDel(null)} onConfirm={()=>router.delete(route('hr.referentials.contract-types.destroy',del.id))}/>}
   </div>);

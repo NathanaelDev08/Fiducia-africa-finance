@@ -6,6 +6,7 @@ import Tabs from '@/Components/Tabs';
 import { FileText, BookOpen, Notebook, Scale, List, Pencil, Trash2, Plus } from 'lucide-react';
 import ViewSwitcher, { ViewMode } from '@/Components/ViewSwitcher';
 import KanbanBoard from '@/Components/KanbanBoard';
+import useModulePermissions from '@/Components/useModulePermissions';
 
 interface Journal { id: number; code: string; name: string; type: string; is_active: boolean; }
 
@@ -84,6 +85,7 @@ function JournalModal({ journal, onClose }: { journal: Journal | null; onClose: 
 }
 
 export default function Journaux({ journals, activeTab }: PageProps<{ journals: Journal[], activeTab: string }>) {
+    const { canCreate, canEdit, canDelete } = useModulePermissions('accounting');
     const [view, setView] = useState<ViewMode>('list');
     const [modalJournal, setModalJournal] = useState<Journal | null | undefined>(undefined);
 
@@ -109,9 +111,9 @@ export default function Journaux({ journals, activeTab }: PageProps<{ journals: 
                     <h1 className="text-2xl font-bold text-gray-900 dark:text-gray-100">Journaux Comptables</h1>
                     <div className="flex items-center gap-3">
                         <ViewSwitcher value={view} onChange={setView} />
-                        <button onClick={() => setModalJournal(null)} className="inline-flex items-center gap-1.5 bg-brand-navy hover:opacity-90 text-white text-sm font-medium px-4 py-2 rounded-lg">
+                        {canCreate && <button onClick={() => setModalJournal(null)} className="inline-flex items-center gap-1.5 bg-brand-navy hover:opacity-90 text-white text-sm font-medium px-4 py-2 rounded-lg">
                             <Plus className="h-4 w-4" /> Nouveau journal
-                        </button>
+                        </button>}
                     </div>
                 </div>
                 <Tabs tabs={tabs} />
@@ -143,8 +145,8 @@ export default function Journaux({ journals, activeTab }: PageProps<{ journals: 
                                         </td>
                                         <td className="px-6 py-4 whitespace-nowrap text-right">
                                             <div className="flex items-center justify-end gap-3">
-                                                <button onClick={() => setModalJournal(journal)} title="Modifier" className="text-gray-400 hover:text-brand-navy"><Pencil className="h-4 w-4" /></button>
-                                                <button onClick={() => deleteJournal(journal)} title="Supprimer" className="text-gray-400 hover:text-red-600"><Trash2 className="h-4 w-4" /></button>
+                                                {canEdit && <button onClick={() => setModalJournal(journal)} title="Modifier" className="text-gray-400 hover:text-brand-navy"><Pencil className="h-4 w-4" /></button>}
+                                                {canDelete && <button onClick={() => deleteJournal(journal)} title="Supprimer" className="text-gray-400 hover:text-red-600"><Trash2 className="h-4 w-4" /></button>}
                                             </div>
                                         </td>
                                     </tr>
@@ -169,8 +171,8 @@ export default function Journaux({ journals, activeTab }: PageProps<{ journals: 
                             <div className="font-medium text-gray-900 dark:text-gray-100">{journal.name}</div>
                             <div className="mt-1 text-xs text-gray-500 dark:text-gray-300">{journal.type}</div>
                             <div className="mt-3 flex gap-3 border-t border-gray-100 dark:border-gray-700 pt-2 text-xs">
-                                <button onClick={() => setModalJournal(journal)} className="text-brand-navy hover:underline">Modifier</button>
-                                <button onClick={() => deleteJournal(journal)} className="text-red-600 hover:underline">Supprimer</button>
+                                {canEdit && <button onClick={() => setModalJournal(journal)} className="text-brand-navy hover:underline">Modifier</button>}
+                                {canDelete && <button onClick={() => deleteJournal(journal)} className="text-red-600 hover:underline">Supprimer</button>}
                             </div>
                         </div>
                     )}

@@ -3,17 +3,20 @@ import { Head, router } from '@inertiajs/react';
 import { useState } from 'react';
 import ViewSwitcher, { ViewMode } from '@/Components/ViewSwitcher';
 import KanbanBoard from '@/Components/KanbanBoard';
+import useModulePermissions from '@/Components/useModulePermissions';
 
-interface CashRegister { id:number; period_start:string; period_end:string; opening_balance:number; closing_balance:number; status:string; transactions_count:number; }
+interface CashRegister { id:number; period_start:string; period_end:string; opening_balance:number; closing_balance:number; expected_closing_balance?:number; reconciliation_difference?:number; status:string; transactions_count:number; }
 interface CashTransaction { id:number; transaction_date:string; reference:string|null; description:string|null; type:'in'|'out'; amount:number; }
 interface Props { cashRegisters:CashRegister[]; selectedCash:CashRegister|null; cashTransactions:CashTransaction[]; }
 const formatMoney=(v:number)=>(v||0).toLocaleString('fr-FR')+' FCFA';
 
 export default function Index(p: Readonly<Props>) {
+  const { canCreate, canEdit, canDelete } = useModulePermissions('cash');
   const [selectedId, setSelectedId] = useState<number | null>(p.selectedCash?.id ?? (p.cashRegisters[0]?.id ?? null));
   const [registerModal, setRegisterModal] = useState(false);
   const [transactionModal, setTransactionModal] = useState(false);
   const [importing, setImporting] = useState(false);
+  const [closeModal, setCloseModal] = useState(false);
   const [file, setFile] = useState<File|null>(null);
   const [view, setView] = useState<ViewMode>('list');
   const selectedRegister = p.cashRegisters.find((r) => r.id === selectedId) ?? null;
@@ -56,9 +59,10 @@ export default function Index(p: Readonly<Props>) {
 
 
           <div className="flex flex-wrap gap-3 mb-6">
-            <button type="button" onClick={() => setRegisterModal(true)} className="px-4 py-2 text-sm text-white bg-indigo-600 rounded-md hover:bg-indigo-700">+ Session de caisse</button>
-            <button type="button" onClick={() => setTransactionModal(true)} disabled={!selectedId} className="px-4 py-2 text-sm text-white bg-green-600 rounded-md hover:bg-green-700 disabled:opacity-50">+ Transaction</button>
-            <button type="button" onClick={() => setImporting(true)} disabled={!selectedId} className="px-4 py-2 text-sm text-white bg-yellow-600 rounded-md hover:bg-yellow-700 disabled:opacity-50">Importer</button>
+            {canCreate && <button type="button" onClick={() => setRegisterModal(true)} className="px-4 py-2 text-sm text-white bg-indigo-600 rounded-md hover:bg-indigo-700">+ Session de caisse</button>}
+            {canCreate && <button type="button" onClick={() => setTransactionModal(true)} disabled={!selectedId} className="px-4 py-2 text-sm text-white bg-green-600 rounded-md hover:bg-green-700 disabled:opacity-50">+ Transaction</button>}
+            {canCreate && canEdit && <button type="button" onClick={() => setImporting(true)} disabled={!selectedId} className="px-4 py-2 text-sm text-white bg-yellow-600 rounded-md hover:bg-yellow-700 disabled:opacity-50">Importer</button>}
+            {canEdit && selectedRegister && selectedRegister.status !== 'closed' && <button type="button" onClick={() => setCloseModal(true)} className="px-4 py-2 text-sm text-white bg-rose-600 rounded-md hover:bg-rose-700">Clôturer</button>}
             <a href={exportUrl} className={`px-4 py-2 text-sm text-white rounded-md ${selectedId ? 'bg-gray-800 hover:bg-gray-900' : 'bg-gray-400 cursor-not-allowed'}`}>
               Exporter CSV
             </a>
@@ -88,6 +92,7 @@ export default function Index(p: Readonly<Props>) {
                   <div>Solde ouverture : {formatMoney(selectedRegister.opening_balance)}</div>
                   <div>Solde clôture : {formatMoney(selectedRegister.closing_balance)}</div>
                   <div>Statut : {selectedRegister.status === 'closed' ? 'Fermée' : 'Brouillon'}</div>
+                  {selectedRegister.reconciliation_difference !== undefined && selectedRegister.reconciliation_difference !== null && <div className={selectedRegister.reconciliation_difference === 0 ? 'text-green-700' : 'text-red-700'}>Écart : {formatMoney(selectedRegister.reconciliation_difference)}</div>}
                 </div>
               )}
             </div>
@@ -121,7 +126,7 @@ export default function Index(p: Readonly<Props>) {
                     <td className="p-2 text-xs">{tx.description || '—'}</td>
                     <td className="p-2 text-right text-xs capitalize">{tx.type === 'in' ? 'Entrée' : 'Sortie'}</td>
                     <td className="p-2 font-mono text-right">{formatMoney(tx.amount)}</td>
-                    <td className="p-2 text-right"><button type="button" onClick={() => router.delete(route('treasury.cash.transactions.destroy', tx.id))} className="text-xs text-red-600 hover:underline">Supprimer</button></td>
+                    <td className="p-2 text-right">{canDelete && <button type="button" onClick={() => router.delete(route('treasury.cash.transactions.destroy', tx.id))} className="text-xs text-red-600 hover:underline">Supprimer</button>}</td>
                   </tr>
                 ))}
               </tbody>
@@ -151,7 +156,7 @@ export default function Index(p: Readonly<Props>) {
                   <div className="mt-1 text-sm text-gray-700">{tx.description || '—'}</div>
                   <div className="mt-2 font-mono text-sm font-semibold">{formatMoney(tx.amount)}</div>
                   <div className="mt-3 flex border-t border-gray-100 pt-2 text-xs">
-                    <button type="button" onClick={() => router.delete(route('treasury.cash.transactions.destroy', tx.id))} className="text-red-600 hover:underline">Supprimer</button>
+                    {canDelete && <button type="button" onClick={() => router.delete(route('treasury.cash.transactions.destroy', tx.id))} className="text-red-600 hover:underline">Supprimer</button>}
                   </div>
                 </div>
               )}
@@ -163,6 +168,7 @@ export default function Index(p: Readonly<Props>) {
 
           {registerModal && <CashRegisterModal onClose={() => setRegisterModal(false)} onSuccess={handleRegisterCreated} />}
           {transactionModal && selectedRegister && <CashTransactionModal registerId={selectedRegister.id} onClose={() => setTransactionModal(false)} onSuccess={handleTransactionCreated} />}
+          {closeModal && selectedRegister && <CashCloseModal registerId={selectedRegister.id} openingBalance={selectedRegister.opening_balance} onClose={() => setCloseModal(false)} onSuccess={() => { setCloseModal(false); router.reload(); }} />}
           {importing && selectedRegister && (
             <CashImportModal registerId={selectedRegister.id} onClose={() => setImporting(false)} onSuccess={handleImportSubmitSuccess} file={file} setFile={setFile} />
           )}
@@ -268,6 +274,24 @@ function CashTransactionModal({ registerId, onClose, onSuccess }: Readonly<{ reg
           <label htmlFor="cash-description" className="block mb-1 text-sm font-medium text-gray-700">Description</label>
           <input id="cash-description" value={description} onChange={(e) => setDescription(e.target.value)} className="w-full text-sm border-gray-300 rounded-md" />
         </div>
+        <ModalFooter onClose={onClose} />
+      </form>
+    </ModalShell>
+  );
+}
+
+function CashCloseModal({ registerId, openingBalance, onClose, onSuccess }: Readonly<{ registerId:number; openingBalance:number; onClose:()=>void; onSuccess:()=>void }>) {
+  const [closing, setClosing] = useState(openingBalance);
+  const submit = (e: React.FormEvent) => {
+    e.preventDefault();
+    router.post(route('treasury.cash.registers.close', registerId), { closing_balance: closing }, { onSuccess });
+  };
+  return (
+    <ModalShell title="Clôturer la session de caisse" onClose={onClose}>
+      <form onSubmit={submit} className="space-y-3">
+        <p className="text-sm text-gray-600">Saisissez le solde physique. La clôture sera bloquée si le solde ne correspond pas aux mouvements enregistrés.</p>
+        <label htmlFor="cash-close-balance" className="block text-sm font-medium text-gray-700">Solde physique *</label>
+        <input id="cash-close-balance" type="number" step="0.01" value={closing} onChange={(e) => setClosing(+e.target.value)} className="w-full text-sm border-gray-300 rounded-md" required />
         <ModalFooter onClose={onClose} />
       </form>
     </ModalShell>

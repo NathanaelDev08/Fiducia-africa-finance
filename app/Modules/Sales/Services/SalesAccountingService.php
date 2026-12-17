@@ -10,6 +10,8 @@ use App\Modules\Accounting\Models\JournalItem;
 use App\Modules\Sales\Models\Client;
 use App\Modules\Sales\Models\CustomerPayment;
 use App\Modules\Sales\Models\SalesInvoice;
+use App\Support\ModuleIntegrationService;
+use Illuminate\Support\Facades\DB;
 
 class SalesAccountingService
 {
@@ -21,8 +23,12 @@ class SalesAccountingService
      */
     public function postInvoice(SalesInvoice $invoice): JournalEntry
     {
-        if ($invoice->accounting_entry_id) throw new \Exception('Facture déjà comptabilisée.');
-        $company = $invoice->company;
+        return DB::transaction(function () use ($invoice): JournalEntry {
+            $invoice = SalesInvoice::query()->lockForUpdate()->findOrFail($invoice->id);
+            if ($invoice->accounting_entry_id) throw new \Exception('Facture déjà comptabilisée.');
+            if ($invoice->status === 'cancelled') throw new \Exception('Une facture annulée ne peut pas être comptabilisée.');
+
+            $company = $invoice->company;
 
         $journal = Journal::firstOrCreate(
             ['company_id' => $company->id, 'code' => 'VTES'],
@@ -60,9 +66,16 @@ class SalesAccountingService
         JournalItem::create(['journal_entry_id' => $entry->id, 'account_id' => $clientAccount->id,
             'debit' => $invoice->total_ttc, 'credit' => 0, 'description' => $invoice->client->name]);
 
-        $entry->validateAndPost();
-        $invoice->update(['accounting_entry_id' => $entry->id, 'status' => 'validated']);
-        return $entry;
+            $entry->validateAndPost();
+            app(ModuleIntegrationService::class)->issueSalesInvoice($invoice);
+            $invoice->update([
+                'accounting_entry_id' => $entry->id,
+                'status' => 'validated',
+                'approval_status' => 'posted',
+                'validated_at' => $invoice->validated_at ?? now(),
+            ]);
+            return $entry;
+        });
     }
 
     /**
@@ -72,8 +85,10 @@ class SalesAccountingService
      */
     public function postPayment(CustomerPayment $payment): JournalEntry
     {
-        if ($payment->accounting_entry_id) throw new \Exception('Encaissement déjà comptabilisé.');
-        $company = $payment->company;
+        return DB::transaction(function () use ($payment): JournalEntry {
+            $payment = CustomerPayment::query()->lockForUpdate()->findOrFail($payment->id);
+            if ($payment->accounting_entry_id) throw new \Exception('Encaissement déjà comptabilisé.');
+            $company = $payment->company;
 
         $journal = Journal::firstOrCreate(
             ['company_id' => $company->id, 'code' => 'BQ'],
@@ -100,8 +115,9 @@ class SalesAccountingService
         JournalItem::create(['journal_entry_id' => $entry->id, 'account_id' => $clientAccount->id,
             'debit' => 0, 'credit' => $payment->amount, 'description' => $payment->client->name]);
 
-        $entry->validateAndPost();
-        $payment->update(['accounting_entry_id' => $entry->id]);
+            $entry->validateAndPost();
+            app(ModuleIntegrationService::class)->recordCustomerCashPayment($payment);
+            $payment->update(['accounting_entry_id' => $entry->id]);
 
         if ($payment->sales_invoice_id) {
             $invoice = $payment->salesInvoice;
@@ -109,7 +125,8 @@ class SalesAccountingService
             $invoice->update(['amount_paid' => $totalPaid,
                 'status' => $totalPaid >= (float) $invoice->total_ttc ? 'paid' : 'validated']);
         }
-        return $entry;
+            return $entry;
+        });
     }
 
     private function getOrCreateClientAccount(Company $company, Client $client): Account

@@ -4,6 +4,7 @@ namespace App\Modules\Settings\Http\Controllers;
 
 use App\Http\Controllers\Controller;
 use App\Models\Company;
+use App\Models\CustomFieldDefinition;
 use App\Models\Setting;
 use App\Models\SupportAccessRequest;
 use App\Modules\Tax\Services\CompanyTaxProfileService;
@@ -11,6 +12,7 @@ use App\Modules\Tax\Services\TaxRegimeService;
 use App\Modules\Payroll\Services\PayrollRulesService;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Schema;
 use Illuminate\Validation\Rule;
 use Inertia\Inertia;
 
@@ -44,6 +46,7 @@ class SettingsController extends Controller
 
         if ($canManageUsers && ! $request->user()->is_support_account) {
             $menu[] = ['key' => 'user-management', 'label' => 'Gestion utilisateurs', 'description' => 'Comptes et modules'];
+            $menu[] = ['key' => 'custom-fields', 'label' => 'Champs personnalisés', 'description' => 'Personnaliser les fiches clients et fournisseurs'];
             $menu[] = ['key' => 'support', 'label' => 'Assistance à distance', 'description' => 'Demandes d’accès temporaires'];
         }
 
@@ -118,6 +121,23 @@ class SettingsController extends Controller
             $data['settings'] = Setting::where('company_id', $company->id)
                 ->get()
                 ->keyBy('key');
+
+            $data['dashboardPreferences'] = ['home_view' => 'dashboard'];
+            if (Schema::hasTable('dashboard_preferences')) {
+                $storedPreferences = DB::table('dashboard_preferences')
+                    ->where('user_id', $request->user()->id)
+                    ->where('company_id', $company->id)
+                    ->value('preferences');
+                $preferences = is_string($storedPreferences)
+                    ? json_decode($storedPreferences, true)
+                    : $storedPreferences;
+                if (is_array($preferences)) {
+                    $data['dashboardPreferences'] = array_merge(
+                        $data['dashboardPreferences'],
+                        $preferences
+                    );
+                }
+            }
         }
 
         if ($tab === 'user-management') {
@@ -137,6 +157,14 @@ class SettingsController extends Controller
                     'users.created_at',
                 ]);
             $data['modules'] = \App\Models\SystemModule::where('is_active', true)->orderBy('display_order')->get();
+        }
+
+        if ($tab === 'custom-fields') {
+            abort_unless($canManageUsers && ! $request->user()->is_support_account, 403, 'Action réservée à l’administrateur de cette entreprise.');
+            $data['customFields'] = CustomFieldDefinition::where('company_id', $company->id)
+                ->orderBy('entity_type')
+                ->orderBy('id')
+                ->get();
         }
 
         if ($tab === 'support') {

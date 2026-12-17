@@ -20,6 +20,34 @@ const fdate = (d: string | null) => {
     try { return new Date(d).toLocaleDateString('fr-FR'); } catch (e) { return String(d); }
 };
 
+function exportSelectedDocuments(rows: Doc[]) {
+    const escapeCsv = (value: string | number | null) => {
+        const text = String(value ?? '');
+        const safeText = /^[=+\-@]/.test(text) ? `'${text}` : text;
+        return `"${safeText.replaceAll('"', '""')}"`;
+    };
+    const values = [
+        ['Type', 'Référence', 'Date', 'Tiers', 'Montant TTC', 'Statut'],
+        ...rows.map((document) => [
+            document.label,
+            document.reference,
+            document.date,
+            document.party,
+            document.total,
+            document.status,
+        ]),
+    ];
+    const csv = values.map((row) => row.map(escapeCsv).join(';')).join('\r\n');
+    const url = URL.createObjectURL(new Blob(['\uFEFF', csv], { type: 'text/csv;charset=utf-8' }));
+    const link = document.createElement('a');
+    link.href = url;
+    link.download = 'documents-selection.csv';
+    document.body.appendChild(link);
+    link.click();
+    link.remove();
+    window.setTimeout(() => URL.revokeObjectURL(url), 0);
+}
+
 const STATUS: Record<string, { label: string; cls: string }> = {
     paid: { label: 'Payée', cls: 'bg-green-100 text-green-800' },
     pending: { label: 'En attente', cls: 'bg-amber-100 text-amber-800' },
@@ -104,6 +132,7 @@ export default function Index({ documents, company }: Props) {
                         initialPerPage={25}
                         defaultSort={{ key: 'date', dir: 'desc' }}
                         rowKey={(d) => d.type + '-' + d.id}
+                        bulkActions={[{ label: 'Exporter la sélection (CSV)', onClick: exportSelectedDocuments }]}
                     />
                 </div>
             </div>

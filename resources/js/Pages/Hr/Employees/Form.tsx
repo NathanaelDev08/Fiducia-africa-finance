@@ -1,10 +1,12 @@
 import ErpLayout from '@/Layouts/ErpLayout';
+import CustomFieldsEditor, { type CustomFieldDefinition } from '@/Components/CustomFieldsEditor';
 import { Head, Link, router, usePage } from '@inertiajs/react';
 import { useState } from 'react';
+import useModulePermissions from '@/Components/useModulePermissions';
 
 interface Dept { id:number; name:string; }
 interface Pos { id:number; name:string; department_id:number|null; }
-interface Props { employee:any|null; departments:Dept[]; positions:Pos[]; contractTypes:any[]; }
+interface Props { employee:any|null; departments:Dept[]; positions:Pos[]; contractTypes:any[]; customFieldDefinitions:CustomFieldDefinition[]; }
 
 const emptyForm = {
   first_name:'', last_name:'', sex:'', birth_date:'', birth_place:'', nationality:'',
@@ -14,8 +16,10 @@ const emptyForm = {
   mobile_money:'', status:'active',
 };
 
-export default function Form({employee,departments,positions}:Props){
+export default function Form({employee,departments,positions,customFieldDefinitions}:Props){
   const isEdit = !!employee;
+  const {canCreate,canEdit} = useModulePermissions('hr');
+  const canSave = isEdit ? canEdit : canCreate;
   const [form,setForm]=useState<any>(isEdit ? {
     first_name:employee.first_name||'', last_name:employee.last_name||'', sex:employee.sex||'',
     birth_date:employee.birth_date||'', birth_place:employee.birth_place||'', nationality:employee.nationality||'',
@@ -26,13 +30,24 @@ export default function Form({employee,departments,positions}:Props){
     bank_name:employee.bank_name||'', bank_account:employee.bank_account||'', mobile_money:employee.mobile_money||'', status:employee.status||'active',
   } : emptyForm);
   const [errors,setErrors]=useState<any>({});
+  const [customFields,setCustomFields]=useState<Record<string,string|number|boolean|null>>(
+    Object.fromEntries(customFieldDefinitions.map((definition) => [
+      definition.field_key,
+      employee?.custom_fields?.[definition.field_key] ?? (definition.type === 'boolean' ? false : ''),
+    ]))
+  );
   const [processing,setProcessing]=useState(false);
   const set=(k:string,v:any)=>setForm((f:any)=>({...f,[k]:v}));
+  const setCustomField=(key:string,value:string|number|boolean)=>setCustomFields((fields)=>({...fields,[key]:value}));
   const deptPositions = positions.filter(p=>!form.department_id || p.department_id===+form.department_id);
+
+  if (!canSave) {
+    return <ErpLayout><Head title={isEdit?'Modifier employé':'Nouvel employé'}/><div className="mx-auto max-w-3xl p-6 text-sm text-gray-600">Vous n’avez pas l’autorisation nécessaire pour {isEdit ? 'modifier' : 'créer'} un employé.</div></ErpLayout>;
+  }
 
   const submit=(e:React.FormEvent)=>{
     e.preventDefault(); setProcessing(true); setErrors({});
-    const payload={...form, department_id:form.department_id||null, position_id:form.position_id||null,
+    const payload={...form, custom_fields:customFields, department_id:form.department_id||null, position_id:form.position_id||null,
       seniority_date:form.seniority_date||null, birth_date:form.birth_date||null};
     const opts={ onError:(er:any)=>{setErrors(er);setProcessing(false);}, onFinish:()=>setProcessing(false) };
     if(isEdit) router.put(route('hr.employees.update',employee.id),payload,opts);
@@ -83,6 +98,10 @@ export default function Form({employee,departments,positions}:Props){
               <Field label="Poste" error={errors.position_id}><select value={form.position_id} onChange={e=>set('position_id',e.target.value)} className="w-full rounded-md border-gray-300 text-sm"><option value="">—</option>{deptPositions.map(p=><option key={p.id} value={p.id}>{p.name}</option>)}</select></Field>
             </div>
           </Section>
+
+          {customFieldDefinitions.length > 0 && <Section title="Champs personnalisés">
+            <CustomFieldsEditor definitions={customFieldDefinitions} values={customFields} errors={errors} onChange={setCustomField}/>
+          </Section>}
 
           {/* PAIEMENT */}
           <Section title=" Coordonnées de paiement">

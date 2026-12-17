@@ -11,6 +11,7 @@ class StockItem extends Model
     protected $fillable = [
         'company_id', 'code', 'name', 'category', 'unit',
         'quantity_on_hand', 'unit_cost', 'reorder_threshold', 'is_active',
+        'warehouse_id', 'lot_number', 'costing_method', 'barcode',
     ];
 
     protected $casts = [

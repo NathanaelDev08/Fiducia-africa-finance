@@ -5,6 +5,7 @@ import { AlertTriangle, Download, Eye, FilePlus2, FilePenLine, Pencil, Plus, Tra
 import ViewSwitcher, { ViewMode } from '@/Components/ViewSwitcher';
 import KanbanBoard from '@/Components/KanbanBoard';
 import TabBar from '@/Components/TabBar';
+import useModulePermissions from '@/Components/useModulePermissions';
 
 interface TaxRow { id: number; code: string; name: string; type: string; is_active: boolean; rate: number | null; effective_from: string | null; rates_count: number; }
 interface DeclarationRow {
@@ -92,6 +93,7 @@ const taxTypeColors: Record<string, string> = {
 };
 
 function TaxesTab({ taxes }: { taxes: TaxRow[] }) {
+    const { canCreate, canEdit, canDelete } = useModulePermissions('tax');
     const [modal, setModal] = useState<null | { mode: 'create' } | { mode: 'edit'; tax: TaxRow }>(null);
     const [rateModal, setRateModal] = useState<TaxRow | null>(null);
     const [view, setView] = useState<ViewMode>('list');
@@ -104,9 +106,9 @@ function TaxesTab({ taxes }: { taxes: TaxRow[] }) {
         <div>
             <div className="flex items-center justify-between mb-4">
                 <ViewSwitcher value={view} onChange={setView} />
-                <button onClick={() => setModal({ mode: 'create' })} className="bg-indigo-600 hover:bg-indigo-700 text-white text-sm py-2 px-4 rounded-md flex items-center gap-1">
+                {canCreate && <button onClick={() => setModal({ mode: 'create' })} className="bg-indigo-600 hover:bg-indigo-700 text-white text-sm py-2 px-4 rounded-md flex items-center gap-1">
                     <Plus className="h-4 w-4" /> Ajouter une taxe
-                </button>
+                </button>}
             </div>
             {view === 'list' ? (
                 <div className="overflow-x-auto">
@@ -133,9 +135,9 @@ function TaxesTab({ taxes }: { taxes: TaxRow[] }) {
                                     <td className="p-3">{t.effective_from || '—'}</td>
                                     <td className="p-3 text-center"><span className="text-xs text-gray-500">{t.rates_count} taux</span></td>
                                     <td className="p-3 text-right whitespace-nowrap">
-                                        <button onClick={() => setRateModal(t)} className="crud-action-button mr-3" title="Nouveau taux">+ Taux</button>
-                                        <button onClick={() => setModal({ mode: 'edit', tax: t })} className="text-indigo-600 hover:text-indigo-800 mr-3" title="Modifier"><Pencil className="h-4 w-4 inline" /></button>
-                                        <button onClick={() => remove(t)} className="text-red-600 hover:text-red-800" title="Supprimer"><Trash2 className="h-4 w-4 inline" /></button>
+                                        {canCreate && <button onClick={() => setRateModal(t)} className="crud-action-button mr-3" title="Nouveau taux">+ Taux</button>}
+                                        {canEdit && <button onClick={() => setModal({ mode: 'edit', tax: t })} className="text-indigo-600 hover:text-indigo-800 mr-3" title="Modifier"><Pencil className="h-4 w-4 inline" /></button>}
+                                        {canDelete && <button onClick={() => remove(t)} className="text-red-600 hover:text-red-800" title="Supprimer"><Trash2 className="h-4 w-4 inline" /></button>}
                                     </td>
                                 </tr>
                             ))}
@@ -167,9 +169,9 @@ function TaxesTab({ taxes }: { taxes: TaxRow[] }) {
                             </div>
                             <div className="text-xs text-gray-500 dark:text-gray-400">Date d'effet : {t.effective_from || '—'} · {t.rates_count} taux</div>
                             <div className="mt-3 flex gap-3 border-t border-gray-100 dark:border-gray-700 pt-2 text-xs">
-                                <button onClick={() => setRateModal(t)} className="crud-action-button">+ Taux</button>
-                                <button onClick={() => setModal({ mode: 'edit', tax: t })} className="text-indigo-600 hover:text-indigo-800 font-medium">Modifier</button>
-                                <button onClick={() => remove(t)} className="text-red-600 hover:text-red-800 font-medium">Supprimer</button>
+                                {canCreate && <button onClick={() => setRateModal(t)} className="crud-action-button">+ Taux</button>}
+                                {canEdit && <button onClick={() => setModal({ mode: 'edit', tax: t })} className="text-indigo-600 hover:text-indigo-800 font-medium">Modifier</button>}
+                                {canDelete && <button onClick={() => remove(t)} className="text-red-600 hover:text-red-800 font-medium">Supprimer</button>}
                             </div>
                         </div>
                     )}
@@ -274,6 +276,7 @@ function DeclarationsTab({ declarations, itsFormSections, taxProfile, taxNotice 
     taxProfile: TaxProfile;
     taxNotice: string;
 }) {
+    const { canCreate, canEdit } = useModulePermissions('tax');
     const [period, setPeriod] = useState(new Date().toISOString().slice(0, 7));
     const [year, setYear] = useState(new Date().getFullYear());
     const [confirmXofTurnover, setConfirmXofTurnover] = useState(false);
@@ -310,7 +313,7 @@ function DeclarationsTab({ declarations, itsFormSections, taxProfile, taxNotice 
 
     return (
         <div>
-            <form onSubmit={generate} className="mb-5 flex flex-wrap items-end gap-3 rounded-lg bg-gray-50 p-4 dark:bg-gray-700/50">
+            {canCreate && <form onSubmit={generate} className="mb-5 flex flex-wrap items-end gap-3 rounded-lg bg-gray-50 p-4 dark:bg-gray-700/50">
                 <Field label="Période à déclarer">
                     <input type="month" value={period} onChange={(e) => setPeriod(e.target.value)} className="rounded-md border-gray-300 text-sm dark:border-gray-600 dark:bg-gray-700 dark:text-gray-200" />
                 </Field>
@@ -318,7 +321,7 @@ function DeclarationsTab({ declarations, itsFormSections, taxProfile, taxNotice 
                     <FilePlus2 className="h-4 w-4" /> Générer les déclarations mensuelles
                 </button>
                 <p className="w-full text-xs text-gray-500">Calculs basés sur les ventes et la paie disponibles.</p>
-            </form>
+            </form>}
 
             <section className="mb-5 rounded-lg border border-amber-300 bg-amber-50 p-4 text-amber-950">
                 <div className="flex items-start gap-2">
@@ -338,14 +341,14 @@ function DeclarationsTab({ declarations, itsFormSections, taxProfile, taxNotice 
                                 Je confirme que le chiffre d'affaires du profil est converti en FCFA/XOF (devise comptable : {taxProfile.currency}).
                             </label>
                         )}
-                        <form onSubmit={generateRegimeDraft} className="mt-3 flex flex-wrap items-end gap-3">
+                        {canCreate && <form onSubmit={generateRegimeDraft} className="mt-3 flex flex-wrap items-end gap-3">
                             <Field label="Exercice fiscal">
                                 <input type="number" min="2000" max="2100" value={year} onChange={(event) => setYear(Number(event.target.value))} className="rounded-md border-amber-400 text-sm" />
                             </Field>
                             <button type="submit" disabled={taxProfile.currency !== 'XOF' && !confirmXofTurnover} className="rounded-md bg-amber-800 px-4 py-2 text-sm text-white hover:bg-amber-900 disabled:cursor-not-allowed disabled:opacity-50">
                                 Créer une fiche de préparation
                             </button>
-                        </form>
+                        </form>}
                     </div>
                 </div>
             </section>
@@ -398,9 +401,9 @@ function DeclarationsTab({ declarations, itsFormSections, taxProfile, taxNotice 
                                     <td className="whitespace-nowrap p-3 text-right">
                                         {(['ts', 'payroll', 'tax_on_salaries'].includes(d.type || '') || /its|salaire/i.test(d.tax_name)) && (
                                             <>
-                                                <button onClick={() => setItsModal(d)} className="mr-2 inline-flex items-center gap-1 text-xs font-medium text-indigo-600 hover:text-indigo-800">
+                                                {canEdit && <button onClick={() => setItsModal(d)} className="mr-2 inline-flex items-center gap-1 text-xs font-medium text-indigo-600 hover:text-indigo-800">
                                                     <FilePenLine className="h-3.5 w-3.5" /> Saisir ITS
-                                                </button>
+                                                </button>}
                                                 <a href={route('tax.declarations.its.view', d.id)} target="_blank" rel="noreferrer" className="mr-2 inline-flex items-center gap-1 text-xs font-medium text-indigo-600 hover:text-indigo-800">
                                                     <Eye className="h-3.5 w-3.5" /> Voir PDF
                                                 </a>
@@ -411,7 +414,7 @@ function DeclarationsTab({ declarations, itsFormSections, taxProfile, taxNotice 
                                         )}
                                         {d.type === 'regime_tax' && (
                                             <>
-                                                {d.status === 'pending' && (
+                                                {canEdit && d.status === 'pending' && (
                                                     <button onClick={() => setRegimeModal(d)} className="mr-2 inline-flex items-center gap-1 text-xs font-medium text-indigo-600 hover:text-indigo-800">
                                                         <Pencil className="h-3.5 w-3.5" /> Simuler / modifier
                                                     </button>
@@ -426,9 +429,9 @@ function DeclarationsTab({ declarations, itsFormSections, taxProfile, taxNotice 
                                                 ))}
                                             </>
                                         )}
-                                        {d.status === 'pending' && <button onClick={() => setStatus(d, 'filed')} className="mr-2 text-xs font-medium text-blue-600 hover:text-blue-800">Déposer</button>}
-                                        {d.status === 'filed' && <button onClick={() => setStatus(d, 'paid')} className="mr-2 text-xs font-medium text-green-600 hover:text-green-800">Payer</button>}
-                                        {(d.status === 'pending' || d.status === 'filed') && <button onClick={() => setStatus(d, 'late')} className="text-xs font-medium text-red-600 hover:text-red-800">Retard</button>}
+                                        {canEdit && d.status === 'pending' && <button onClick={() => setStatus(d, 'filed')} className="mr-2 text-xs font-medium text-blue-600 hover:text-blue-800">Déposer</button>}
+                                        {canEdit && d.status === 'filed' && <button onClick={() => setStatus(d, 'paid')} className="mr-2 text-xs font-medium text-green-600 hover:text-green-800">Payer</button>}
+                                        {canEdit && (d.status === 'pending' || d.status === 'filed') && <button onClick={() => setStatus(d, 'late')} className="text-xs font-medium text-red-600 hover:text-red-800">Retard</button>}
                                         {d.status === 'paid' && <span className="text-xs text-gray-400">Soldée</span>}
                                     </td>
                                 </tr>
@@ -553,6 +556,7 @@ function ItsDeclarationModal({ declaration, sections, onClose }: { declaration: 
 
 /* ═══════════ ONGLET ÉCHÉANCES ═══════════ */
 function EcheancesTab({ deadlines }: { deadlines: DeadlineRow[] }) {
+    const { canCreate, canEdit } = useModulePermissions('tax');
     const [modal, setModal] = useState(false);
     const [form, setForm] = useState({ name: '', deadline_date: new Date().toISOString().split('T')[0] });
     const today = new Date();
@@ -584,12 +588,12 @@ function EcheancesTab({ deadlines }: { deadlines: DeadlineRow[] }) {
                 </div>
             )}
             <div className="mb-4 flex justify-between gap-3">
-                <button onClick={generateRegimeDeadlines} className="rounded-md border border-amber-400 px-4 py-2 text-sm text-amber-900 hover:bg-amber-50">
+                {canCreate && <button onClick={generateRegimeDeadlines} className="rounded-md border border-amber-400 px-4 py-2 text-sm text-amber-900 hover:bg-amber-50">
                     Générer les échéances du régime
-                </button>
-                <button onClick={() => setModal(true)} className="bg-indigo-600 hover:bg-indigo-700 text-white text-sm py-2 px-4 rounded-md flex items-center gap-1">
+                </button>}
+                {canCreate && <button onClick={() => setModal(true)} className="bg-indigo-600 hover:bg-indigo-700 text-white text-sm py-2 px-4 rounded-md flex items-center gap-1">
                     <Plus className="h-4 w-4" /> Ajouter une échéance
-                </button>
+                </button>}
             </div>
             <div className="overflow-x-auto">
                 <table className="w-full text-sm">
@@ -615,9 +619,9 @@ function EcheancesTab({ deadlines }: { deadlines: DeadlineRow[] }) {
                                     <td className="p-3">{d.deadline_date || '—'}</td>
                                     <td className="p-3 text-center"><span className={'px-2 py-1 rounded-full text-xs font-semibold ' + cfg.cls}>{cfg.label}</span></td>
                                     <td className="p-3 text-right">
-                                        <button onClick={() => toggle(d)} className="text-xs font-medium text-indigo-600 hover:text-indigo-800">
+                                        {canEdit && <button onClick={() => toggle(d)} className="text-xs font-medium text-indigo-600 hover:text-indigo-800">
                                             {d.status === 'done' ? '↩ Rouvrir' : ' Marquer faite'}
-                                        </button>
+                                        </button>}
                                     </td>
                                 </tr>
                             );

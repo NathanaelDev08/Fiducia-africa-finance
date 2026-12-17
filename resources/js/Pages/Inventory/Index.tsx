@@ -6,8 +6,9 @@ import KanbanBoard from '@/Components/KanbanBoard';
 import { AlertTriangle, CircleDollarSign, Package } from 'lucide-react';
 import SummaryCard from '@/Components/SummaryCard';
 import TabBar from '@/Components/TabBar';
+import useModulePermissions from '@/Components/useModulePermissions';
 
-interface Item { id:number; code:string; name:string; category:string|null; unit:string; quantity_on_hand:number; unit_cost:number; value:number; reorder_threshold:number; below_threshold:boolean; is_active:boolean; }
+interface Item { id:number; code:string; name:string; category:string|null; unit:string; quantity_on_hand:number; unit_cost:number; value:number; reorder_threshold:number; below_threshold:boolean; is_active:boolean; barcode?:string|null; costing_method?:string; lot_number?:string|null; }
 interface Movement { id:number; item:{code:string;name:string}|null; type:string; quantity:number; reference:string|null; movement_date:string; }
 interface Props { items:Item[]; movements:Movement[]; stats:any; initialTab:string; }
 type TabKey = 'items' | 'movements';
@@ -49,10 +50,11 @@ export default function Index(p:Props){
 }
 
 function ItemsTab({items}:{items:Item[]}){
+  const {canCreate,canEdit,canDelete}=useModulePermissions('inventory');
   const [modal,setModal] = useState<null|{mode:'create'}|{mode:'edit';item:Item}>(null);
   const [del,setDel] = useState<Item|null>(null);
   return (<div>
-    <div className="flex justify-end mb-4"><button onClick={()=>setModal({mode:'create'})} className="bg-indigo-600 hover:bg-indigo-700 text-white text-sm py-2 px-4 rounded-md">+ Article</button></div>
+    <div className="flex justify-end mb-4">{canCreate&&<button onClick={()=>setModal({mode:'create'})} className="bg-indigo-600 hover:bg-indigo-700 text-white text-sm py-2 px-4 rounded-md">+ Article</button>}</div>
     <div className="overflow-x-auto"><table className="w-full text-sm">
       <thead className="bg-gray-50 border-b"><tr>
         <th className="p-2 text-left text-xs text-gray-600 uppercase">Code</th><th className="p-2 text-left text-xs text-gray-600 uppercase">Désignation</th>
@@ -67,8 +69,8 @@ function ItemsTab({items}:{items:Item[]}){
           <td className="p-2 text-right font-mono">{formatMoney(i.unit_cost)}</td>
           <td className="p-2 text-right font-mono font-semibold">{formatMoney(i.value)}</td>
           <td className="p-2 text-center">{i.below_threshold?<span className="px-2 py-1 rounded-full text-xs font-semibold bg-amber-100 text-amber-800">Seuil bas</span>:<span className="px-2 py-1 rounded-full text-xs font-semibold bg-green-100 text-green-800">OK</span>}</td>
-          <td className="p-2 text-right"><button onClick={()=>setModal({mode:'edit',item:i})} aria-label={`Modifier l'article ${i.name}`} className="text-blue-600 hover:underline text-xs mr-3">Modifier</button>
-          <button onClick={()=>setDel(i)} aria-label={`Supprimer l'article ${i.name}`} className="text-red-600 hover:underline text-xs">Supprimer</button></td>
+          <td className="p-2 text-right">{canEdit&&<button onClick={()=>setModal({mode:'edit',item:i})} aria-label={`Modifier l'article ${i.name}`} className="text-blue-600 hover:underline text-xs mr-3">Modifier</button>}
+          {canDelete&&<button onClick={()=>setDel(i)} aria-label={`Supprimer l'article ${i.name}`} className="text-red-600 hover:underline text-xs">Supprimer</button>}</td>
         </tr>))}</tbody></table></div>
     {modal && <ItemModal mode={modal.mode} item={modal.mode==='edit'?modal.item:undefined} onClose={()=>setModal(null)}/>}
     {del && <ConfirmDelete label={del.name} onClose={()=>setDel(null)} onConfirm={()=>router.delete(route('inventory.items.destroy',del.id))}/>}
@@ -79,6 +81,7 @@ function ItemModal({mode,item,onClose}:{mode:'create'|'edit';item?:Item;onClose:
   const [form,setForm] = useState({
     code: item?.code || '', name: item?.name || '', category: item?.category || '',
     unit: item?.unit || 'unité', unit_cost: item?.unit_cost || 0, reorder_threshold: item?.reorder_threshold || 0,
+    barcode: item?.barcode || '', costing_method: item?.costing_method || 'average', lot_number: item?.lot_number || '',
   });
   const [errors,setErrors] = useState<any>({});
   const submit = (e:React.FormEvent) => {
@@ -98,6 +101,10 @@ function ItemModal({mode,item,onClose}:{mode:'create'|'edit';item?:Item;onClose:
       <Field label="Unité"><input value={form.unit} onChange={e=>set('unit',e.target.value)} className="w-full rounded-md border-gray-300 text-sm"/></Field>
     </div>
     <div className="grid grid-cols-2 gap-3">
+      <Field label="Code-barres"><input value={form.barcode} onChange={e=>set('barcode',e.target.value)} className="w-full rounded-md border-gray-300 text-sm font-mono" placeholder="EAN / UPC / QR"/></Field>
+      <Field label="Méthode de coût"><select value={form.costing_method} onChange={e=>set('costing_method',e.target.value)} className="w-full rounded-md border-gray-300 text-sm"><option value="average">Coût moyen pondéré</option><option value="fifo">FIFO</option></select></Field>
+    </div>
+    <div className="grid grid-cols-2 gap-3">
       <Field label="Coût unitaire"><input type="number" min="0" step="0.01" value={form.unit_cost} onChange={e=>set('unit_cost',+e.target.value)} className="w-full rounded-md border-gray-300 text-sm"/></Field>
       <Field label="Seuil de réappro."><input type="number" min="0" step="0.01" value={form.reorder_threshold} onChange={e=>set('reorder_threshold',+e.target.value)} className="w-full rounded-md border-gray-300 text-sm"/></Field>
     </div>
@@ -105,12 +112,13 @@ function ItemModal({mode,item,onClose}:{mode:'create'|'edit';item?:Item;onClose:
 }
 
 function MovementsTab({movements,items}:{movements:Movement[];items:Item[]}){
+  const {canCreate}=useModulePermissions('inventory');
   const [modal,setModal] = useState(false);
   const [view,setView] = useState<ViewMode>('list');
   return (<div>
     <div className="flex justify-between items-center mb-4">
       <ViewSwitcher value={view} onChange={setView}/>
-      <button onClick={()=>setModal(true)} className="bg-indigo-600 hover:bg-indigo-700 text-white text-sm py-2 px-4 rounded-md">+ Mouvement</button>
+      {canCreate&&<button onClick={()=>setModal(true)} className="bg-indigo-600 hover:bg-indigo-700 text-white text-sm py-2 px-4 rounded-md">+ Mouvement</button>}
     </div>
     {view==='list'?(
     <div className="overflow-x-auto"><table className="w-full text-sm">
@@ -164,6 +172,7 @@ function MovementModal({items,onClose}:{items:Item[];onClose:()=>void}){
   const [form,setForm] = useState({
     stock_item_id: items[0]?.id || '', type: 'in', quantity: 0,
     reference: '', note: '', movement_date: new Date().toISOString().slice(0,10),
+    lot_number: '', serial_number: '',
   });
   const [errors,setErrors] = useState<any>({});
   const submit = (e:React.FormEvent) => {
@@ -189,6 +198,10 @@ function MovementModal({items,onClose}:{items:Item[];onClose:()=>void}){
     </div>
     <Field label="Date *" error={errors.movement_date}><input type="date" value={form.movement_date} onChange={e=>set('movement_date',e.target.value)} className="w-full rounded-md border-gray-300 text-sm" required/></Field>
     <Field label="Référence"><input value={form.reference} onChange={e=>set('reference',e.target.value)} placeholder="ex. BL-2026-014" className="w-full rounded-md border-gray-300 text-sm"/></Field>
+    <div className="grid grid-cols-2 gap-3">
+      <Field label="Lot"><input value={form.lot_number} onChange={e=>set('lot_number',e.target.value)} className="w-full rounded-md border-gray-300 text-sm"/></Field>
+      <Field label="N° de série"><input value={form.serial_number} onChange={e=>set('serial_number',e.target.value)} className="w-full rounded-md border-gray-300 text-sm"/></Field>
+    </div>
     <ModalFooter onClose={onClose}/></form></ModalShell>);
 }
 

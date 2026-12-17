@@ -1,4 +1,5 @@
 import { ReactNode, useEffect, useMemo, useState } from 'react';
+import { usePage } from '@inertiajs/react';
 import { ChevronDown, ChevronLeft, ChevronRight, ChevronUp, ChevronsLeft, ChevronsRight, Search } from 'lucide-react';
 
 export interface Column<T = any> {
@@ -18,9 +19,20 @@ interface Props<T = any> {
     emptyMessage?: string;
     initialPerPage?: number;
     defaultSort?: { key: string; dir: 'asc' | 'desc' };
+    initialSearch?: string;
     rowKey?: (row: T) => string | number;
+    viewScope?: string;
     toolbar?: ReactNode;
     searchable?: boolean;
+    bulkActions?: { label: string; onClick: (rows: T[]) => void }[];
+}
+
+interface SavedView {
+    name: string;
+    search: string;
+    sortKey: string | null;
+    sortDir: 'asc' | 'desc';
+    perPage: number;
 }
 
 const getVal = (row: any, key: string): any =>
@@ -28,13 +40,57 @@ const getVal = (row: any, key: string): any =>
 
 export function DataTable<T = any>({
     columns, data, title, searchPlaceholder = 'Rechercher…', emptyMessage = 'Aucune donnée trouvée',
-    initialPerPage = 10, defaultSort, rowKey, toolbar, searchable = true,
+    initialPerPage = 10, defaultSort, initialSearch = '', rowKey, viewScope, toolbar, searchable = true, bulkActions = [],
 }: Props<T>) {
-    const [search, setSearch] = useState('');
+    const pageProps = usePage().props as {
+        auth?: { user?: { id?: number } };
+        currentCompany?: { id?: number };
+    };
+    const pageUrl = usePage().url.split('?')[0];
+    const storageKey = `fiducia:table-views:${pageProps.auth?.user?.id ?? 'guest'}:${pageProps.currentCompany?.id ?? 'default'}:${pageUrl}${viewScope ? `:${viewScope}` : ''}`;
+    const [search, setSearch] = useState(initialSearch);
     const [sortKey, setSortKey] = useState<string | null>(defaultSort?.key ?? null);
     const [sortDir, setSortDir] = useState<'asc' | 'desc'>(defaultSort?.dir ?? 'asc');
     const [page, setPage] = useState(1);
     const [perPage, setPerPage] = useState(initialPerPage);
+    const [savedViews, setSavedViews] = useState<SavedView[]>([]);
+    const [savedViewsLoaded, setSavedViewsLoaded] = useState(false);
+    const [viewName, setViewName] = useState('');
+    const [selectedView, setSelectedView] = useState('');
+    const [storageError, setStorageError] = useState(false);
+    const [selectedIds, setSelectedIds] = useState<Set<string>>(new Set());
+
+    useEffect(() => {
+        try {
+            const stored = window.localStorage.getItem(storageKey);
+            if (stored) {
+                const parsed: unknown = JSON.parse(stored);
+                if (!Array.isArray(parsed) || parsed.some((view) =>
+                    !view || typeof view.name !== 'string' || typeof view.search !== 'string'
+                    || (view.sortKey !== null && typeof view.sortKey !== 'string')
+                    || !['asc', 'desc'].includes(view.sortDir)
+                    || ![10, 25, 50, 100].includes(view.perPage)
+                )) {
+                    throw new Error('Invalid saved table view data');
+                }
+                setSavedViews(parsed);
+            }
+        } catch {
+            setStorageError(true);
+        } finally {
+            setSavedViewsLoaded(true);
+        }
+    }, [storageKey]);
+
+    useEffect(() => {
+        if (!savedViewsLoaded) return;
+        try {
+            window.localStorage.setItem(storageKey, JSON.stringify(savedViews));
+            setStorageError(false);
+        } catch {
+            setStorageError(true);
+        }
+    }, [savedViews, savedViewsLoaded, storageKey]);
 
     const searchKeys = useMemo(() => columns.map((c) => c.key), [columns]);
 
@@ -74,13 +130,54 @@ export function DataTable<T = any>({
     useEffect(() => { if (page > totalPages) setPage(totalPages); }, [page, totalPages]);
 
     const paged = useMemo(() => sorted.slice((page - 1) * perPage, page * perPage), [sorted, page, perPage]);
+    const rowIdentity = (row: T) => String(rowKey ? rowKey(row) : data.indexOf(row));
+    const currentPageIds = paged.map(rowIdentity);
+    const selectedRows = data.filter((row) => selectedIds.has(rowIdentity(row)));
+    const allPageSelected = currentPageIds.length > 0 && currentPageIds.every((id) => selectedIds.has(id));
+    const dataSignature = data.map(rowIdentity).join('|');
+
+    useEffect(() => {
+        setSelectedIds(new Set());
+    }, [dataSignature]);
 
     const from = sorted.length === 0 ? 0 : (page - 1) * perPage + 1;
     const to = Math.min(page * perPage, sorted.length);
 
     const toggleSort = (key: string) => {
+        setSelectedView('');
         if (sortKey === key) setSortDir((d) => (d === 'asc' ? 'desc' : 'asc'));
         else { setSortKey(key); setSortDir('asc'); }
+    };
+
+    const saveView = () => {
+        const name = viewName.trim();
+        if (!name) return;
+
+        const nextView = { name, search, sortKey, sortDir, perPage };
+        setSavedViews((current) => [
+            ...current.filter((view) => view.name.toLocaleLowerCase() !== name.toLocaleLowerCase()),
+            nextView,
+        ].slice(-20));
+        setSelectedView(name);
+        setViewName('');
+    };
+
+    const applySavedView = (name: string) => {
+        setSelectedView(name);
+        const view = savedViews.find((saved) => saved.name === name);
+        if (!view) return;
+        setSearch(view.search);
+        setSortKey(view.sortKey);
+        setSortDir(view.sortDir);
+        setPerPage(view.perPage);
+    };
+
+    const togglePageSelection = (checked: boolean) => {
+        setSelectedIds((current) => {
+            const next = new Set(current);
+            currentPageIds.forEach((id) => checked ? next.add(id) : next.delete(id));
+            return next;
+        });
     };
 
     const pageNumbers = useMemo(() => {
@@ -110,7 +207,7 @@ export function DataTable<T = any>({
                             <input
                                 type="text"
                                 value={search}
-                                onChange={(e) => setSearch(e.target.value)}
+                                onChange={(e) => { setSelectedView(''); setSearch(e.target.value); }}
                                 placeholder={searchPlaceholder}
                                 className="pl-9 pr-3 py-2 w-full sm:w-64 rounded-lg border border-gray-300 dark:border-gray-600 dark:bg-gray-700 dark:text-gray-200 text-sm"
                             />
@@ -120,11 +217,81 @@ export function DataTable<T = any>({
                 </div>
             </div>
 
+            <div className="mb-3 flex flex-wrap items-center gap-2">
+                <select
+                    value={selectedView}
+                    onChange={(event) => applySavedView(event.target.value)}
+                    aria-label="Vues enregistrées"
+                    className="rounded-md border border-gray-300 bg-white px-3 py-2 text-sm dark:border-gray-600 dark:bg-gray-700 dark:text-gray-200"
+                >
+                    <option value="">Vues enregistrées…</option>
+                    {savedViews.map((view) => <option key={view.name} value={view.name}>{view.name}</option>)}
+                </select>
+                <input
+                    value={viewName}
+                    onChange={(event) => setViewName(event.target.value)}
+                    maxLength={40}
+                    aria-label="Nom de la vue à enregistrer"
+                    placeholder="Nommer cette vue"
+                    className="w-40 rounded-md border border-gray-300 px-3 py-2 text-sm dark:border-gray-600 dark:bg-gray-700 dark:text-gray-200"
+                />
+                <button
+                    type="button"
+                    onClick={saveView}
+                    disabled={!viewName.trim()}
+                    className="rounded-md border border-gray-300 px-3 py-2 text-sm font-medium text-gray-700 hover:bg-gray-50 disabled:opacity-50 dark:border-gray-600 dark:text-gray-200 dark:hover:bg-gray-700"
+                >
+                    Enregistrer la vue
+                </button>
+                {selectedView && (
+                    <button
+                        type="button"
+                        onClick={() => {
+                            setSavedViews((current) => current.filter((view) => view.name !== selectedView));
+                            setSelectedView('');
+                        }}
+                        className="rounded-md px-3 py-2 text-sm text-red-700 hover:bg-red-50 dark:text-red-300 dark:hover:bg-red-950"
+                    >
+                        Supprimer la vue
+                    </button>
+                )}
+                {storageError && <span role="status" className="text-xs text-amber-700">Les vues ne peuvent pas être enregistrées dans ce navigateur.</span>}
+                {bulkActions.length > 0 && (
+                    <div className="ml-auto flex flex-wrap items-center gap-2" aria-live="polite">
+                        <span className="text-sm text-gray-600 dark:text-gray-300">{selectedRows.length} sélectionné(s)</span>
+                        {bulkActions.map((action) => (
+                            <button
+                                key={action.label}
+                                type="button"
+                                disabled={selectedRows.length === 0}
+                                onClick={() => {
+                                    action.onClick(selectedRows);
+                                    setSelectedIds(new Set());
+                                }}
+                                className="rounded-md bg-brand-navy px-3 py-2 text-sm font-medium text-white hover:bg-brand-navy/90 disabled:cursor-not-allowed disabled:opacity-50"
+                            >
+                                {action.label}
+                            </button>
+                        ))}
+                    </div>
+                )}
+            </div>
+
             {/* ═══════════ TABLEAU ═══════════ */}
             <div className="overflow-x-auto rounded-lg border border-gray-200 dark:border-gray-700">
                 <table className="w-full text-sm">
                     <thead className="bg-gray-50 dark:bg-gray-700 border-b border-gray-200 dark:border-gray-600">
                         <tr>
+                            {bulkActions.length > 0 && (
+                                <th className="w-10 p-3">
+                                    <input
+                                        type="checkbox"
+                                        aria-label="Sélectionner la page"
+                                        checked={allPageSelected}
+                                        onChange={(event) => togglePageSelection(event.target.checked)}
+                                    />
+                                </th>
+                            )}
                             {columns.map((col) => (
                                 <th
                                     key={col.key}
@@ -142,10 +309,27 @@ export function DataTable<T = any>({
                     </thead>
                     <tbody className="divide-y divide-gray-100 dark:divide-gray-700 bg-white dark:bg-gray-800">
                         {paged.length === 0 && (
-                            <tr><td colSpan={columns.length} className="p-8 text-center text-gray-400">{emptyMessage}</td></tr>
+                            <tr><td colSpan={columns.length + Number(bulkActions.length > 0)} className="p-8 text-center text-gray-400">{emptyMessage}</td></tr>
                         )}
                         {paged.map((row, idx) => (
                             <tr key={rowKey ? rowKey(row) : idx} className="hover:bg-gray-50 dark:hover:bg-gray-700/50">
+                                {bulkActions.length > 0 && (
+                                    <td className="p-3 text-center">
+                                        <input
+                                            type="checkbox"
+                                            aria-label={`Sélectionner la ligne ${rowIdentity(row)}`}
+                                            checked={selectedIds.has(rowIdentity(row))}
+                                            onChange={(event) => {
+                                                const id = rowIdentity(row);
+                                                setSelectedIds((current) => {
+                                                    const next = new Set(current);
+                                                    event.target.checked ? next.add(id) : next.delete(id);
+                                                    return next;
+                                                });
+                                            }}
+                                        />
+                                    </td>
+                                )}
                                 {columns.map((col) => (
                                     <td key={col.key} className={`p-3 ${alignCls(col.align)} ${col.className ?? ''}`}>
                                         {col.render ? col.render(row) : (getVal(row, col.key) ?? '—')}
@@ -163,7 +347,7 @@ export function DataTable<T = any>({
                     <span>Afficher</span>
                     <select
                         value={perPage}
-                        onChange={(e) => setPerPage(Number(e.target.value))}
+                        onChange={(e) => { setSelectedView(''); setPerPage(Number(e.target.value)); }}
                         className="rounded-md border border-gray-300 dark:border-gray-600 dark:bg-gray-700 text-sm py-1 px-2"
                     >
                         {[10, 25, 50, 100].map((n) => <option key={n} value={n}>{n}</option>)}

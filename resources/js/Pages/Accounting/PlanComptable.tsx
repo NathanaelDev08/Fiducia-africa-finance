@@ -6,10 +6,12 @@ import Tabs from '@/Components/Tabs';
 import { FileText, BookOpen, Notebook, Scale, List, Upload, Download } from 'lucide-react';
 import ViewSwitcher, { ViewMode } from '@/Components/ViewSwitcher';
 import KanbanBoard from '@/Components/KanbanBoard';
+import useModulePermissions from '@/Components/useModulePermissions';
 
 interface Account { id: number; number: string; name: string; class_number: number; type: string; is_active: boolean; }
 
 export default function PlanComptable({ accounts, activeTab }: PageProps<{ accounts: Account[], activeTab: string }>) {
+    const { canCreate, canEdit } = useModulePermissions('accounting');
     const [view, setView] = useState<ViewMode>('list');
     const [importOpen, setImportOpen] = useState(false);
 
@@ -28,13 +30,13 @@ export default function PlanComptable({ accounts, activeTab }: PageProps<{ accou
                 <div className="mb-2 flex flex-wrap items-center justify-between gap-3">
                     <h1 className="text-2xl font-bold text-gray-900 dark:text-gray-100">Plan Comptable SYSCOHADA</h1>
                     <div className="flex items-center gap-3">
-                        <button
+                        {canCreate && canEdit && <button
                             type="button"
                             onClick={() => setImportOpen(true)}
                             className="inline-flex items-center gap-2 rounded-md bg-indigo-600 px-4 py-2 text-sm font-medium text-white hover:bg-indigo-700"
                         >
                             <Upload className="h-4 w-4" /> Importer (CSV)
-                        </button>
+                        </button>}
                         <ViewSwitcher value={view} onChange={setView} />
                     </div>
                 </div>

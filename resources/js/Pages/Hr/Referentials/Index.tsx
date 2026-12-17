@@ -4,6 +4,7 @@ import { useState } from 'react';
 import ViewSwitcher, { ViewMode } from '@/Components/ViewSwitcher';
 import KanbanBoard from '@/Components/KanbanBoard';
 import TabBar from '@/Components/TabBar';
+import useModulePermissions from '@/Components/useModulePermissions';
 
 interface Department { id: number; code: string; name: string; is_active: boolean; positions_count: number; employees_count: number; }
 interface Position { id: number; code: string; name: string; is_active: boolean; department: { id: number; name: string } | null; employees_count: number; }
@@ -61,6 +62,7 @@ const DEPT_STATUS_CONFIG: Record<string, { label: string; color: string }> = {
 };
 
 function DepartmentsTab({ data }: { data: Department[] }) {
+    const { canCreate, canEdit, canDelete } = useModulePermissions('hr');
     const [modal, setModal] = useState<{ mode: 'create' } | { mode: 'edit'; item: Department } | null>(null);
     const [confirmDelete, setConfirmDelete] = useState<Department | null>(null);
     const [view, setView] = useState<ViewMode>('list');
@@ -69,7 +71,7 @@ function DepartmentsTab({ data }: { data: Department[] }) {
         <div>
             <div className="flex justify-between items-center mb-4">
                 <ViewSwitcher value={view} onChange={setView} />
-                <button onClick={() => setModal({ mode: 'create' })} className="bg-indigo-600 hover:bg-indigo-700 text-white text-sm py-2 px-4 rounded-md">+ Ajouter</button>
+                {canCreate && <button onClick={() => setModal({ mode: 'create' })} className="bg-indigo-600 hover:bg-indigo-700 text-white text-sm py-2 px-4 rounded-md">+ Ajouter</button>}
             </div>
             {view === 'list' ? (
                 <table className="w-full text-sm">
@@ -88,8 +90,8 @@ function DepartmentsTab({ data }: { data: Department[] }) {
                                 <td className="p-3 text-center">{d.positions_count}</td>
                                 <td className="p-3 text-center">{d.employees_count}</td>
                                 <td className="p-3 text-right">
-                                    <button onClick={() => setModal({ mode: 'edit', item: d })} className="text-blue-600 hover:underline text-xs mr-3"> Modifier</button>
-                                    <button onClick={() => setConfirmDelete(d)} className="text-red-600 hover:underline text-xs"> Supprimer</button>
+                                    {canEdit && <button onClick={() => setModal({ mode: 'edit', item: d })} className="text-blue-600 hover:underline text-xs mr-3"> Modifier</button>}
+                                    {canDelete && <button onClick={() => setConfirmDelete(d)} className="text-red-600 hover:underline text-xs"> Supprimer</button>}
                                 </td>
                             </tr>
                         ))}
@@ -117,8 +119,8 @@ function DepartmentsTab({ data }: { data: Department[] }) {
                                     {d.positions_count} poste{d.positions_count > 1 ? 's' : ''} · {d.employees_count} employé{d.employees_count > 1 ? 's' : ''}
                                 </div>
                                 <div className="mt-3 flex gap-3 border-t border-gray-100 pt-2 text-xs">
-                                    <button onClick={() => setModal({ mode: 'edit', item: d })} className="text-blue-600 hover:underline"> Modifier</button>
-                                    <button onClick={() => setConfirmDelete(d)} className="text-red-600 hover:underline"> Supprimer</button>
+                                    {canEdit && <button onClick={() => setModal({ mode: 'edit', item: d })} className="text-blue-600 hover:underline"> Modifier</button>}
+                                    {canDelete && <button onClick={() => setConfirmDelete(d)} className="text-red-600 hover:underline"> Supprimer</button>}
                                 </div>
                             </div>
                         );
@@ -165,6 +167,7 @@ const DEPT_COLOR_PALETTE = [
 const NO_DEPT_KEY = '__none__';
 
 function PositionsTab({ data, allDepartments }: { data: Position[]; allDepartments: { id: number; name: string }[] }) {
+    const { canCreate, canEdit, canDelete } = useModulePermissions('hr');
     const [modal, setModal] = useState<{ mode: 'create' } | { mode: 'edit'; item: Position } | null>(null);
     const [confirmDelete, setConfirmDelete] = useState<Position | null>(null);
     const [view, setView] = useState<ViewMode>('list');
@@ -179,7 +182,7 @@ function PositionsTab({ data, allDepartments }: { data: Position[]; allDepartmen
         <div>
             <div className="flex justify-between items-center mb-4">
                 <ViewSwitcher value={view} onChange={setView} />
-                <button onClick={() => setModal({ mode: 'create' })} className="bg-indigo-600 hover:bg-indigo-700 text-white text-sm py-2 px-4 rounded-md">+ Ajouter</button>
+                {canCreate && <button onClick={() => setModal({ mode: 'create' })} className="bg-indigo-600 hover:bg-indigo-700 text-white text-sm py-2 px-4 rounded-md">+ Ajouter</button>}
             </div>
             {view === 'list' ? (
                 <table className="w-full text-sm">
@@ -198,8 +201,8 @@ function PositionsTab({ data, allDepartments }: { data: Position[]; allDepartmen
                                 <td className="p-3 text-xs">{p.department?.name || '—'}</td>
                                 <td className="p-3 text-center">{p.employees_count}</td>
                                 <td className="p-3 text-right">
-                                    <button onClick={() => setModal({ mode: 'edit', item: p })} className="text-blue-600 hover:underline text-xs mr-3"> Modifier</button>
-                                    <button onClick={() => setConfirmDelete(p)} className="text-red-600 hover:underline text-xs"> Supprimer</button>
+                                    {canEdit && <button onClick={() => setModal({ mode: 'edit', item: p })} className="text-blue-600 hover:underline text-xs mr-3"> Modifier</button>}
+                                    {canDelete && <button onClick={() => setConfirmDelete(p)} className="text-red-600 hover:underline text-xs"> Supprimer</button>}
                                 </td>
                             </tr>
                         ))}
@@ -222,8 +225,8 @@ function PositionsTab({ data, allDepartments }: { data: Position[]; allDepartmen
                                 {p.employees_count} employé{p.employees_count > 1 ? 's' : ''}
                             </div>
                             <div className="mt-3 flex gap-3 border-t border-gray-100 pt-2 text-xs">
-                                <button onClick={() => setModal({ mode: 'edit', item: p })} className="text-blue-600 hover:underline"> Modifier</button>
-                                <button onClick={() => setConfirmDelete(p)} className="text-red-600 hover:underline"> Supprimer</button>
+                                {canEdit && <button onClick={() => setModal({ mode: 'edit', item: p })} className="text-blue-600 hover:underline"> Modifier</button>}
+                                {canDelete && <button onClick={() => setConfirmDelete(p)} className="text-red-600 hover:underline"> Supprimer</button>}
                             </div>
                         </div>
                     )}
@@ -265,12 +268,13 @@ function PositionModal({ mode, item, allDepartments, onClose }: { mode: 'create'
 
 /* ===== TYPES DE CONTRAT ===== */
 function ContractTypesTab({ data }: { data: ContractType[] }) {
+    const { canCreate, canEdit, canDelete } = useModulePermissions('hr');
     const [modal, setModal] = useState<{ mode: 'create' } | { mode: 'edit'; item: ContractType } | null>(null);
     const [confirmDelete, setConfirmDelete] = useState<ContractType | null>(null);
     return (
         <div>
             <div className="flex justify-end mb-4">
-                <button onClick={() => setModal({ mode: 'create' })} className="bg-indigo-600 hover:bg-indigo-700 text-white text-sm py-2 px-4 rounded-md">+ Ajouter</button>
+                {canCreate && <button onClick={() => setModal({ mode: 'create' })} className="bg-indigo-600 hover:bg-indigo-700 text-white text-sm py-2 px-4 rounded-md">+ Ajouter</button>}
             </div>
             <table className="w-full text-sm">
                 <thead className="bg-gray-50 border-b"><tr>
@@ -284,8 +288,8 @@ function ContractTypesTab({ data }: { data: ContractType[] }) {
                             <td className="p-3 font-mono text-xs">{c.code}</td>
                             <td className="p-3 font-medium">{c.name}</td>
                             <td className="p-3 text-right">
-                                <button onClick={() => setModal({ mode: 'edit', item: c })} className="text-blue-600 hover:underline text-xs mr-3"> Modifier</button>
-                                <button onClick={() => setConfirmDelete(c)} className="text-red-600 hover:underline text-xs"> Supprimer</button>
+                                {canEdit && <button onClick={() => setModal({ mode: 'edit', item: c })} className="text-blue-600 hover:underline text-xs mr-3"> Modifier</button>}
+                                {canDelete && <button onClick={() => setConfirmDelete(c)} className="text-red-600 hover:underline text-xs"> Supprimer</button>}
                             </td>
                         </tr>
                     ))}

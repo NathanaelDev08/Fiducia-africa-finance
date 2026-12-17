@@ -7,6 +7,8 @@ use App\Modules\Accounting\Models\JournalEntry;
 use App\Modules\Accounting\Models\JournalItem;
 use App\Modules\Purchasing\Models\PurchaseInvoice;
 use App\Modules\Purchasing\Models\SupplierPayment;
+use App\Support\ModuleIntegrationService;
+use Illuminate\Support\Facades\DB;
 
 class PurchasingAccountingService
 {
@@ -18,11 +20,16 @@ class PurchasingAccountingService
      */
     public function postInvoice(PurchaseInvoice $invoice): JournalEntry
     {
-        if ($invoice->accounting_entry_id) {
-            throw new \Exception('Cette facture est déjà comptabilisée.');
-        }
+        return DB::transaction(function () use ($invoice): JournalEntry {
+            $invoice = PurchaseInvoice::query()->lockForUpdate()->findOrFail($invoice->id);
+            if ($invoice->accounting_entry_id) {
+                throw new \Exception('Cette facture est déjà comptabilisée.');
+            }
+            if ($invoice->status === 'cancelled') {
+                throw new \Exception('Une facture annulée ne peut pas être comptabilisée.');
+            }
 
-        $company = $invoice->company;
+            $company = $invoice->company;
 
         // Récupérer les comptes
         $journal = Journal::firstOrCreate(
@@ -87,10 +94,17 @@ class PurchasingAccountingService
             'description' => $invoice->supplier->name,
         ]);
 
-        $entry->validateAndPost();
-        $invoice->update(['accounting_entry_id' => $entry->id, 'status' => 'validated']);
+            $entry->validateAndPost();
+            app(ModuleIntegrationService::class)->receivePurchaseInvoice($invoice);
+            $invoice->update([
+                'accounting_entry_id' => $entry->id,
+                'status' => 'validated',
+                'approval_status' => 'posted',
+                'validated_at' => $invoice->validated_at ?? now(),
+            ]);
 
-        return $entry;
+            return $entry;
+        });
     }
 
     /**
@@ -100,11 +114,13 @@ class PurchasingAccountingService
      */
     public function postPayment(SupplierPayment $payment): JournalEntry
     {
-        if ($payment->accounting_entry_id) {
-            throw new \Exception('Ce paiement est déjà comptabilisé.');
-        }
+        return DB::transaction(function () use ($payment): JournalEntry {
+            $payment = SupplierPayment::query()->lockForUpdate()->findOrFail($payment->id);
+            if ($payment->accounting_entry_id) {
+                throw new \Exception('Ce paiement est déjà comptabilisé.');
+            }
 
-        $company = $payment->company;
+            $company = $payment->company;
 
         $journal = Journal::firstOrCreate(
             ['company_id' => $company->id, 'code' => 'BQ'],
@@ -151,8 +167,9 @@ class PurchasingAccountingService
             'description' => 'Paiement ' . $payment->reference,
         ]);
 
-        $entry->validateAndPost();
-        $payment->update(['accounting_entry_id' => $entry->id]);
+            $entry->validateAndPost();
+            app(ModuleIntegrationService::class)->recordSupplierCashPayment($payment);
+            $payment->update(['accounting_entry_id' => $entry->id]);
 
         // Mettre à jour le montant payé de la facture liée
         if ($payment->purchase_invoice_id) {
@@ -164,6 +181,7 @@ class PurchasingAccountingService
             ]);
         }
 
-        return $entry;
+            return $entry;
+        });
     }
 }

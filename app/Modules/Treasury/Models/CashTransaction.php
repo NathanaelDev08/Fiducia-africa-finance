@@ -15,6 +15,8 @@ class CashTransaction extends Model
         'type',
         'amount',
         'status',
+        'source_type',
+        'source_id',
     ];
 
     protected $casts = [

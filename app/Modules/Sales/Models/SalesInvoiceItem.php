@@ -5,8 +5,9 @@ use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 class SalesInvoiceItem extends Model
 {
-    protected $fillable = ['sales_invoice_id','account_id','description','quantity','unit_price','tax_rate','total_ht','total_tax','total_ttc'];
+    protected $fillable = ['sales_invoice_id','account_id','stock_item_id','description','quantity','unit_price','tax_rate','total_ht','total_tax','total_ttc'];
     protected $casts = ['quantity'=>'decimal:3','unit_price'=>'decimal:2','tax_rate'=>'decimal:2','total_ht'=>'decimal:2','total_tax'=>'decimal:2','total_ttc'=>'decimal:2'];
     public function salesInvoice(): BelongsTo { return $this->belongsTo(SalesInvoice::class); }
     public function account(): BelongsTo { return $this->belongsTo(Account::class); }
+    public function stockItem(): BelongsTo { return $this->belongsTo(\App\Modules\Inventory\Models\StockItem::class); }
 }

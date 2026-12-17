@@ -16,6 +16,14 @@ class CashRegister extends Model
         'opening_balance',
         'closing_balance',
         'status',
+        'expected_closing_balance',
+        'reconciliation_difference',
+        'closed_at',
+        'closed_by',
+        'expected_closing_balance',
+        'reconciliation_difference',
+        'closed_at',
+        'closed_by',
     ];
 
     protected $casts = [
@@ -23,6 +31,9 @@ class CashRegister extends Model
         'period_end' => 'date',
         'opening_balance' => 'decimal:2',
         'closing_balance' => 'decimal:2',
+        'expected_closing_balance' => 'decimal:2',
+        'reconciliation_difference' => 'decimal:2',
+        'closed_at' => 'datetime',
     ];
 
     public function company(): BelongsTo

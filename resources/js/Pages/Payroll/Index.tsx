@@ -6,6 +6,7 @@ import KanbanBoard from '@/Components/KanbanBoard';
 import TabBar from '@/Components/TabBar';
 import { CalendarDays, Users } from 'lucide-react';
 import SummaryCard from '@/Components/SummaryCard';
+import useModulePermissions from '@/Components/useModulePermissions';
 
 interface PayRun { id: number; name: string; reference: string; period_start: string; period_end: string; status: string; payslips_count: number; total_net: number; total_gross: number; total_employer: number; accounting_entry: { id: number; reference: string } | null; }
 interface Payslip { id: number; employee: { full_name: string; matricule: string }; pay_run: { name: string }; gross_salary: number; total_deductions: number; net_salary: number; }
@@ -32,6 +33,7 @@ const STATUS_CONFIG: Record<string, { label: string; color: string }> = {
 const formatMoney = (v: number) => (v || 0).toLocaleString('fr-FR') + ' FCFA';
 
 export default function Index({ activeTab, payRuns = [], payslips = [], payItems = [], contributions = [], stats }: Props) {
+    const { canCreate } = useModulePermissions('payroll');
     const [showCreateModal, setShowCreateModal] = useState(false);
 
     const tabs = [
@@ -51,7 +53,7 @@ export default function Index({ activeTab, payRuns = [], payslips = [], payItems
                             <h1 className="text-2xl font-bold text-gray-900"> Gestion de la Paie</h1>
                             <p className="text-sm text-gray-500 mt-1">Périodes, bulletins, calculs et intégration comptable</p>
                         </div>
-                        {activeTab === 'periodes' && (
+                        {activeTab === 'periodes' && canCreate && (
                             <button onClick={() => setShowCreateModal(true)} className="bg-indigo-600 hover:bg-indigo-700 text-white font-medium py-2.5 px-5 rounded-lg text-sm shadow-sm">
                                 + Nouvelle période
                             </button>
@@ -148,6 +150,7 @@ function PeriodsTab({ payRuns }: { payRuns: PayRun[] }) {
 }
 
 function PayslipsTab({ payslips }: { payslips: Payslip[] }) {
+    const { canDelete } = useModulePermissions('payroll');
     const [search, setSearch] = useState('');
     const filtered = payslips.filter((ps) => !search || ps.employee.full_name.toLowerCase().includes(search.toLowerCase()) || ps.employee.matricule.toLowerCase().includes(search.toLowerCase()));
     return (
@@ -175,7 +178,7 @@ function PayslipsTab({ payslips }: { payslips: Payslip[] }) {
                                 <td className="p-3 text-center"><div className="flex items-center justify-center gap-1.5">
 <a href={route('payroll.payslip.view', ps.id)} target="_blank" rel="noopener noreferrer" title="Aperçu du bulletin" className="inline-flex items-center bg-blue-600 hover:bg-blue-700 text-white text-xs font-medium px-2 py-1.5 rounded-md"> Voir</a>
 <a href={route('payroll.payslip.pdf', ps.id)} title="Télécharger le PDF" className="inline-flex items-center bg-red-600 hover:bg-red-700 text-white text-xs font-medium px-2 py-1.5 rounded-md"> PDF</a>
-<button type="button" onClick={() => { if (window.confirm('Supprimer ce bulletin ?')) router.delete(route('payroll.payslip.destroy', ps.id)); }} title="Supprimer" className="inline-flex items-center bg-white border border-red-300 text-red-600 hover:bg-red-50 text-xs font-medium px-2 py-1.5 rounded-md">Supprimer</button>
+{canDelete && <button type="button" onClick={() => { if (window.confirm('Supprimer ce bulletin ?')) router.delete(route('payroll.payslip.destroy', ps.id)); }} title="Supprimer" className="inline-flex items-center bg-white border border-red-300 text-red-600 hover:bg-red-50 text-xs font-medium px-2 py-1.5 rounded-md">Supprimer</button>}
 </div></td>
                             </tr>
                         ))}

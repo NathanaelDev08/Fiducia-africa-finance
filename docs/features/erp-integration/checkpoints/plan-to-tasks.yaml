@@ -1,0 +1,9 @@
+stage: plan-to-tasks
+status: ready
+plan_items:
+  1.1: [T001, T002]
+  2.1: [T003, T004, T005]
+  3.1: [T006, T007]
+  4.1: [T008, T009]
+  5.1: [T010]
+  6.1: [T011, T012]

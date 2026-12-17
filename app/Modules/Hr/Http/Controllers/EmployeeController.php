@@ -12,6 +12,7 @@ use App\Modules\Hr\Models\EmployeeDocument;
 use App\Modules\Hr\Models\Leave;
 use App\Modules\Hr\Models\Position;
 use App\Modules\Payroll\Models\SocialContribution;
+use App\Support\CustomFieldService;
 use App\Support\Media;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Schema;
@@ -80,6 +81,7 @@ class EmployeeController extends Controller
             'department' => $e->department, 'position' => $e->position,
             'payment_method' => $e->payment_method, 'bank_name' => $e->bank_name,
             'bank_account' => $e->bank_account, 'mobile_money' => $e->mobile_money,
+            'custom_fields' => $e->custom_fields ?? [],
             'status' => $e->status,
         ];
     }
@@ -99,6 +101,7 @@ class EmployeeController extends Controller
         $company = $this->company($request);
         return Inertia::render('Hr/Employees/Form', array_merge($this->references($company), [
             'employee' => null,
+            'customFieldDefinitions' => app(CustomFieldService::class)->definitions($company->id, 'employee'),
         ]));
     }
 
@@ -110,6 +113,7 @@ class EmployeeController extends Controller
         $company = $this->company($request);
         return Inertia::render('Hr/Employees/Form', array_merge($this->references($company), [
             'employee' => $this->mapEmployee($employee),
+            'customFieldDefinitions' => app(CustomFieldService::class)->definitions($company->id, 'employee'),
         ]));
     }
 
@@ -118,6 +122,7 @@ class EmployeeController extends Controller
     {
         $company = $this->company($request);
         $data = $request->validate($this->rules($company));
+        $data['custom_fields'] = app(CustomFieldService::class)->validateValues($request, $company->id, 'employee');
 
         $n = Employee::where('company_id', $company->id)->withTrashed()->count() + 1;
         $employee = Employee::create(array_merge($data, [
@@ -139,6 +144,10 @@ class EmployeeController extends Controller
         $company = $this->company($request);
         if ($employee->company_id !== $company->id) abort(403);
         $data = $request->validate($this->rules($company));
+        if (! $request->exists('custom_fields')) {
+            $request->merge(['custom_fields' => $employee->custom_fields ?? []]);
+        }
+        $data['custom_fields'] = app(CustomFieldService::class)->validateValues($request, $company->id, 'employee');
         $employee->update($data);
 
         activity()->performedOn($employee)->causedBy(auth()->user())
@@ -297,6 +306,7 @@ class EmployeeController extends Controller
                     'id' => $c->id, 'name' => $c->name, 'birth_date' => $c->birth_date?->toDateString(),
                 ]),
             ]),
+            'customFieldDefinitions' => app(CustomFieldService::class)->definitions($company->id, 'employee'),
             'departments' => Department::where('company_id', $company->id)->where('is_active', true)->get(['id', 'name']),
             'positions' => Position::where('company_id', $company->id)->where('is_active', true)->get(['id', 'name', 'department_id']),
             'contractTypes' => ContractType::where('is_active', true)->get(['id', 'name', 'code']),

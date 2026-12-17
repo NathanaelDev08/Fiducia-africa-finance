@@ -7,6 +7,7 @@ use App\Modules\Hr\Models\EmployeeDocument;
 use App\Modules\Purchasing\Models\PurchaseInvoice;
 use App\Modules\Sales\Models\SalesInvoice;
 use App\Modules\Tax\Models\TaxDeclaration;
+use App\Modules\Inventory\Models\StockItem;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Schema;
 
@@ -81,6 +82,21 @@ class AlertService
                 'key'=>'contract-'.$c->id,
                 'message'=>'Contrat de ' . $c->employee->full_name . ' expire le ' . $c->end_date->format('d/m/Y'),
                 'link'=>route('hr.index',['tab'=>'contrats'])]; });
+        // Stocks sous le seuil
+        StockItem::where('company_id', $company->id)
+            ->where('is_active', true)
+            ->whereColumn('quantity_on_hand', '<=', 'reorder_threshold')
+            ->where('reorder_threshold', '>', 0)
+            ->get()
+            ->each(function (StockItem $item) use (&$alerts): void {
+                $alerts[] = [
+                'type' => 'inventory',
+                'severity' => 'high',
+                'key' => 'stock-low-' . $item->id,
+                'message' => 'Stock faible pour ' . $item->name . ' : ' . (float) $item->quantity_on_hand . ' ' . $item->unit . ' disponible(s)',
+                'link' => route('inventory.index', ['tab' => 'items']),
+                ];
+            });
 
         $users = $company->users()->wherePivot('is_active', true)->get();
         foreach ($users as $user) {

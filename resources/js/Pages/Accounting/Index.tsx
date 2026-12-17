@@ -4,6 +4,7 @@ import { useState } from 'react';
 import ViewSwitcher, { ViewMode } from '@/Components/ViewSwitcher';
 import KanbanBoard from '@/Components/KanbanBoard';
 import TabBar from '@/Components/TabBar';
+import useModulePermissions from '@/Components/useModulePermissions';
 
 interface Account { id:number; number:string; name:string; class_number:number; type:string; is_active:boolean; }
 interface Journal { id:number; code:string; name:string; type:string; is_active:boolean; }
@@ -20,12 +21,12 @@ interface EntryPaginator {
   to: number|null;
   links?: Array<{ url:string|null; label:string; active:boolean }>;
 }
-interface Props { accounts:Account[]; journals:Journal[]; fiscalYears:FiscalYear[]; periods:Period[]; entries:EntryPaginator; chartAccount:any; initialTab:string; }
+interface Props { accounts:Account[]; journals:Journal[]; fiscalYears:FiscalYear[]; periods:Period[]; entries:EntryPaginator; chartAccount:any; initialTab:string; focusedEntryId:number|null; canCreateAccounting:boolean; }
 
 type TabKey='ecritures'|'accounts'|'journals'|'fiscalYears'|'periods'|'grandLivre';
 const formatMoney=(v:number)=>(v||0).toLocaleString('fr-FR')+' FCFA';
 
-export default function Index({accounts=[],journals=[],fiscalYears=[],periods=[],entries={data:[],current_page:1,last_page:1,per_page:25,total:0,from:null,to:null},initialTab}:Props){
+export default function Index({accounts=[],journals=[],fiscalYears=[],periods=[],entries={data:[],current_page:1,last_page:1,per_page:25,total:0,from:null,to:null},initialTab,focusedEntryId,canCreateAccounting}:Props){
   const [tab,setTab]=useState<TabKey>((initialTab as TabKey)||'ecritures');
   const tabs=[
     {key:'ecritures' as TabKey,label:'Écritures'},
@@ -45,7 +46,7 @@ export default function Index({accounts=[],journals=[],fiscalYears=[],periods=[]
         <TabBar tabs={tabs} activeKey={tab} onChange={setTab} ariaLabel="Navigation comptable" />
 
         <div className="bg-white rounded-b-lg shadow-sm p-6">
-          {tab==='ecritures'&&<EcrituresTab paginator={entries}/>}
+          {tab==='ecritures'&&<EcrituresTab paginator={entries} focusedEntryId={focusedEntryId} canCreateAccounting={canCreateAccounting}/>}
           {tab==='accounts'&&<AccountsTab data={accounts}/>}
           {tab==='journals'&&<JournalsTab data={journals}/>}
           {tab==='fiscalYears'&&<FiscalYearsTab data={fiscalYears}/>}
@@ -56,7 +57,7 @@ export default function Index({accounts=[],journals=[],fiscalYears=[],periods=[]
   );
 }
 
-function EcrituresTab({paginator}:{paginator:EntryPaginator}){
+function EcrituresTab({paginator,focusedEntryId,canCreateAccounting}:{paginator:EntryPaginator;focusedEntryId:number|null;canCreateAccounting:boolean}){
   const [view,setView]=useState<ViewMode>('list');
   const [search,setSearch]=useState('');
   const data=paginator.data;
@@ -82,6 +83,10 @@ function EcrituresTab({paginator}:{paginator:EntryPaginator}){
   };
 
   return (<div>
+    {focusedEntryId!==null&&<div className="mb-4 flex flex-wrap items-center justify-between gap-2 rounded-md border border-indigo-200 bg-indigo-50 px-4 py-3 text-sm text-indigo-900">
+      <span>Écriture liée à la pièce comptable n° {focusedEntryId}</span>
+      <Link href={route('accounting.index',{tab:'ecritures'})} className="font-medium underline">Afficher toutes les écritures</Link>
+    </div>}
     <div className="flex justify-between items-center mb-4">
       <div className="flex items-center gap-3">
         <ViewSwitcher value={view} onChange={setView}/>
@@ -93,7 +98,7 @@ function EcrituresTab({paginator}:{paginator:EntryPaginator}){
           className="w-64 rounded-md border-gray-300 text-sm"
         />
       </div>
-      <a href={route('accounting.ecritures.create')} className="bg-indigo-600 hover:bg-indigo-700 text-white text-sm py-2 px-4 rounded-md">+ Nouvelle écriture</a>
+      {canCreateAccounting&&<a href={route('accounting.ecritures.create')} className="bg-indigo-600 hover:bg-indigo-700 text-white text-sm py-2 px-4 rounded-md">+ Nouvelle écriture</a>}
     </div>
     {view==='list'?(
     <div className="overflow-x-auto"><table className="w-full text-sm">
@@ -103,7 +108,7 @@ function EcrituresTab({paginator}:{paginator:EntryPaginator}){
         <th className="p-2 text-right text-xs text-gray-600 uppercase">Débit</th><th className="p-2 text-right text-xs text-gray-600 uppercase">Crédit</th>
         <th className="p-2 text-center text-xs text-gray-600 uppercase">Statut</th><th className="p-2 text-right text-xs text-gray-600 uppercase">Actions</th></tr></thead>
       <tbody className="divide-y">{data.length===0?<tr><td colSpan={8} className="p-8 text-center text-gray-500">Aucune écriture. Créez-en une nouvelle.</td></tr>:data.map(e=>(
-        <tr key={e.id} className="hover:bg-gray-50">
+        <tr key={e.id} className={'hover:bg-gray-50 '+(focusedEntryId===e.id?'bg-indigo-50':'')}>
           <td className="p-2 text-xs">{new Date(e.entry_date).toLocaleDateString('fr-FR')}</td>
           <td className="p-2 font-mono text-xs">{e.journal||'—'}</td>
           <td className="p-2 font-mono text-xs">{e.reference||'—'}</td>
@@ -116,8 +121,8 @@ function EcrituresTab({paginator}:{paginator:EntryPaginator}){
             {e.status==='cancelled'&&<span className="px-2 py-1 rounded-full text-xs font-semibold bg-gray-100 text-gray-600">Contre-passée</span>}
           </td>
           <td className="p-2 text-right whitespace-nowrap">
-            {e.status==='draft'&&<button onClick={()=>validateEntry(e)} className="text-green-600 hover:underline text-xs mr-3"> Verrouiller</button>}
-            {e.status==='posted'&&<button onClick={()=>reverseEntry(e)} className="text-red-600 hover:underline text-xs">↩ Contre-passer</button>}
+            {canCreateAccounting&&e.status==='draft'&&<button onClick={()=>validateEntry(e)} className="text-green-600 hover:underline text-xs mr-3"> Verrouiller</button>}
+            {canCreateAccounting&&e.status==='posted'&&<button onClick={()=>reverseEntry(e)} className="text-red-600 hover:underline text-xs">↩ Contre-passer</button>}
           </td>
         </tr>))}</tbody></table></div>
     ):(
@@ -144,8 +149,8 @@ function EcrituresTab({paginator}:{paginator:EntryPaginator}){
             <span>Crédit {formatMoney(e.total_credit)}</span>
           </div>
           <div className="mt-3 flex gap-3 border-t border-gray-100 pt-2 text-xs">
-            {e.status==='draft'&&<button onClick={()=>validateEntry(e)} className="text-green-600 hover:underline"> Verrouiller</button>}
-            {e.status==='posted'&&<button onClick={()=>reverseEntry(e)} className="text-red-600 hover:underline">↩ Contre-passer</button>}
+            {canCreateAccounting&&e.status==='draft'&&<button onClick={()=>validateEntry(e)} className="text-green-600 hover:underline"> Verrouiller</button>}
+            {canCreateAccounting&&e.status==='posted'&&<button onClick={()=>reverseEntry(e)} className="text-red-600 hover:underline">↩ Contre-passer</button>}
           </div>
         </div>
       )}
@@ -193,6 +198,7 @@ function EcrituresTab({paginator}:{paginator:EntryPaginator}){
 }
 
 function AccountsTab({data}:{data:Account[]}){
+  const {canCreate,canEdit,canDelete}=useModulePermissions('accounting');
   const [search,setSearch]=useState('');
   const [modal,setModal]=useState<null|{mode:'create'}|{mode:'edit';item:Account}>(null);
   const [del,setDel]=useState<Account|null>(null);
@@ -200,7 +206,7 @@ function AccountsTab({data}:{data:Account[]}){
   return (<div>
     <div className="flex gap-3 mb-4 items-center">
       <input type="text" placeholder="Rechercher (n°, nom)..." value={search} onChange={e=>setSearch(e.target.value)} className="rounded-md border-gray-300 text-sm max-w-xs"/>
-      <button onClick={()=>setModal({mode:'create'})} className="ml-auto bg-indigo-600 hover:bg-indigo-700 text-white text-sm py-2 px-4 rounded-md">+ Compte</button>
+      {canCreate&&<button onClick={()=>setModal({mode:'create'})} className="ml-auto bg-indigo-600 hover:bg-indigo-700 text-white text-sm py-2 px-4 rounded-md">+ Compte</button>}
     </div>
     <div className="overflow-x-auto max-h-[500px] overflow-y-auto"><table className="w-full text-sm">
       <thead className="bg-gray-50 border-b sticky top-0"><tr>
@@ -210,8 +216,8 @@ function AccountsTab({data}:{data:Account[]}){
       <tbody className="divide-y">{filtered.slice(0,200).map(a=>(<tr key={a.id} className="hover:bg-gray-50">
         <td className="p-2 font-mono text-xs">{a.number}</td><td className="p-2">{a.name}</td>
         <td className="p-2 text-center">{a.class_number}</td><td className="p-2 text-xs">{a.type}</td>
-        <td className="p-2 text-right"><button onClick={()=>setModal({mode:'edit',item:a})} aria-label={`Modifier le compte ${a.number}`} className="text-blue-600 hover:underline text-xs mr-3">Modifier</button>
-        <button onClick={()=>setDel(a)} aria-label={`Supprimer le compte ${a.number}`} className="text-red-600 hover:underline text-xs">Supprimer</button></td>
+        <td className="p-2 text-right">{canEdit&&<button onClick={()=>setModal({mode:'edit',item:a})} aria-label={`Modifier le compte ${a.number}`} className="text-blue-600 hover:underline text-xs mr-3">Modifier</button>}
+        {canDelete&&<button onClick={()=>setDel(a)} aria-label={`Supprimer le compte ${a.number}`} className="text-red-600 hover:underline text-xs">Supprimer</button>}</td>
       </tr>))}</tbody>
     </table></div>
     {modal&&<AccountModal mode={modal.mode} item={modal.mode==='edit'?modal.item:undefined} onClose={()=>setModal(null)}/>}
@@ -245,17 +251,18 @@ function AccountModal({mode,item,onClose}:{mode:'create'|'edit';item?:Account;on
 }
 
 function JournalsTab({data}:{data:Journal[]}){
+  const {canCreate,canEdit,canDelete}=useModulePermissions('accounting');
   const [modal,setModal]=useState<null|{mode:'create'}|{mode:'edit';item:Journal}>(null);
   const [del,setDel]=useState<Journal|null>(null);
   return (<div>
-    <div className="flex justify-end mb-4"><button onClick={()=>setModal({mode:'create'})} className="bg-indigo-600 hover:bg-indigo-700 text-white text-sm py-2 px-4 rounded-md">+ Journal</button></div>
+    <div className="flex justify-end mb-4">{canCreate&&<button onClick={()=>setModal({mode:'create'})} className="bg-indigo-600 hover:bg-indigo-700 text-white text-sm py-2 px-4 rounded-md">+ Journal</button>}</div>
     <div className="overflow-x-auto"><table className="w-full text-sm"><thead className="bg-gray-50 border-b"><tr>
       <th className="p-2 text-left text-xs text-gray-600 uppercase">Code</th><th className="p-2 text-left text-xs text-gray-600 uppercase">Nom</th>
       <th className="p-2 text-left text-xs text-gray-600 uppercase">Type</th><th className="p-2 text-right text-xs text-gray-600 uppercase">Actions</th></tr></thead>
       <tbody className="divide-y">{data.map(j=>(<tr key={j.id} className="hover:bg-gray-50">
         <td className="p-2 font-mono text-xs">{j.code}</td><td className="p-2">{j.name}</td><td className="p-2 text-xs">{j.type}</td>
-        <td className="p-2 text-right"><button onClick={()=>setModal({mode:'edit',item:j})} aria-label={`Modifier le journal ${j.name}`} className="text-blue-600 hover:underline text-xs mr-3">Modifier</button>
-        <button onClick={()=>setDel(j)} aria-label={`Supprimer le journal ${j.name}`} className="text-red-600 hover:underline text-xs">Supprimer</button></td>
+        <td className="p-2 text-right">{canEdit&&<button onClick={()=>setModal({mode:'edit',item:j})} aria-label={`Modifier le journal ${j.name}`} className="text-blue-600 hover:underline text-xs mr-3">Modifier</button>}
+        {canDelete&&<button onClick={()=>setDel(j)} aria-label={`Supprimer le journal ${j.name}`} className="text-red-600 hover:underline text-xs">Supprimer</button>}</td>
       </tr>))}</tbody></table></div>
     {modal&&<JournalModal mode={modal.mode} item={modal.mode==='edit'?modal.item:undefined} onClose={()=>setModal(null)}/>}
     {del&&<ConfirmDelete label={del.name} onClose={()=>setDel(null)} onConfirm={()=>router.delete(route('accounting.journals.destroy',del.id))}/>}
@@ -281,9 +288,10 @@ function JournalModal({mode,item,onClose}:{mode:'create'|'edit';item?:Journal;on
 }
 
 function FiscalYearsTab({data}:{data:FiscalYear[]}){
+  const {canCreate,canEdit}=useModulePermissions('accounting');
   const [modal,setModal]=useState(false);
   return (<div>
-    <div className="flex justify-end mb-4"><button onClick={()=>setModal(true)} className="bg-indigo-600 hover:bg-indigo-700 text-white text-sm py-2 px-4 rounded-md">+ Exercice</button></div>
+    <div className="flex justify-end mb-4">{canCreate&&<button onClick={()=>setModal(true)} className="bg-indigo-600 hover:bg-indigo-700 text-white text-sm py-2 px-4 rounded-md">+ Exercice</button>}</div>
     <div className="overflow-x-auto"><table className="w-full text-sm"><thead className="bg-gray-50 border-b"><tr>
       <th className="p-2 text-left text-xs text-gray-600 uppercase">Nom</th><th className="p-2 text-left text-xs text-gray-600 uppercase">Du</th>
       <th className="p-2 text-left text-xs text-gray-600 uppercase">Au</th><th className="p-2 text-center text-xs text-gray-600 uppercase">Statut</th>
@@ -292,7 +300,7 @@ function FiscalYearsTab({data}:{data:FiscalYear[]}){
         <td className="p-2 font-medium">{f.name}</td><td className="p-2 text-xs">{new Date(f.start_date).toLocaleDateString('fr-FR')}</td>
         <td className="p-2 text-xs">{new Date(f.end_date).toLocaleDateString('fr-FR')}</td>
         <td className="p-2 text-center"><span className={'px-2 py-1 rounded-full text-xs font-semibold '+(f.status==='open'?'bg-green-100 text-green-800':'bg-red-100 text-red-800')}>{f.status==='open'?'Ouvert':'Clôturé'}</span></td>
-        <td className="p-2 text-right">{f.status==='open'&&<button onClick={()=>router.post(route('accounting.fiscal-years.close',f.id))} className="text-red-600 hover:underline text-xs"> Clôturer</button>}</td>
+        <td className="p-2 text-right">{canEdit&&f.status==='open'&&<button onClick={()=>router.post(route('accounting.fiscal-years.close',f.id))} className="text-red-600 hover:underline text-xs"> Clôturer</button>}</td>
       </tr>))}</tbody></table></div>
     {modal&&<FiscalYearModal onClose={()=>setModal(false)}/>}
   </div>);
@@ -313,6 +321,7 @@ function FiscalYearModal({onClose}:{onClose:()=>void}){
 }
 
 function PeriodsTab({data}:{data:Period[]}){
+  const {canEdit}=useModulePermissions('accounting');
   return (<div className="overflow-x-auto"><table className="w-full text-sm">
     <thead className="bg-gray-50 border-b"><tr>
       <th className="p-2 text-left text-xs text-gray-600 uppercase">Période</th><th className="p-2 text-left text-xs text-gray-600 uppercase">Exercice</th>
@@ -322,9 +331,9 @@ function PeriodsTab({data}:{data:Period[]}){
       <td className="p-2 font-medium">{p.name}</td><td className="p-2 text-xs">{p.fiscal_year_name}</td>
       <td className="p-2 text-xs">{new Date(p.start_date).toLocaleDateString('fr-FR')}</td><td className="p-2 text-xs">{new Date(p.end_date).toLocaleDateString('fr-FR')}</td>
       <td className="p-2 text-center"><span className={'px-2 py-1 rounded-full text-xs font-semibold '+(p.status==='open'?'bg-green-100 text-green-800':'bg-red-100 text-red-800')}>{p.status==='open'?'Ouverte':'Clôturée'}</span></td>
-      <td className="p-2 text-right">{p.status==='open'
+      <td className="p-2 text-right">{canEdit&&p.status==='open'
         ?<button onClick={()=>router.post(route('accounting.periods.close',p.id))} className="text-red-600 hover:underline text-xs"> Clôturer</button>
-        :<button onClick={()=>router.post(route('accounting.periods.reopen',p.id))} className="text-green-600 hover:underline text-xs"> Rouvrir</button>}</td>
+        :canEdit?<button onClick={()=>router.post(route('accounting.periods.reopen',p.id))} className="text-green-600 hover:underline text-xs"> Rouvrir</button>:null}</td>
     </tr>))}</tbody></table></div>);
 }
 

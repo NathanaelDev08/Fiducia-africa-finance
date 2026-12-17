@@ -9,6 +9,7 @@ import SelectInput from '@/Components/SelectInput';
 import InputError from '@/Components/InputError';
 import PrimaryButton from '@/Components/PrimaryButton';
 import SecondaryButton from '@/Components/SecondaryButton';
+import useModulePermissions from '@/Components/useModulePermissions';
 import { FileText, BookOpen, Notebook, Scale, List, Plus, Trash2 } from 'lucide-react';
 
 interface Journal { id: number; code: string; name: string; }
@@ -67,6 +68,7 @@ function InlineAccountCreate({ index, number, onCreate }: { index: number; numbe
 }
 
 export default function CreateEcriture({ journals, accounts, activeTab, errors }: Props) {
+    const { canCreate: canCreateAccounts } = useModulePermissions('accounting');
     const tabs = [
         { label: 'Écritures', href: route('accounting.index'), active: activeTab === 'ecritures', icon: FileText },
         { label: 'Plan Comptable', href: route('accounting.plan'), active: activeTab === 'plan', icon: List },
@@ -239,7 +241,7 @@ export default function CreateEcriture({ journals, accounts, activeTab, errors }
                                                     placeholder="N° ou nom du compte"
                                                     autoComplete="off"
                                                 />
-                                                {line.account_query.trim() !== '' && line.account_id === '' && (
+                                                {line.account_query.trim() !== '' && line.account_id === '' && canCreateAccounts && (
                                                     <InlineAccountCreate
                                                         index={index}
                                                         number={line.account_query.trim()}

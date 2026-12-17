@@ -1,11 +1,13 @@
 import ErpLayout from '@/Layouts/ErpLayout';
+import type { CustomFieldDefinition } from '@/Components/CustomFieldsEditor';
+import RecordActivityPanel from '@/Components/RecordActivityPanel';
 import { Head, Link, router } from '@inertiajs/react';
 import { useRef, useState } from 'react';
+import useModulePermissions from '@/Components/useModulePermissions';
 
 interface Contract { id: number; contract_number: string; contract_type: string; start_date: string; end_date: string | null; base_salary: number; status: string; }
 interface Document { id: number; document_type: string; name: string; file_url: string | null; status: string; expires_at: string | null; }
 interface Child { id: number; name: string; birth_date: string | null; }
-
 interface EmployeeDetails {
     id: number; matricule: string; first_name: string; last_name: string; full_name: string;
     photo_path: string | null; photo_url: string | null;
@@ -16,6 +18,7 @@ interface EmployeeDetails {
     spouse_name: string | null; spouse_profession: string | null; spouse_employer: string | null;
     hire_date: string; seniority_date: string | null; status: string;
     bank_name: string | null; bank_account: string | null; mobile_money: string | null; payment_method: string | null;
+    custom_fields: Record<string, string | number | boolean | null>;
     department: { id: number; name: string } | null;
     position: { id: number; name: string } | null;
     contracts: Contract[];
@@ -23,7 +26,7 @@ interface EmployeeDetails {
     children: Child[];
 }
 
-interface Props { employee: EmployeeDetails; departments: { id: number; name: string }[]; positions: any[]; contractTypes: any[]; }
+interface Props { employee: EmployeeDetails; departments: { id: number; name: string }[]; positions: any[]; contractTypes: any[]; customFieldDefinitions: CustomFieldDefinition[]; }
 
 const STATUS_CONFIG: Record<string, { label: string; color: string }> = {
     active: { label: 'Actif', color: 'bg-green-100 text-green-800' },
@@ -34,7 +37,8 @@ const STATUS_CONFIG: Record<string, { label: string; color: string }> = {
 
 const formatMoney = (v: number) => (v || 0).toLocaleString('fr-FR') + ' FCFA';
 
-export default function Show({ employee, departments, positions, contractTypes }: Props) {
+export default function Show({ employee, departments, positions, contractTypes, customFieldDefinitions }: Props) {
+    const { canEdit, canDelete } = useModulePermissions('hr');
     const [showEditModal, setShowEditModal] = useState(false);
     const [confirmDelete, setConfirmDelete] = useState(false);
     const [confirmAction, setConfirmAction] = useState<{ label: string; route: string; color: string } | null>(null);
@@ -86,7 +90,7 @@ export default function Show({ employee, departments, positions, contractTypes }
                                             {employee.first_name[0]}{employee.last_name[0]}
                                         </div>
                                     )}
-                                    <button
+                                    {canEdit && <button
                                         type="button"
                                         onClick={() => photoInputRef.current?.click()}
                                         disabled={uploadingPhoto}
@@ -94,8 +98,8 @@ export default function Show({ employee, departments, positions, contractTypes }
                                         className="absolute -bottom-1 -right-1 bg-indigo-600 hover:bg-indigo-700 text-white rounded-full w-6 h-6 flex items-center justify-center text-xs shadow disabled:opacity-50"
                                     >
                                         {uploadingPhoto ? '…' : ''}
-                                    </button>
-                                    <input ref={photoInputRef} type="file" accept="image/png,image/jpeg,image/jpg,image/webp" className="hidden" onChange={handlePhotoChange} />
+                                    </button>}
+                                    {canEdit && <input ref={photoInputRef} type="file" accept="image/png,image/jpeg,image/jpg,image/webp" className="hidden" onChange={handlePhotoChange} />}
                                 </div>
                                 <div>
                                     <h1 className="text-2xl font-bold text-gray-900">{employee.full_name}</h1>
@@ -103,9 +107,9 @@ export default function Show({ employee, departments, positions, contractTypes }
                                         <span className="text-sm text-gray-500 font-mono">{employee.matricule}</span>
                                         <span className={'px-2 py-0.5 rounded-full text-xs font-semibold ' + cfg.color}>{cfg.label}</span>
                                     </div>
-                                    <button type="button" onClick={() => photoInputRef.current?.click()} disabled={uploadingPhoto} className="text-xs text-indigo-600 hover:underline mt-1 disabled:opacity-50">
+                                    {canEdit && <button type="button" onClick={() => photoInputRef.current?.click()} disabled={uploadingPhoto} className="text-xs text-indigo-600 hover:underline mt-1 disabled:opacity-50">
                                         {uploadingPhoto ? 'Envoi…' : 'Changer la photo'}
-                                    </button>
+                                    </button>}
                                     <div className="flex flex-wrap gap-3 mt-2 text-sm text-gray-600">
                                         {employee.department && <span> {employee.department.name}</span>}
                                         {employee.position && <span> {employee.position.name}</span>}
@@ -114,18 +118,31 @@ export default function Show({ employee, departments, positions, contractTypes }
                                 </div>
                             </div>
                             <div className="flex flex-wrap gap-2">
-                                <button onClick={() => setShowEditModal(true)} className="bg-blue-600 hover:bg-blue-700 text-white font-medium py-2 px-4 rounded-md text-sm"> Modifier</button>
-                                {employee.status === 'active' ? (
+                                {canEdit && <button onClick={() => setShowEditModal(true)} className="bg-blue-600 hover:bg-blue-700 text-white font-medium py-2 px-4 rounded-md text-sm"> Modifier</button>}
+                                {canEdit && (employee.status === 'active' ? (
                                     <button onClick={() => setConfirmAction({ label: 'Désactiver cet employé', route: route('hr.employees.deactivate', employee.id), color: 'yellow' })}
                                         className="bg-yellow-500 hover:bg-yellow-600 text-white font-medium py-2 px-4 rounded-md text-sm"> Désactiver</button>
                                 ) : (
                                     <button onClick={() => setConfirmAction({ label: 'Réactiver cet employé', route: route('hr.employees.activate', employee.id), color: 'green' })}
                                         className="bg-green-600 hover:bg-green-700 text-white font-medium py-2 px-4 rounded-md text-sm">▶ Réactiver</button>
-                                )}
-                                <button onClick={() => setConfirmDelete(true)} className="bg-red-600 hover:bg-red-700 text-white font-medium py-2 px-4 rounded-md text-sm"> Supprimer</button>
+                                ))}
+                                {canDelete && <button onClick={() => setConfirmDelete(true)} className="bg-red-600 hover:bg-red-700 text-white font-medium py-2 px-4 rounded-md text-sm"> Supprimer</button>}
                             </div>
                         </div>
                     </div>
+
+                    {customFieldDefinitions.length > 0 && (
+                        <div className="bg-white rounded-lg shadow-sm p-6">
+                            <h3 className="font-bold text-gray-800 mb-4">Champs personnalisés</h3>
+                            <dl className="grid grid-cols-1 gap-3 text-sm sm:grid-cols-2 lg:grid-cols-3">
+                                {customFieldDefinitions.map((field) => {
+                                    const value = employee.custom_fields?.[field.field_key];
+                                    const displayValue = typeof value === 'boolean' ? (value ? 'Oui' : 'Non') : value == null || value === '' ? '—' : String(value);
+                                    return <InfoRow key={field.id} label={field.label} value={displayValue} />;
+                                })}
+                            </dl>
+                        </div>
+                    )}
 
                     <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
                         {/* INFOS PERSO */}
@@ -217,6 +234,8 @@ export default function Show({ employee, departments, positions, contractTypes }
                         )}
                     </div>
 
+                    <RecordActivityPanel entityType="employee" recordId={employee.id} recordLabel={employee.full_name} />
+
                     {/* ENFANTS */}
                     <EmployeeChildrenSection employeeId={employee.id} items={employee.children} />
                 </div>
@@ -283,6 +302,7 @@ function InfoRow({ label, value, highlight = false }: { label: string; value: st
 
 /* ===== ENFANTS (CRUD inline) ===== */
 function EmployeeChildrenSection({ employeeId, items }: { employeeId: number; items: Child[] }) {
+    const { canCreate, canDelete } = useModulePermissions('hr');
     const [name, setName] = useState('');
     const [birthDate, setBirthDate] = useState('');
     const [processing, setProcessing] = useState(false);
@@ -313,22 +333,22 @@ function EmployeeChildrenSection({ employeeId, items }: { employeeId: number; it
                     <thead className="bg-gray-50 border-b"><tr>
                         <th className="p-2 text-left text-xs text-gray-600 uppercase">Nom</th>
                         <th className="p-2 text-left text-xs text-gray-600 uppercase">Naissance</th>
-                        <th className="p-2 text-right text-xs text-gray-600 uppercase">Actions</th>
+                        {(canDelete) && <th className="p-2 text-right text-xs text-gray-600 uppercase">Actions</th>}
                     </tr></thead>
                     <tbody className="divide-y">
                         {items.map((c) => (
                             <tr key={c.id}>
                                 <td className="p-2">{c.name}</td>
                                 <td className="p-2 text-xs">{c.birth_date ? new Date(c.birth_date).toLocaleDateString('fr-FR') : '—'}</td>
-                                <td className="p-2 text-right">
+                                {canDelete && <td className="p-2 text-right">
                                     <button onClick={() => setConfirmDeleteId(c.id)} className="text-red-600 hover:underline text-xs"> Supprimer</button>
-                                </td>
+                                </td>}
                             </tr>
                         ))}
                     </tbody>
                 </table>
             )}
-            <form onSubmit={addChild} className="flex flex-wrap items-end gap-3">
+            {canCreate && <form onSubmit={addChild} className="flex flex-wrap items-end gap-3">
                 <div className="flex-1 min-w-[160px]">
                     <label className="block text-sm font-medium text-gray-700 mb-1">Nom de l'enfant *</label>
                     <input type="text" value={name} onChange={(e) => setName(e.target.value)} className="w-full rounded-md border-gray-300 text-sm" required />
@@ -340,9 +360,9 @@ function EmployeeChildrenSection({ employeeId, items }: { employeeId: number; it
                 <button type="submit" disabled={processing} className="bg-indigo-600 hover:bg-indigo-700 text-white text-sm py-2 px-4 rounded-md disabled:opacity-50">
                     {processing ? '...' : '+ Ajouter un enfant'}
                 </button>
-            </form>
+            </form>}
 
-            {confirmDeleteId !== null && (
+            {canDelete && confirmDeleteId !== null && (
                 <div className="fixed inset-0 bg-black/50 flex items-center justify-center z-50 p-4">
                     <div className="bg-white rounded-lg shadow-2xl max-w-md w-full">
                         <div className="p-6">

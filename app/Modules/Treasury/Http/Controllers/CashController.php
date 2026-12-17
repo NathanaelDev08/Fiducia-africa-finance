@@ -38,6 +38,8 @@ class CashController extends Controller
                 'period_end' => $r->period_end->toDateString(),
                 'opening_balance' => (float) $r->opening_balance,
                 'closing_balance' => (float) $r->closing_balance,
+                'expected_closing_balance' => $r->expected_closing_balance !== null ? (float) $r->expected_closing_balance : null,
+                'reconciliation_difference' => $r->reconciliation_difference !== null ? (float) $r->reconciliation_difference : null,
                 'status' => $r->status,
                 'transactions_count' => $r->transactions_count,
             ]);
@@ -96,6 +98,41 @@ class CashController extends Controller
         $register->delete();
 
         return back()->with('success', 'Session de caisse supprimée.');
+    }
+
+    public function closeRegister(Request $request, CashRegister $register)
+    {
+        if ($register->company_id !== $this->company($request)->id) abort(403);
+        if ($register->status === 'closed') {
+            return back()->with('error', 'Cette session est déjà clôturée.');
+        }
+
+        $data = $request->validate([
+            'closing_balance' => ['required', 'numeric'],
+        ]);
+
+        $transactionsIn = (float) $register->transactions()->where('type', 'in')->sum('amount');
+        $transactionsOut = (float) $register->transactions()->where('type', 'out')->sum('amount');
+        $expected = (float) $register->opening_balance + $transactionsIn - $transactionsOut;
+        $closing = (float) $data['closing_balance'];
+        $difference = round($closing - $expected, 2);
+
+        $register->update([
+            'closing_balance' => $closing,
+            'expected_closing_balance' => $expected,
+            'reconciliation_difference' => $difference,
+            'closed_at' => $difference == 0.0 ? now() : null,
+            'closed_by' => $difference == 0.0 ? $request->user()->id : null,
+            'status' => $difference == 0.0 ? 'closed' : 'reconciliation_error',
+        ]);
+
+        if ($difference != 0.0) {
+            return back()->withErrors([
+                'closing_balance' => 'Clôture bloquée : écart de caisse de ' . number_format($difference, 0, ',', ' ') . ' FCFA.',
+            ]);
+        }
+
+        return back()->with('success', 'Session de caisse clôturée et rapprochée.');
     }
 
     public function storeTransaction(Request $request)

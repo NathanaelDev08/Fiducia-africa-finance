@@ -3,6 +3,7 @@
 namespace App\Modules\Hr\Models;
 
 use App\Models\Company;
+use App\Models\RecordActivity;
 use App\Models\User;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
@@ -67,6 +68,7 @@ class Employee extends Model
         'payment_method',
         'payment_currency',
         'leave_alert_sent_at',
+        'custom_fields',
     ];
 
     protected $casts = [
@@ -76,6 +78,7 @@ class Employee extends Model
         'exit_date' => 'date',
         'dependents_count' => 'integer',
         'leave_alert_sent_at' => 'datetime',
+        'custom_fields' => 'array',
     ];
 
     protected $hidden = [
@@ -145,6 +148,13 @@ class Employee extends Model
     public function children(): HasMany
     {
         return $this->hasMany(EmployeeChild::class, 'employee_id');
+    }
+
+    public function activities(): HasMany
+    {
+        return $this->hasMany(RecordActivity::class, 'record_id')
+            ->where('entity_type', 'employee')
+            ->latest();
     }
 
     /**

@@ -6,6 +6,7 @@ import KanbanBoard from '@/Components/KanbanBoard';
 import { Building2, Landmark, TrendingDown, Wallet } from 'lucide-react';
 import SummaryCard from '@/Components/SummaryCard';
 import TabBar from '@/Components/TabBar';
+import useModulePermissions from '@/Components/useModulePermissions';
 
 interface Asset { id:number; code:string; name:string; acquisition_date:string; acquisition_cost:number; residual_value:number; useful_life_months:number; monthly:number; status:string; accumulated:number; net_book_value:number; }
 interface Dep { id:number; asset:{code:string;name:string}; period:string; amount:number; accumulated:number; net_book_value:number; status:string; is_posted:boolean; }
@@ -44,10 +45,11 @@ export default function Index(p:Props){
 }
 
 function AssetsTab({assets}:{assets:Asset[]}){
+  const {canCreate,canEdit,canDelete}=useModulePermissions('assets');
   const [modal,setModal]=useState<null|{mode:'create'}|{mode:'edit';item:Asset}>(null);
   const [del,setDel]=useState<Asset|null>(null);
   return (<div>
-    <div className="flex justify-end mb-4"><button onClick={()=>setModal({mode:'create'})} className="bg-indigo-600 hover:bg-indigo-700 text-white text-sm py-2 px-4 rounded-md">+ Immobilisation</button></div>
+    <div className="flex justify-end mb-4">{canCreate&&<button onClick={()=>setModal({mode:'create'})} className="bg-indigo-600 hover:bg-indigo-700 text-white text-sm py-2 px-4 rounded-md">+ Immobilisation</button>}</div>
     <div className="overflow-x-auto"><table className="w-full text-sm">
       <thead className="bg-gray-50 border-b"><tr>
         <th className="p-2 text-left text-xs text-gray-600 uppercase">Code</th><th className="p-2 text-left text-xs text-gray-600 uppercase">Désignation</th>
@@ -64,8 +66,8 @@ function AssetsTab({assets}:{assets:Asset[]}){
           <td className="p-2 text-right font-mono">{formatMoney(a.monthly)}</td>
           <td className="p-2 text-right font-mono text-red-700">{formatMoney(a.accumulated)}</td>
           <td className="p-2 text-right font-mono font-semibold text-green-700">{formatMoney(a.net_book_value)}</td>
-          <td className="p-2 text-right"><button onClick={()=>setModal({mode:'edit',item:a})} aria-label={`Modifier l'immobilisation ${a.name}`} className="text-blue-600 hover:underline text-xs mr-3">Modifier</button>
-          <button onClick={()=>setDel(a)} aria-label={`Supprimer l'immobilisation ${a.name}`} className="text-red-600 hover:underline text-xs">Supprimer</button></td>
+          <td className="p-2 text-right">{canEdit&&<button onClick={()=>setModal({mode:'edit',item:a})} aria-label={`Modifier l'immobilisation ${a.name}`} className="text-blue-600 hover:underline text-xs mr-3">Modifier</button>}
+          {canDelete&&<button onClick={()=>setDel(a)} aria-label={`Supprimer l'immobilisation ${a.name}`} className="text-red-600 hover:underline text-xs">Supprimer</button>}</td>
         </tr>))}</tbody></table></div>
     {modal&&<AssetModal mode={modal.mode} item={modal.mode==='edit'?modal.item:undefined} onClose={()=>setModal(null)}/>}
     {del&&<ConfirmDelete label={del.name} onClose={()=>setDel(null)} onConfirm={()=>router.delete(route('assets.destroy',del.id))}/>}
@@ -93,12 +95,13 @@ function AssetModal({mode,item,onClose}:{mode:'create'|'edit';item?:Asset;onClos
 }
 
 function DepTab({depreciations,currentPeriod}:{depreciations:Dep[];currentPeriod:string}){
+  const {canCreate,canEdit}=useModulePermissions('assets');
   const [period,setPeriod]=useState(currentPeriod);
   const [view,setView]=useState<ViewMode>('list');
   return (<div>
     <div className="flex gap-3 items-center mb-4">
       <input type="month" value={period} onChange={e=>setPeriod(e.target.value)} className="rounded-md border-gray-300 text-sm"/>
-      <button onClick={()=>router.post(route('assets.generate'),{period})} className="bg-indigo-600 hover:bg-indigo-700 text-white text-sm py-2 px-4 rounded-md"> Générer les dotations</button>
+      {canCreate&&<button onClick={()=>router.post(route('assets.generate'),{period})} className="bg-indigo-600 hover:bg-indigo-700 text-white text-sm py-2 px-4 rounded-md"> Générer les dotations</button>}
       <div className="ml-auto"><ViewSwitcher value={view} onChange={setView}/></div>
     </div>
     {view==='list'?(
@@ -115,7 +118,7 @@ function DepTab({depreciations,currentPeriod}:{depreciations:Dep[];currentPeriod
           <td className="p-2 text-right font-mono text-red-700">{formatMoney(d.accumulated)}</td>
           <td className="p-2 text-right font-mono text-green-700">{formatMoney(d.net_book_value)}</td>
           <td className="p-2 text-center">{d.is_posted?<span className="px-2 py-1 rounded-full text-xs font-semibold bg-purple-100 text-purple-800"> Comptabilisé</span>:<span className="px-2 py-1 rounded-full text-xs font-semibold bg-yellow-100 text-yellow-800">Brouillon</span>}</td>
-          <td className="p-2 text-right">{!d.is_posted&&<button onClick={()=>router.post(route('assets.post',d.id))} className="text-purple-600 hover:underline text-xs"> Comptabiliser</button>}</td>
+          <td className="p-2 text-right">{canEdit&&!d.is_posted&&<button onClick={()=>router.post(route('assets.post',d.id))} className="text-purple-600 hover:underline text-xs"> Comptabiliser</button>}</td>
         </tr>))}</tbody></table></div>
     ):(
     <KanbanBoard
@@ -139,7 +142,7 @@ function DepTab({depreciations,currentPeriod}:{depreciations:Dep[];currentPeriod
             <span className="text-red-700">Cumul {formatMoney(d.accumulated)}</span>
             <span className="font-semibold text-green-700">VNC {formatMoney(d.net_book_value)}</span>
           </div>
-          {!d.is_posted&&<div className="mt-3 flex border-t border-gray-100 pt-2 text-xs">
+          {canEdit&&!d.is_posted&&<div className="mt-3 flex border-t border-gray-100 pt-2 text-xs">
             <button onClick={()=>router.post(route('assets.post',d.id))} className="text-purple-600 hover:underline"> Comptabiliser</button>
           </div>}
         </div>

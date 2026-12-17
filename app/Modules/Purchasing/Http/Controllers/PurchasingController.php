@@ -4,8 +4,12 @@ namespace App\Modules\Purchasing\Http\Controllers;
 use App\Http\Controllers\Controller;
 use App\Models\Company;
 use App\Modules\Accounting\Models\Account;
+use App\Modules\Accounting\Models\AccountingEntry;
 use App\Modules\Purchasing\Models\{Supplier, PurchaseOrder, PurchaseOrderItem, PurchaseInvoice, PurchaseInvoiceItem, SupplierPayment};
 use App\Modules\Purchasing\Services\PurchasingAccountingService;
+use App\Support\CustomFieldService;
+use App\Support\DocumentWorkflowService;
+use App\Modules\Inventory\Models\StockItem;
 use Illuminate\Http\Request;
 use Illuminate\Validation\Rule;
 use Inertia\Inertia;
@@ -33,20 +37,23 @@ class PurchasingController extends Controller
     public function index(Request $request)
     {
         $company = $this->company($request);
+        $canViewAccounting = $request->user()->can('viewAny', AccountingEntry::class);
+        $canPostAccounting = $request->user()->can('create', AccountingEntry::class);
 
         $suppliers = Supplier::where('company_id', $company->id)->orderBy('name')->get()
-            ->map(fn ($s) => ['id'=>$s->id,'code'=>$s->code,'name'=>$s->name,'contact_name'=>$s->contact_name,'email'=>$s->email,'phone'=>$s->phone,'tax_number'=>$s->tax_number,'account_number'=>$s->account_number,'is_active'=>(bool)$s->is_active]);
+            ->map(fn ($s) => ['id'=>$s->id,'code'=>$s->code,'name'=>$s->name,'contact_name'=>$s->contact_name,'email'=>$s->email,'phone'=>$s->phone,'tax_number'=>$s->tax_number,'account_number'=>$s->account_number,'is_active'=>(bool)$s->is_active,'custom_fields'=>$s->custom_fields ?? []]);
 
         $orders = PurchaseOrder::where('company_id', $company->id)->with('supplier')->orderByDesc('order_date')->get()
             ->map(fn ($o) => ['id'=>$o->id,'reference'=>$o->reference,'supplier'=>['id'=>$o->supplier->id,'name'=>$o->supplier->name],'order_date'=>$o->order_date->toDateString(),'expected_date'=>$o->expected_date?->toDateString(),'status'=>$o->status,'total_ttc'=>(float)$o->total_ttc]);
 
         $invoices = PurchaseInvoice::where('company_id', $company->id)->with('supplier')->orderByDesc('invoice_date')->get()
-            ->map(fn ($i) => ['id'=>$i->id,'reference'=>$i->reference,'supplier_invoice_number'=>$i->supplier_invoice_number,'supplier'=>['id'=>$i->supplier->id,'name'=>$i->supplier->name],'invoice_date'=>$i->invoice_date->toDateString(),'due_date'=>$i->due_date?->toDateString(),'status'=>$i->status,'total_ttc'=>(float)$i->total_ttc,'amount_paid'=>(float)$i->amount_paid,'remaining'=>(float)$i->total_ttc-(float)$i->amount_paid,'is_posted'=>!is_null($i->accounting_entry_id)]);
+            ->map(fn ($i) => ['id'=>$i->id,'reference'=>$i->reference,'supplier_invoice_number'=>$i->supplier_invoice_number,'supplier'=>['id'=>$i->supplier->id,'name'=>$i->supplier->name],'invoice_date'=>$i->invoice_date->toDateString(),'due_date'=>$i->due_date?->toDateString(),'status'=>$i->status,'approval_status'=>$i->approval_status,'total_ttc'=>(float)$i->total_ttc,'amount_paid'=>(float)$i->amount_paid,'remaining'=>(float)$i->total_ttc-(float)$i->amount_paid,'is_posted'=>!is_null($i->accounting_entry_id),'accounting_entry_id'=>$canViewAccounting ? $i->accounting_entry_id : null]);
 
         $payments = SupplierPayment::where('company_id', $company->id)->with(['supplier','purchaseInvoice'])->orderByDesc('payment_date')->get()
-            ->map(fn ($p) => ['id'=>$p->id,'reference'=>$p->reference,'supplier'=>['id'=>$p->supplier->id,'name'=>$p->supplier->name],'invoice_reference'=>$p->purchaseInvoice->reference ?? '—','payment_date'=>$p->payment_date->toDateString(),'payment_method'=>$p->payment_method,'amount'=>(float)$p->amount,'is_posted'=>!is_null($p->accounting_entry_id)]);
+            ->map(fn ($p) => ['id'=>$p->id,'reference'=>$p->reference,'supplier'=>['id'=>$p->supplier->id,'name'=>$p->supplier->name],'invoice_id'=>$p->purchase_invoice_id,'invoice_reference'=>$p->purchaseInvoice->reference ?? '—','payment_date'=>$p->payment_date->toDateString(),'payment_method'=>$p->payment_method,'amount'=>(float)$p->amount,'is_posted'=>!is_null($p->accounting_entry_id),'accounting_entry_id'=>$canViewAccounting ? $p->accounting_entry_id : null]);
 
         $expenseAccounts = Account::where('company_id', $company->id)->whereIn('class_number', [6])->where('is_active', true)->orderBy('number')->get(['id','number','name']);
+        $stockItems = StockItem::where('company_id', $company->id)->where('is_active', true)->orderBy('name')->get(['id','code','name','unit','quantity_on_hand','barcode']);
 
         $stats = [
             'suppliers_count' => $suppliers->count(),
@@ -61,7 +68,11 @@ class PurchasingController extends Controller
             'invoices' => $invoices,
             'payments' => $payments,
             'expenseAccounts' => $expenseAccounts,
+            'stockItems' => $stockItems,
             'stats' => $stats,
+            'customFieldDefinitions' => app(CustomFieldService::class)->definitions($company->id, 'supplier'),
+            'canViewAccounting' => $canViewAccounting,
+            'canPostAccounting' => $canPostAccounting,
             'initialTab' => $request->query('tab', 'suppliers'),
         ]);
     }
@@ -69,14 +80,21 @@ class PurchasingController extends Controller
     /* ===== SUPPLIERS ===== */
     public function storeSupplier(Request $request)
     {
-        $data = $request->validate(['code' => ['required', 'string', 'max:20', \Illuminate\Validation\Rule::unique('suppliers')->where('company_id', $this->company($request)->id)],'name'=>'required|string|max:255','contact_name'=>'nullable|string','email'=>'nullable|email','phone'=>'nullable|string','address'=>'nullable|string','tax_number'=>'nullable|string','account_number'=>'nullable|string']);
-        Supplier::create(array_merge($data, ['company_id' => $this->company($request)->id]));
+        $company = $this->company($request);
+        $data = $request->validate(['code' => ['required', 'string', 'max:20', \Illuminate\Validation\Rule::unique('suppliers')->where('company_id', $company->id)],'name'=>'required|string|max:255','contact_name'=>'nullable|string','email'=>'nullable|email','phone'=>'nullable|string','address'=>'nullable|string','tax_number'=>'nullable|string','account_number'=>'nullable|string']);
+        $data['custom_fields'] = app(CustomFieldService::class)->validateValues($request, $company->id, 'supplier');
+        Supplier::create(array_merge($data, ['company_id' => $company->id]));
         return back()->with('success', 'Fournisseur créé.');
     }
     public function updateSupplier(Request $request, Supplier $supplier)
     {
-        if ($supplier->company_id !== $this->company($request)->id) abort(403);
-        $data = $request->validate(['code' => ['required', 'string', 'max:20', \Illuminate\Validation\Rule::unique('suppliers')->where('company_id', $this->company($request)->id)],'name'=>'required|string|max:255','contact_name'=>'nullable|string','email'=>'nullable|email','phone'=>'nullable|string','address'=>'nullable|string','tax_number'=>'nullable|string','account_number'=>'nullable|string']);
+        $company = $this->company($request);
+        if ($supplier->company_id !== $company->id) abort(403);
+        $data = $request->validate(['code' => ['required', 'string', 'max:20', \Illuminate\Validation\Rule::unique('suppliers')->where('company_id', $company->id)->ignore($supplier->id)],'name'=>'required|string|max:255','contact_name'=>'nullable|string','email'=>'nullable|email','phone'=>'nullable|string','address'=>'nullable|string','tax_number'=>'nullable|string','account_number'=>'nullable|string']);
+        if (! $request->exists('custom_fields')) {
+            $request->merge(['custom_fields' => $supplier->custom_fields ?? []]);
+        }
+        $data['custom_fields'] = app(CustomFieldService::class)->validateValues($request, $company->id, 'supplier');
         $supplier->update($data);
         return back()->with('success', 'Fournisseur mis à jour.');
     }
@@ -96,6 +114,7 @@ class PurchasingController extends Controller
             'supplier_id' => ['required', Rule::exists('suppliers', 'id')->where('company_id', $company->id)],
             'expected_date' => 'nullable|date',
             'items' => 'required|array|min:1',
+            'items.*.stock_item_id' => ['nullable', Rule::exists('stock_items', 'id')->where('company_id', $company->id)],
             'items.*.description' => 'required|string',
             'items.*.quantity' => 'required|numeric|min:0.01',
             'items.*.unit_price' => 'required|numeric|min:0',
@@ -137,6 +156,7 @@ class PurchasingController extends Controller
             $totalHt += $ht; $totalTax += $tax;
             PurchaseOrderItem::create([
                 'purchase_order_id' => $order->id,
+                'stock_item_id' => $it['stock_item_id'] ?? null,
                 'description' => $it['description'],
                 'quantity' => $it['quantity'],
                 'unit_price' => $it['unit_price'],
@@ -161,6 +181,7 @@ class PurchasingController extends Controller
             'items' => 'required|array|min:1',
             'items.*.description' => 'required|string',
             'items.*.account_id' => ['nullable', Rule::exists('accounts', 'id')->where('company_id', $company->id)],
+            'items.*.stock_item_id' => ['nullable', Rule::exists('stock_items', 'id')->where('company_id', $company->id)],
             'items.*.quantity' => 'required|numeric|min:0.01',
             'items.*.unit_price' => 'required|numeric|min:0',
             'items.*.tax_rate' => 'required|numeric|min:0',
@@ -189,6 +210,7 @@ class PurchasingController extends Controller
             PurchaseInvoiceItem::create([
                 'purchase_invoice_id' => $invoice->id,
                 'account_id' => $it['account_id'] ?? null,
+                'stock_item_id' => $it['stock_item_id'] ?? null,
                 'description' => $it['description'],
                 'quantity' => $it['quantity'],
                 'unit_price' => $it['unit_price'],
@@ -204,10 +226,95 @@ class PurchasingController extends Controller
     public function postInvoice(Request $request, PurchaseInvoice $invoice)
     {
         if ($invoice->company_id !== $this->company($request)->id) abort(403);
+        $this->authorize('create', AccountingEntry::class);
         try {
             app(PurchasingAccountingService::class)->postInvoice($invoice);
             return back()->with('success', 'Facture comptabilisée (OD générée).');
         } catch (\Exception $e) {
+            return back()->with('error', $e->getMessage());
+        }
+    }
+
+    public function createCreditNote(Request $request, PurchaseInvoice $invoice)
+    {
+        if ($invoice->company_id !== $this->company($request)->id) abort(403);
+        if ($invoice->credit_note_of_id) return back()->with('error', 'Cet avoir est déjà lié à une facture.');
+
+        return \DB::transaction(function () use ($invoice): \Illuminate\Http\RedirectResponse {
+            $invoice->load('items');
+            $credit = PurchaseInvoice::create([
+                'company_id' => $invoice->company_id,
+                'supplier_id' => $invoice->supplier_id,
+                'credit_note_of_id' => $invoice->id,
+                'reference' => $this->nextRef('AVF', 'purchase_invoices'),
+                'invoice_date' => now()->toDateString(),
+                'due_date' => now()->toDateString(),
+                'status' => 'draft',
+                'approval_status' => 'draft',
+                'total_ht' => $invoice->total_ht,
+                'total_tax' => $invoice->total_tax,
+                'total_ttc' => $invoice->total_ttc,
+            ]);
+            foreach ($invoice->items as $item) {
+                PurchaseInvoiceItem::create([
+                    'purchase_invoice_id' => $credit->id,
+                    'account_id' => $item->account_id,
+                    'stock_item_id' => $item->stock_item_id,
+                    'description' => $item->description,
+                    'quantity' => $item->quantity,
+                    'unit_price' => $item->unit_price,
+                    'tax_rate' => $item->tax_rate,
+                    'total_ht' => $item->total_ht,
+                    'total_tax' => $item->total_tax,
+                    'total_ttc' => $item->total_ttc,
+                ]);
+            }
+            return back()->with('success', 'Avoir fournisseur ' . $credit->reference . ' créé.');
+        });
+    }
+
+    public function submitInvoice(Request $request, PurchaseInvoice $invoice)
+    {
+        if ($invoice->company_id !== $this->company($request)->id) abort(403);
+        try {
+            app(DocumentWorkflowService::class)->transition($invoice, 'submit', $request->user(), 'purchase_invoice');
+            return back()->with('success', 'Facture soumise pour validation.');
+        } catch (\Throwable $e) {
+            return back()->with('error', $e->getMessage());
+        }
+    }
+
+    public function approveInvoice(Request $request, PurchaseInvoice $invoice)
+    {
+        if ($invoice->company_id !== $this->company($request)->id) abort(403);
+        try {
+            app(DocumentWorkflowService::class)->transition($invoice, 'approve', $request->user(), 'purchase_invoice');
+            return back()->with('success', 'Facture approuvée.');
+        } catch (\Throwable $e) {
+            return back()->with('error', $e->getMessage());
+        }
+    }
+
+    public function rejectInvoice(Request $request, PurchaseInvoice $invoice)
+    {
+        if ($invoice->company_id !== $this->company($request)->id) abort(403);
+        $reason = $request->input('reason');
+        try {
+            app(DocumentWorkflowService::class)->transition($invoice, 'reject', $request->user(), 'purchase_invoice', is_string($reason) ? $reason : null);
+            return back()->with('success', 'Facture rejetée.');
+        } catch (\Throwable $e) {
+            return back()->with('error', $e->getMessage());
+        }
+    }
+
+    public function cancelInvoice(Request $request, PurchaseInvoice $invoice)
+    {
+        if ($invoice->company_id !== $this->company($request)->id) abort(403);
+        $reason = $request->input('reason');
+        try {
+            app(DocumentWorkflowService::class)->transition($invoice, 'cancel', $request->user(), 'purchase_invoice', is_string($reason) ? $reason : null);
+            return back()->with('success', 'Facture annulée.');
+        } catch (\Throwable $e) {
             return back()->with('error', $e->getMessage());
         }
     }
@@ -259,6 +366,7 @@ class PurchasingController extends Controller
     public function postPayment(Request $request, SupplierPayment $payment)
     {
         if ($payment->company_id !== $this->company($request)->id) abort(403);
+        $this->authorize('create', AccountingEntry::class);
         try {
             app(PurchasingAccountingService::class)->postPayment($payment);
             return back()->with('success', 'Paiement comptabilisé.');

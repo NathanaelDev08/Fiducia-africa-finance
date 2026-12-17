@@ -4,6 +4,7 @@ import { useState, useEffect } from 'react';
 import { Banknote, CircleDollarSign, Landmark, Wallet } from 'lucide-react';
 import SummaryCard from '@/Components/SummaryCard';
 import TabBar from '@/Components/TabBar';
+import useModulePermissions from '@/Components/useModulePermissions';
 
 interface Payslip {
     id: number;
@@ -121,6 +122,7 @@ const STATUS_CONFIG: Record<string, { label: string; color: string }> = {
 const formatMoney = (v: number) => (v || 0).toLocaleString('fr-FR') + ' FCFA';
 
 export default function Show({ payRun, initialTab, employees, payItems, payrollVariables, payrollReport, preflight, permissions }: Props) {
+    const { canEdit } = useModulePermissions('payroll');
     const [activeTab, setActiveTab] = useState<TabKey>((initialTab as TabKey) || 'overview');
     const [confirmAction, setConfirmAction] = useState<{ label: string; route: string; color: string } | null>(null);
 
@@ -136,10 +138,10 @@ export default function Show({ payRun, initialTab, employees, payItems, payrollV
         router.post(confirmAction.route, payload, { onFinish: () => setConfirmAction(null) });
     };
 
-    const canCalculate = payRun.status === 'draft' && !payRun.is_locked;
-    const canValidate = permissions.validate && preflight.can_validate && payRun.status === 'calculated' && !payRun.is_locked;
-    const canPost = permissions.post && payRun.status === 'validated' && !payRun.accounting_entry_id && !payRun.is_locked;
-    const canLock = payRun.status === 'posted' && !payRun.is_locked;
+    const canCalculate = canEdit && payRun.status === 'draft' && !payRun.is_locked;
+    const canValidate = canEdit && permissions.validate && preflight.can_validate && payRun.status === 'calculated' && !payRun.is_locked;
+    const canPost = canEdit && permissions.post && payRun.status === 'validated' && !payRun.accounting_entry_id && !payRun.is_locked;
+    const canLock = canEdit && payRun.status === 'posted' && !payRun.is_locked;
 
     const cfg = STATUS_CONFIG[payRun.status] || STATUS_CONFIG.draft;
 
@@ -296,6 +298,7 @@ function OverviewTab({ payRun, employees, payItems, payrollVariables, payrollRep
 }
 
 function PayrollPayments({ payRun, report }: { payRun: PayRunDetails; report: PayrollReport }) {
+    const { canCreate } = useModulePermissions('payroll');
     const payableLiabilities = report.paymentReconciliation.filter((liability) => liability.remaining > 0);
     const form = useForm({
         liability_code: payableLiabilities[0]?.code ?? '',
@@ -306,7 +309,7 @@ function PayrollPayments({ payRun, report }: { payRun: PayRunDetails; report: Pa
         notes: '',
     });
     const selected = payableLiabilities.find((liability) => liability.code === form.data.liability_code);
-    const canRecordPayment = ['posted', 'locked'].includes(payRun.status);
+    const canRecordPayment = canCreate && ['posted', 'locked'].includes(payRun.status);
 
     return (
         <section className="rounded-lg border border-gray-200 p-5">
@@ -424,6 +427,7 @@ function PayrollVariables({ payRun, employees, payItems, variables, report }: {
     variables: PayrollVariable[];
     report: PayrollReport;
 }) {
+    const { canCreate, canDelete } = useModulePermissions('payroll');
     const form = useForm({
         employee_id: '',
         pay_item_id: '',
@@ -441,7 +445,8 @@ function PayrollVariables({ payRun, employees, payItems, variables, report }: {
         : normalizedCode === 'RETARD_HEURES'
             ? 'Heures de retard'
             : 'Nombre d’heures supplémentaires';
-    const canEdit = payRun.status === 'draft' && !payRun.is_locked;
+    const canEdit = canCreate && payRun.status === 'draft' && !payRun.is_locked;
+    const canDeleteVariable = canDelete && payRun.status === 'draft' && !payRun.is_locked;
 
     return (
         <section className="rounded-lg border border-gray-200 p-5">
@@ -524,12 +529,12 @@ function PayrollVariables({ payRun, employees, payItems, variables, report }: {
                             <th className="p-2">Date</th>
                             <th className="p-2 text-right">Quantité</th>
                             <th className="p-2 text-right">Montant</th>
-                            {canEdit && <th className="p-2">Action</th>}
+                            {canDeleteVariable && <th className="p-2">Action</th>}
                         </tr>
                     </thead>
                     <tbody className="divide-y divide-gray-100">
                         {variables.length === 0 ? (
-                            <tr><td colSpan={canEdit ? 6 : 5} className="p-5 text-center text-gray-500">Aucune variable saisie pour cette période.</td></tr>
+                            <tr><td colSpan={canDeleteVariable ? 6 : 5} className="p-5 text-center text-gray-500">Aucune variable saisie pour cette période.</td></tr>
                         ) : variables.map((variable) => (
                             <tr key={variable.id}>
                                 <td className="p-2">{variable.employee}</td>
@@ -537,7 +542,7 @@ function PayrollVariables({ payRun, employees, payItems, variables, report }: {
                                 <td className="p-2">{variable.effective_date ? new Date(`${variable.effective_date}T00:00:00`).toLocaleDateString('fr-FR') : '—'}</td>
                                 <td className="p-2 text-right">{variable.quantity ?? '—'}</td>
                                 <td className="p-2 text-right">{variable.amount ? formatMoney(variable.amount) : '—'}</td>
-                                {canEdit && (
+                                {canDeleteVariable && (
                                     <td className="p-2">
                                         <button
                                             type="button"
@@ -630,6 +635,7 @@ function PayrollVariables({ payRun, employees, payItems, variables, report }: {
 
 /* ===== ONGLET 2 : BULLETINS ===== */
 function BulletinsTab({ payRun }: { payRun: PayRunDetails }) {
+    const { canDelete } = useModulePermissions('payroll');
     const [search, setSearch] = useState('');
     const filtered = payRun.payslips.filter((ps) =>
         !search ||
@@ -673,7 +679,7 @@ function BulletinsTab({ payRun }: { payRun: PayRunDetails }) {
                                     <div className="flex items-center justify-center gap-1.5">
 <a href={route('payroll.payslip.view', ps.id)} target="_blank" rel="noopener noreferrer" title="Aperçu du bulletin" className="inline-flex items-center bg-blue-600 hover:bg-blue-700 text-white text-xs font-medium px-2 py-1.5 rounded-md"> Voir</a>
 <a href={route('payroll.payslip.pdf', ps.id)} title="Télécharger le PDF" className="inline-flex items-center bg-red-600 hover:bg-red-700 text-white text-xs font-medium px-2 py-1.5 rounded-md"> PDF</a>
-<button type="button" onClick={() => { if (window.confirm('Supprimer ce bulletin ?')) router.delete(route('payroll.payslip.destroy', ps.id)); }} title="Supprimer" className="inline-flex items-center bg-white border border-red-300 text-red-600 hover:bg-red-50 text-xs font-medium px-2 py-1.5 rounded-md">Supprimer</button>
+{canDelete && <button type="button" onClick={() => { if (window.confirm('Supprimer ce bulletin ?')) router.delete(route('payroll.payslip.destroy', ps.id)); }} title="Supprimer" className="inline-flex items-center bg-white border border-red-300 text-red-600 hover:bg-red-50 text-xs font-medium px-2 py-1.5 rounded-md">Supprimer</button>}
 </div>
                                 </td>
                             </tr>

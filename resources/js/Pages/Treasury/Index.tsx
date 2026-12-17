@@ -4,6 +4,7 @@ import { useState, useEffect } from 'react';
 import ViewSwitcher, { ViewMode } from '@/Components/ViewSwitcher';
 import KanbanBoard from '@/Components/KanbanBoard';
 import TabBar from '@/Components/TabBar';
+import useModulePermissions from '@/Components/useModulePermissions';
 
 interface Statement { id:number; account:string; period_start:string; period_end:string; opening_balance:number; closing_balance:number; status:string; lines_count:number; matched_count:number; }
 interface Line { id:number; transaction_date:string; reference:string|null; description:string|null; debit:number; credit:number; net:number; status:string; is_matched:boolean; suggested_journal_item_id:number|null; }
@@ -44,6 +45,7 @@ export default function Index(p: Readonly<Props>){
 }
 
 function StatementsTab({statements,bankAccounts}: Readonly<{statements:Statement[];bankAccounts:any[]}>){
+  const {canCreate,canEdit,canDelete}=useModulePermissions('treasury');
   const [modal,setModal]=useState(false);
   const [del,setDel]=useState<Statement|null>(null);
   const [importing,setImporting]=useState(false);
@@ -51,11 +53,11 @@ function StatementsTab({statements,bankAccounts}: Readonly<{statements:Statement
   return (<div>
     <div className="flex justify-end gap-2 mb-4">
       <a href={route('imports.templates.download',{template:'bank-statement'})} className="px-4 py-2 text-sm text-indigo-700 border border-indigo-200 rounded-md hover:bg-indigo-50">Télécharger le modèle CSV</a>
-      <label className={`px-4 py-2 text-sm text-white rounded-md cursor-pointer ${importing?'bg-gray-400':'bg-emerald-600 hover:bg-emerald-700'}`}>
+      {canCreate&&canEdit&&<label className={`px-4 py-2 text-sm text-white rounded-md cursor-pointer ${importing?'bg-gray-400':'bg-emerald-600 hover:bg-emerald-700'}`}>
         {importing?'Importation...':'Importer CSV'}
         <input type="file" accept=".csv,.txt" className="hidden" disabled={importing} onChange={(event)=>event.target.files?.[0]&&importFile(event.target.files[0])}/>
-      </label>
-      <button type="button" onClick={()=>setModal(true)} className="px-4 py-2 text-sm text-white bg-indigo-600 rounded-md hover:bg-indigo-700">+ Relevé</button>
+      </label>}
+      {canCreate&&<button type="button" onClick={()=>setModal(true)} className="px-4 py-2 text-sm text-white bg-indigo-600 rounded-md hover:bg-indigo-700">+ Relevé</button>}
     </div>
     <div className="overflow-x-auto"><table className="w-full text-sm">
       <thead className="border-b bg-gray-50"><tr>
@@ -76,7 +78,7 @@ function StatementsTab({statements,bankAccounts}: Readonly<{statements:Statement
           <td className="p-2 text-center">{s.status==='reconciled'?<span className="px-2 py-1 text-xs font-semibold text-green-800 bg-green-100 rounded-full">Rapproché</span>:<span className="px-2 py-1 text-xs font-semibold text-yellow-800 bg-yellow-100 rounded-full">Brouillon</span>}</td>
           <td className="p-2 text-right">
             <a href={route('treasury.index',{tab:'reconciliation',statement:s.id})} className="mr-3 text-xs text-indigo-600 hover:underline"> Rapprocher</a>
-            <button type="button" onClick={()=>setDel(s)} className="text-xs text-red-600 hover:underline">Supprimer</button></td>
+            {canDelete&&<button type="button" onClick={()=>setDel(s)} className="text-xs text-red-600 hover:underline">Supprimer</button>}</td>
         </tr>))}</tbody></table></div>
     {modal&&<StatementModal bankAccounts={bankAccounts} onClose={()=>setModal(false)}/>}
     {del&&<ConfirmDelete label={'relevé '+del.account} onClose={()=>setDel(null)} onConfirm={()=>router.delete(route('treasury.destroy',del.id))}/>}
@@ -103,6 +105,7 @@ function StatementModal({bankAccounts,onClose}: Readonly<{bankAccounts:any[];onC
 
 
 function ReconciliationTab({selected,lines,unmatchedItems,statements}: Readonly<{selected:Statement|null;lines:Line[];unmatchedItems:BankItem[];statements:Statement[]}>){
+  const {canCreate,canEdit,canDelete}=useModulePermissions('treasury');
   const [lineModal,setLineModal]=useState(false);
   const [matchFor,setMatchFor]=useState<Line|null>(null);
   const [view,setView]=useState<ViewMode>('list');
@@ -116,8 +119,8 @@ function ReconciliationTab({selected,lines,unmatchedItems,statements}: Readonly<
       <select value={selected.id} onChange={e=>router.get(route('treasury.index'),{tab:'reconciliation',statement:e.target.value},{preserveState:true,preserveScroll:true,replace:true})} className="text-sm border-gray-300 rounded-md">
         {statements.map(s=><option key={s.id} value={s.id}>{s.account} · {new Date(s.period_start).toLocaleDateString('fr-FR')} → {new Date(s.period_end).toLocaleDateString('fr-FR')}</option>)}
       </select>
-      <button type="button" onClick={()=>setLineModal(true)} className="px-4 py-2 text-sm text-white bg-indigo-600 rounded-md hover:bg-indigo-700">+ Ligne</button>
-      <button type="button" onClick={()=>router.post(route('treasury.reconcile',selected.id))} disabled={unmatched>0} className="px-4 py-2 text-sm text-white bg-green-600 rounded-md hover:bg-green-700 disabled:opacity-50"> Rapprocher le relevé</button>
+      {canCreate&&<button type="button" onClick={()=>setLineModal(true)} className="px-4 py-2 text-sm text-white bg-indigo-600 rounded-md hover:bg-indigo-700">+ Ligne</button>}
+      {canEdit&&<button type="button" onClick={()=>router.post(route('treasury.reconcile',selected.id))} disabled={unmatched>0} className="px-4 py-2 text-sm text-white bg-green-600 rounded-md hover:bg-green-700 disabled:opacity-50"> Rapprocher le relevé</button>}
       <div className="ml-auto text-sm text-gray-600">Débit {formatMoney(totalDebit)} · Crédit {formatMoney(totalCredit)} · <span className={unmatched>0?'text-yellow-700 font-semibold':'text-green-700 font-semibold'}>{unmatched} non rapprochée(s)</span></div>
     </div>
     {view==='list'?(
@@ -135,10 +138,10 @@ function ReconciliationTab({selected,lines,unmatchedItems,statements}: Readonly<
           <td className="p-2 font-mono text-right">{l.credit>0?formatMoney(l.credit):'—'}</td>
           <td className="p-2 text-center">{l.is_matched?<span className="px-2 py-1 text-xs font-semibold text-green-800 bg-green-100 rounded-full"> Rapprochée</span>:<span className="px-2 py-1 text-xs font-semibold text-yellow-800 bg-yellow-100 rounded-full">À rapprocher</span>}</td>
           <td className="p-2 text-right">
-            {l.is_matched
+            {canEdit&& (l.is_matched
               ?<button type="button" onClick={()=>router.post(route('treasury.lines.unmatch',l.id))} className="mr-2 text-xs text-gray-600 hover:underline">Délier</button>
-              :<button type="button" onClick={()=>setMatchFor(l)} className="mr-2 text-xs text-indigo-600 hover:underline"> Rapprocher</button>}
-            <button type="button" onClick={()=>router.delete(route('treasury.lines.destroy',l.id))} className="text-xs text-red-600 hover:underline">Supprimer</button>
+              :<button type="button" onClick={()=>setMatchFor(l)} className="mr-2 text-xs text-indigo-600 hover:underline"> Rapprocher</button>)}
+            {canDelete&&<button type="button" onClick={()=>router.delete(route('treasury.lines.destroy',l.id))} className="text-xs text-red-600 hover:underline">Supprimer</button>}
           </td>
         </tr>))}</tbody></table></div>
     ):(
@@ -164,10 +167,10 @@ function ReconciliationTab({selected,lines,unmatchedItems,statements}: Readonly<
             <span>{l.credit>0?'Crédit '+formatMoney(l.credit):''}</span>
           </div>
           <div className="mt-3 flex gap-3 border-t border-gray-100 pt-2 text-xs">
-            {l.is_matched
+            {canEdit&&(l.is_matched
               ?<button type="button" onClick={()=>router.post(route('treasury.lines.unmatch',l.id))} className="text-gray-600 hover:underline">Délier</button>
-              :<button type="button" onClick={()=>setMatchFor(l)} className="text-indigo-600 hover:underline"> Rapprocher</button>}
-            <button type="button" onClick={()=>router.delete(route('treasury.lines.destroy',l.id))} className="text-red-600 hover:underline"> Supprimer</button>
+              :<button type="button" onClick={()=>setMatchFor(l)} className="text-indigo-600 hover:underline"> Rapprocher</button>)}
+            {canDelete&&<button type="button" onClick={()=>router.delete(route('treasury.lines.destroy',l.id))} className="text-red-600 hover:underline"> Supprimer</button>}
           </div>
         </div>
       )}
@@ -178,6 +181,7 @@ function ReconciliationTab({selected,lines,unmatchedItems,statements}: Readonly<
   </div>);
 }
 function CashTab({cashRegisters,selectedCash,cashTransactions}: Readonly<{cashRegisters:CashRegister[];selectedCash:CashRegister|null;cashTransactions:CashTransaction[]}>) {
+  const {canCreate,canEdit,canDelete}=useModulePermissions('cash');
   const [selectedId,setSelectedId]=useState<number|null>(selectedCash?.id ?? (cashRegisters[0]?.id ?? null));
   const [registerModal,setRegisterModal]=useState(false);
   const [transactionModal,setTransactionModal]=useState(false);
@@ -196,9 +200,9 @@ function CashTab({cashRegisters,selectedCash,cashTransactions}: Readonly<{cashRe
 
   return (<div>
     <div className="flex flex-wrap gap-3 mb-6">
-      <button type="button" onClick={()=>setRegisterModal(true)} className="px-4 py-2 text-sm text-white bg-indigo-600 rounded-md hover:bg-indigo-700">+ Session de caisse</button>
-      <button type="button" onClick={()=>setTransactionModal(true)} disabled={!selectedId} className="px-4 py-2 text-sm text-white bg-green-600 rounded-md hover:bg-green-700 disabled:opacity-50">+ Transaction</button>
-      <button type="button" onClick={()=>setImporting(true)} disabled={!selectedId} className="px-4 py-2 text-sm text-white bg-yellow-600 rounded-md hover:bg-yellow-700 disabled:opacity-50">Importer</button>
+      {canCreate&&<button type="button" onClick={()=>setRegisterModal(true)} className="px-4 py-2 text-sm text-white bg-indigo-600 rounded-md hover:bg-indigo-700">+ Session de caisse</button>}
+      {canCreate&&<button type="button" onClick={()=>setTransactionModal(true)} disabled={!selectedId} className="px-4 py-2 text-sm text-white bg-green-600 rounded-md hover:bg-green-700 disabled:opacity-50">+ Transaction</button>}
+      {canCreate&&canEdit&&<button type="button" onClick={()=>setImporting(true)} disabled={!selectedId} className="px-4 py-2 text-sm text-white bg-yellow-600 rounded-md hover:bg-yellow-700 disabled:opacity-50">Importer</button>}
       <a href={exportUrl} className={`px-4 py-2 text-sm text-white rounded-md ${selectedId ? 'bg-gray-800 hover:bg-gray-900' : 'bg-gray-400 cursor-not-allowed'}`}>
         Exporter CSV
       </a>
@@ -254,7 +258,7 @@ function CashTab({cashRegisters,selectedCash,cashTransactions}: Readonly<{cashRe
               <td className="p-2 text-xs">{tx.description || '—'}</td>
               <td className="p-2 text-right text-xs capitalize">{tx.type==='in' ? 'Entrée' : 'Sortie'}</td>
               <td className="p-2 font-mono text-right">{formatMoney(tx.amount)}</td>
-              <td className="p-2 text-right"><button type="button" onClick={()=>router.delete(route('treasury.cash.transactions.destroy', tx.id), { onSuccess: () => router.reload() })} className="text-xs text-red-600 hover:underline">Supprimer</button></td>
+              <td className="p-2 text-right">{canDelete&&<button type="button" onClick={()=>router.delete(route('treasury.cash.transactions.destroy', tx.id), { onSuccess: () => router.reload() })} className="text-xs text-red-600 hover:underline">Supprimer</button>}</td>
             </tr>))}
         </tbody>
       </table>

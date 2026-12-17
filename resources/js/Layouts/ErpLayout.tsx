@@ -7,22 +7,33 @@ import { PageProps } from '@/types';
 import {
     LayoutDashboard, BookOpen, Users, Wallet, Landmark, BarChart3, User, Building2,
     LogOut, Menu, X, ChevronDown, ShoppingCart, ShoppingBag, Package, Boxes, Banknote,
-    Bell, Upload, Search, Check, Settings, FileText, MessageSquare
+    Bell, Upload, Search, Check, Settings, FileText, MessageSquare, Grid3X3, ArrowLeft
 } from 'lucide-react';
 
 interface Company { id: number; name: string; role: string; }
 type ErpPageProps = PageProps & {
     currentCompany?: { id: number; name: string } | null;
+    homeView?: 'dashboard' | 'launcher';
     supportSession?: { companyName: string | null; expiresAt: string | null } | null;
 };
 
 export default function ErpLayout({ children }: PropsWithChildren) {
     const page = usePage<ErpPageProps>();
     const { auth, currentCompany, supportSession } = page.props;
+    const isAppLauncher = page.component === 'AppLauncher';
+    const isGridWorkspace = isAppLauncher || page.props.homeView === 'launcher';
     const [showingNavigationDropdown, setShowingNavigationDropdown] = useState(false);
     const [companies, setCompanies] = useState<Company[]>([]);
     const [notifCount, setNotifCount] = useState(0);
     const avatar = (auth.user as any).avatar_url as string | undefined;
+    const goBack = () => {
+        if (window.history.length > 1) {
+            window.history.back();
+            return;
+        }
+
+        router.visit(isGridWorkspace ? route('applications.index') : route('dashboard'));
+    };
 
     useEffect(() => {
         const refreshSharedData = () => {
@@ -47,7 +58,7 @@ export default function ErpLayout({ children }: PropsWithChildren) {
     }, [showingNavigationDropdown]);
 
     const menuItems = [
-        { name: 'Tableau de bord', href: route('dashboard'), icon: LayoutDashboard },
+        { name: 'Tableau de bord', href: route('dashboard', { view: 'dashboard' }), icon: LayoutDashboard },
         { name: 'Comptabilité', href: route('accounting.index'), icon: BookOpen },
         { name: 'Ressources Humaines', href: route('hr.index'), icon: Users },
         { name: 'Paie', href: route('payroll.index'), icon: Wallet },
@@ -81,7 +92,7 @@ export default function ErpLayout({ children }: PropsWithChildren) {
         <div className="erp-shell flex h-[100dvh] min-h-0 overflow-hidden bg-slate-50 dark:bg-gray-900">
             <SystemFeedback />
             {/* Sidebar */}
-            <aside className="hidden min-h-0 w-72 shrink-0 flex-col border-r border-slate-200 bg-white dark:border-gray-700 dark:bg-gray-800 lg:flex">
+            {!isGridWorkspace && <aside className="hidden min-h-0 w-72 shrink-0 flex-col border-r border-slate-200 bg-white dark:border-gray-700 dark:bg-gray-800 lg:flex">
                 <div className="border-b border-slate-200 px-5 py-5 dark:border-gray-700">
                     <p className="text-xs font-semibold uppercase tracking-[0.16em] text-slate-400 dark:text-gray-500">Espace de travail</p>
                     <p className="mt-1 truncate text-sm font-semibold text-slate-700 dark:text-gray-200">
@@ -106,7 +117,7 @@ export default function ErpLayout({ children }: PropsWithChildren) {
                         );
                     })}
                 </nav>
-            </aside>
+            </aside>}
 
             {/* Main */}
             <div className="flex min-h-0 min-w-0 flex-1 flex-col">
@@ -125,7 +136,7 @@ export default function ErpLayout({ children }: PropsWithChildren) {
                     {/* Réduit le retrait à gauche et garde 32 px entre le logo et l'entreprise sur grand écran. */}
                     <div className="mx-auto max-w-7xl pl-3 pr-4 sm:pl-4 sm:pr-6 lg:pl-6 lg:pr-8">
                         <div className="flex h-16 items-center justify-between gap-2 sm:gap-4 lg:gap-8">
-                            <div className="flex items-center lg:hidden">
+                            {!isGridWorkspace && <div className="flex items-center lg:hidden">
                                 <button
                                     type="button"
                                     aria-label={showingNavigationDropdown ? 'Fermer le menu' : 'Ouvrir le menu'}
@@ -137,7 +148,20 @@ export default function ErpLayout({ children }: PropsWithChildren) {
                                         ? <X aria-hidden="true" className="h-6 w-6" />
                                         : <Menu aria-hidden="true" className="h-6 w-6" />}
                                 </button>
-                            </div>
+                            </div>}
+
+                            {!isAppLauncher && (
+                                <button
+                                type="button"
+                                onClick={goBack}
+                                title="Retour à la page précédente"
+                                aria-label="Retour à la page précédente"
+                                className="inline-flex h-10 w-10 shrink-0 items-center justify-center gap-2 rounded-full text-slate-600 transition-colors hover:bg-slate-100 hover:text-slate-900 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-navy/30 dark:text-gray-300 dark:hover:bg-gray-700 dark:hover:text-white sm:w-auto sm:px-3"
+                                >
+                                <ArrowLeft aria-hidden="true" className="h-5 w-5 stroke-[1.8]" />
+                                <span className="hidden text-sm font-medium sm:inline">Retour</span>
+                                </button>
+                            )}
 
                             <Link
                                 href={route('dashboard')}
@@ -145,11 +169,10 @@ export default function ErpLayout({ children }: PropsWithChildren) {
                                 title="Accueil"
                                 className="flex shrink-0 items-center rounded-md focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-navy"
                             >
-                                {/* Logo de 48 px, largeur naturelle conservée pour éviter toute déformation. */}
                                 <img
                                     src="/images/logo.png"
                                     alt=""
-                                    className="h-12 max-h-14 w-auto max-w-[9rem] object-contain"
+                                className="h-14 w-14 object-contain sm:h-16 sm:w-16"
                                 />
                             </Link>
 
@@ -204,12 +227,25 @@ export default function ErpLayout({ children }: PropsWithChildren) {
                                 )}
 
                                 <div className="flex shrink-0 items-center gap-1 sm:gap-3 lg:gap-6">
+                                <Link
+                                    href={route('applications.index')}
+                                    title="Applications"
+                                    aria-label="Ouvrir le lanceur d’applications"
+                                    aria-current={isAppLauncher ? 'page' : undefined}
+                                    className={`inline-flex h-10 w-10 items-center justify-center rounded-full transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-navy/30 ${
+                                        isAppLauncher
+                                            ? 'bg-brand-navy/10 text-brand-navy dark:bg-gray-700 dark:text-white'
+                                            : 'text-slate-600 hover:bg-slate-100 hover:text-slate-900 dark:text-gray-300 dark:hover:bg-gray-700 dark:hover:text-white'
+                                    }`}
+                                >
+                                    <Grid3X3 aria-hidden="true" className="h-5 w-5 stroke-[1.8]" />
+                                </Link>
                                 {/* Recherche */}
                                 <Link
                                     href={route('search')}
                                     title="Recherche globale (Ctrl+K)"
                                     aria-label="Recherche globale"
-                                    className="inline-flex h-10 w-10 items-center justify-center rounded-full text-slate-600 transition-colors hover:bg-slate-100 hover:text-slate-900 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-navy/30 dark:text-gray-300 dark:hover:bg-gray-700 dark:hover:text-white"
+                                    className="hidden h-10 w-10 items-center justify-center rounded-full text-slate-600 transition-colors hover:bg-slate-100 hover:text-slate-900 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-navy/30 dark:text-gray-300 dark:hover:bg-gray-700 dark:hover:text-white sm:inline-flex"
                                 >
                                     <Search aria-hidden="true" className="h-5 w-5 stroke-[1.8]" />
                                 </Link>
@@ -218,7 +254,7 @@ export default function ErpLayout({ children }: PropsWithChildren) {
                                     href={route('notifications.index')}
                                     title="Notifications"
                                     aria-label={notifCount > 0 ? `Notifications (${notifCount})` : 'Notifications'}
-                                    className="relative inline-flex h-10 w-10 items-center justify-center rounded-full text-slate-600 transition-colors hover:bg-slate-100 hover:text-slate-900 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-navy/30 dark:text-gray-300 dark:hover:bg-gray-700 dark:hover:text-white"
+                                    className="relative hidden h-10 w-10 items-center justify-center rounded-full text-slate-600 transition-colors hover:bg-slate-100 hover:text-slate-900 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-navy/30 dark:text-gray-300 dark:hover:bg-gray-700 dark:hover:text-white sm:inline-flex"
                                 >
                                     <Bell aria-hidden="true" className="h-5 w-5 stroke-[1.8]" />
                                     {notifCount > 0 && (
@@ -227,7 +263,9 @@ export default function ErpLayout({ children }: PropsWithChildren) {
                                         </span>
                                     )}
                                 </Link>
-                                <InstallAppButton compact />
+                                <span className="hidden sm:inline-flex">
+                                    <InstallAppButton compact />
+                                </span>
                                 {/* Dropdown utilisateur */}
                                 <Dropdown>
                                     <Dropdown.Trigger>
@@ -270,7 +308,7 @@ export default function ErpLayout({ children }: PropsWithChildren) {
                     </div>
 
                     {/* Mobile nav */}
-                    {showingNavigationDropdown && (
+                    {!isGridWorkspace && showingNavigationDropdown && (
                         <div className="fixed inset-0 z-50 lg:hidden">
                             <button
                                 type="button"
@@ -340,7 +378,9 @@ export default function ErpLayout({ children }: PropsWithChildren) {
                     )}
                 </header>
 
-                <main scroll-region className="erp-main min-h-0 min-w-0 flex-1 overflow-y-auto overscroll-y-contain p-3 sm:p-5 lg:p-7">
+                <main scroll-region className={`erp-main min-h-0 min-w-0 flex-1 overflow-y-auto overscroll-y-contain ${
+                    isGridWorkspace ? 'p-4 sm:p-8 lg:p-10' : 'p-3 sm:p-5 lg:p-7'
+                }`}>
                     <div key={page.url} className="erp-page-transition">{children}</div>
                 </main>
             </div>

@@ -24,6 +24,13 @@ class ComptabiliteController extends Controller
 
         $entriesQuery = $company ? JournalEntry::where('company_id', $company->id)
             ->with(['journal', 'items']) : null;
+        $focusedEntryId = $request->validate([
+            'entry_id' => ['nullable', 'integer', 'min:1'],
+        ])['entry_id'] ?? null;
+
+        if ($entriesQuery && $focusedEntryId !== null) {
+            $entriesQuery->whereKey($focusedEntryId);
+        }
 
         $search = trim((string) $request->query('search', ''));
         if ($entriesQuery && $search !== '') {
@@ -103,8 +110,10 @@ class ComptabiliteController extends Controller
             'fiscalYears' => $fiscalYears,
             'periods' => $periods,
             'entries' => $entryData,
+            'focusedEntryId' => $focusedEntryId === null ? null : (int) $focusedEntryId,
             'chartAccount' => $chart ? ['id' => $chart->id, 'name' => $chart->name] : null,
             'initialTab' => $request->query('tab', 'ecritures'),
+            'canCreateAccounting' => $request->user()->can('create', AccountingEntry::class),
         ]);
     }
 
@@ -170,6 +179,7 @@ class ComptabiliteController extends Controller
 
     public function validateEcriture(Request $request, JournalEntry $entry)
     {
+        $this->authorize('create', AccountingEntry::class);
         $this->authorizeEntryCompany($entry);
 
         try {
@@ -183,6 +193,7 @@ class ComptabiliteController extends Controller
 
     public function reverseEcriture(Request $request, JournalEntry $entry)
     {
+        $this->authorize('create', AccountingEntry::class);
         $this->authorizeEntryCompany($entry);
 
         $data = $request->validate(['reason' => 'required|string|max:500']);

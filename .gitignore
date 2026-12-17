@@ -1,4 +1,5 @@
 /.phpunit.cache
+/.tsupgrader/
 /node_modules
 /public/build
 /public/hot
@@ -6,6 +7,9 @@
 /storage/*.key
 /storage/pail
 /vendor
+__pycache__/
+*.py[cod]
+/composer-setup.php
 .env
 .env.backup
 .env.production

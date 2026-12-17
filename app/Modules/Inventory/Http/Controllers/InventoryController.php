@@ -5,6 +5,8 @@ use App\Http\Controllers\Controller;
 use App\Models\Company;
 use App\Modules\Inventory\Models\StockItem;
 use App\Modules\Inventory\Models\StockMovement;
+use App\Modules\Inventory\Models\StockLot;
+use App\Modules\Inventory\Models\Warehouse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\Rule;
@@ -53,12 +55,24 @@ class InventoryController extends Controller
             'total_value' => round($items->sum('value'), 2),
             'below_threshold_count' => $items->where('below_threshold', true)->count(),
         ];
+        $warehouses = Warehouse::where('company_id', $company->id)->where('is_active', true)->orderBy('name')->get(['id','code','name']);
+        $lots = StockLot::where('company_id', $company->id)->with(['stockItem:id,code,name','warehouse:id,code,name'])->orderByDesc('expiry_date')->get()
+            ->map(fn (StockLot $lot) => [
+                'id' => $lot->id,
+                'stock_item' => $lot->stockItem ? ['code' => $lot->stockItem->code, 'name' => $lot->stockItem->name] : null,
+                'warehouse' => $lot->warehouse ? ['code' => $lot->warehouse->code, 'name' => $lot->warehouse->name] : null,
+                'lot_number' => $lot->lot_number,
+                'expiry_date' => $lot->expiry_date?->toDateString(),
+                'quantity' => (float) $lot->quantity,
+            ]);
 
         return Inertia::render('Inventory/Index', [
             'items' => $items,
             'movements' => $movements,
             'stats' => $stats,
             'initialTab' => $request->query('tab', 'items'),
+            'warehouses' => $warehouses,
+            'lots' => $lots,
         ]);
     }
 
@@ -72,6 +86,8 @@ class InventoryController extends Controller
             'unit' => 'nullable|string|max:20',
             'unit_cost' => 'nullable|numeric|min:0',
             'reorder_threshold' => 'nullable|numeric|min:0',
+            'barcode' => 'nullable|string|max:100',
+            'costing_method' => 'nullable|in:average,fifo',
         ]);
 
         StockItem::create(array_merge($d, [
@@ -98,6 +114,8 @@ class InventoryController extends Controller
             'unit_cost' => 'nullable|numeric|min:0',
             'reorder_threshold' => 'nullable|numeric|min:0',
             'is_active' => 'sometimes|boolean',
+            'barcode' => 'nullable|string|max:100',
+            'costing_method' => 'nullable|in:average,fifo',
         ]);
 
         $item->update($d);
@@ -130,6 +148,8 @@ class InventoryController extends Controller
             'reference' => 'nullable|string|max:100',
             'note' => 'nullable|string|max:500',
             'movement_date' => 'required|date',
+            'lot_number' => 'nullable|string|max:100',
+            'serial_number' => 'nullable|string|max:100',
         ]);
 
         $item = StockItem::where('company_id', $company->id)->findOrFail($d['stock_item_id']);
@@ -165,6 +185,8 @@ class InventoryController extends Controller
                 'reference' => $d['reference'] ?? null,
                 'note' => $d['note'] ?? null,
                 'movement_date' => $d['movement_date'],
+                'lot_number' => $d['lot_number'] ?? null,
+                'serial_number' => $d['serial_number'] ?? null,
             ]);
 
             return back()->with('success', 'Mouvement enregistré.');

@@ -5,6 +5,8 @@ import ViewSwitcher, { ViewMode } from '@/Components/ViewSwitcher';
 import KanbanBoard from '@/Components/KanbanBoard';
 import { Users, UserRoundCheck, UserRoundX } from 'lucide-react';
 import SummaryCard from '@/Components/SummaryCard';
+import { downloadCsv } from '@/lib/export-csv';
+import useModulePermissions from '@/Components/useModulePermissions';
 
 interface Employee {
     id: number;
@@ -39,11 +41,31 @@ const STATUS_CONFIG: Record<string, { label: string; color: string }> = {
 };
 
 export default function Index({ employees, departments, stats, filters }: Props) {
+    const { canCreate } = useModulePermissions('hr');
     const [showCreateModal, setShowCreateModal] = useState(false);
     const [view, setView] = useState<ViewMode>('list');
     const [search, setSearch] = useState(filters.search || '');
     const [status, setStatus] = useState(filters.status || '');
     const [department, setDepartment] = useState(filters.department || '');
+    const [selectedIds, setSelectedIds] = useState<Set<number>>(new Set());
+    const selectedEmployees = employees.filter((employee) => selectedIds.has(employee.id));
+    const allEmployeesSelected = employees.length > 0 && employees.every((employee) => selectedIds.has(employee.id));
+
+    const exportSelectedEmployees = () => {
+        downloadCsv('employes-selection.csv',
+            ['Matricule', 'Nom', 'Email', 'Téléphone', 'Département', 'Poste', 'Date d’embauche', 'Statut'],
+            selectedEmployees.map((employee) => [
+                employee.matricule,
+                employee.full_name,
+                employee.email,
+                employee.phone,
+                employee.department?.name,
+                employee.position?.name,
+                employee.hire_date,
+                STATUS_CONFIG[employee.status]?.label ?? employee.status,
+            ]),
+        );
+    };
 
     const applyFilters = () => {
         router.get(route('hr.employees.index'), {
@@ -70,9 +92,9 @@ export default function Index({ employees, departments, stats, filters }: Props)
                         </div>
                         <div className="flex items-center gap-3">
                             <ViewSwitcher value={view} onChange={setView} />
-                            <button onClick={() => setShowCreateModal(true)} className="bg-indigo-600 hover:bg-indigo-700 text-white font-medium py-2.5 px-5 rounded-lg text-sm shadow-sm">
+                            {canCreate && <button onClick={() => setShowCreateModal(true)} className="bg-indigo-600 hover:bg-indigo-700 text-white font-medium py-2.5 px-5 rounded-lg text-sm shadow-sm">
                                 + Nouvel employé
-                            </button>
+                            </button>}
                         </div>
                     </div>
 
@@ -114,9 +136,32 @@ export default function Index({ employees, departments, stats, filters }: Props)
                     {/* TABLE */}
                     {view === 'list' ? (
                         <div className="bg-white rounded-lg shadow-sm overflow-hidden">
+                            <div className="flex flex-wrap items-center justify-between gap-3 border-b p-3">
+                                <span className="text-sm text-gray-600" aria-live="polite">{selectedEmployees.length} sélectionné(s)</span>
+                                <button
+                                    type="button"
+                                    onClick={exportSelectedEmployees}
+                                    disabled={selectedEmployees.length === 0}
+                                    className="rounded-md bg-indigo-600 px-3 py-2 text-sm font-medium text-white hover:bg-indigo-700 disabled:cursor-not-allowed disabled:opacity-50"
+                                >
+                                    Exporter la sélection (CSV)
+                                </button>
+                            </div>
                             <div className="overflow-x-auto">
                                 <table className="w-full text-sm">
                                     <thead className="bg-gray-50 border-b"><tr>
+                                        <th className="p-3 text-center">
+                                            <input
+                                                type="checkbox"
+                                                aria-label="Sélectionner tous les employés affichés"
+                                                checked={allEmployeesSelected}
+                                                onChange={(event) => setSelectedIds(
+                                                    event.target.checked
+                                                        ? new Set(employees.map((employee) => employee.id))
+                                                        : new Set(),
+                                                )}
+                                            />
+                                        </th>
                                         <th className="p-3 text-left text-xs font-semibold text-gray-600 uppercase">Matricule</th>
                                         <th className="p-3 text-left text-xs font-semibold text-gray-600 uppercase">Employé</th>
                                         <th className="p-3 text-left text-xs font-semibold text-gray-600 uppercase">Contact</th>
@@ -128,13 +173,25 @@ export default function Index({ employees, departments, stats, filters }: Props)
                                     </tr></thead>
                                     <tbody className="divide-y divide-gray-100">
                                         {employees.length === 0 ? (
-                                            <tr><td colSpan={8} className="p-8 text-center text-gray-500">
-                                                Aucun employé. <button onClick={() => setShowCreateModal(true)} className="crud-action-button">Créer le premier →</button>
+                                            <tr><td colSpan={9} className="p-8 text-center text-gray-500">
+                                                Aucun employé. {canCreate && <button onClick={() => setShowCreateModal(true)} className="crud-action-button">Créer le premier →</button>}
                                             </td></tr>
                                         ) : employees.map((e) => {
                                             const cfg = STATUS_CONFIG[e.status] || STATUS_CONFIG.inactive;
                                             return (
                                                 <tr key={e.id} className="hover:bg-gray-50">
+                                                    <td className="p-3 text-center">
+                                                        <input
+                                                            type="checkbox"
+                                                            aria-label={`Sélectionner ${e.full_name}`}
+                                                            checked={selectedIds.has(e.id)}
+                                                            onChange={(event) => setSelectedIds((current) => {
+                                                                const next = new Set(current);
+                                                                event.target.checked ? next.add(e.id) : next.delete(e.id);
+                                                                return next;
+                                                            })}
+                                                        />
+                                                    </td>
                                                     <td className="p-3 font-mono text-xs text-gray-700">{e.matricule}</td>
                                                     <td className="p-3">
                                                         <div className="font-medium text-gray-900">{e.full_name}</div>
