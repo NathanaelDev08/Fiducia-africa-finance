@@ -5,7 +5,9 @@ import SystemFeedback from '@/Components/SystemFeedback';
 import InstallAppButton from '@/Components/InstallAppButton';
 import { PageProps } from '@/types';
 import {
-    User, Building2, LogOut, ChevronDown, Bell, Search, Check, Grid3X3, ArrowLeft
+    LayoutDashboard, BookOpen, Users, Wallet, Landmark, BarChart3, User, Building2,
+    LogOut, Menu, X, ChevronDown, ShoppingCart, ShoppingBag, Package, Boxes, Banknote,
+    Bell, Search, Check, Settings, FileText, MessageSquare, Grid3X3, ArrowLeft
 } from 'lucide-react';
 
 interface Company { id: number; name: string; role: string; }
@@ -20,6 +22,7 @@ export default function ErpLayout({ children }: PropsWithChildren) {
     const { auth, currentCompany, supportSession } = page.props;
     const isAppLauncher = page.component === 'AppLauncher';
     const isGridWorkspace = isAppLauncher || page.props.homeView === 'launcher';
+    const [showingNavigationDropdown, setShowingNavigationDropdown] = useState(false);
     const [companies, setCompanies] = useState<Company[]>([]);
     const [notifCount, setNotifCount] = useState(0);
     const avatar = (auth.user as any).avatar_url as string | undefined;
@@ -45,9 +48,82 @@ export default function ErpLayout({ children }: PropsWithChildren) {
         return () => window.clearInterval(intervalId);
     }, []);
 
+    useEffect(() => {
+        if (!showingNavigationDropdown) return;
+        const handleEscape = (event: KeyboardEvent) => {
+            if (event.key === 'Escape') setShowingNavigationDropdown(false);
+        };
+        window.addEventListener('keydown', handleEscape);
+        return () => window.removeEventListener('keydown', handleEscape);
+    }, [showingNavigationDropdown]);
+
+    const menuItems = [
+        { name: 'Applications', href: route('applications.index'), icon: Grid3X3 },
+        { name: 'Tableau de bord', href: route('dashboard', { view: 'dashboard' }), icon: LayoutDashboard },
+        { name: 'Comptabilité', href: route('accounting.index'), icon: BookOpen },
+        { name: 'Ressources Humaines', href: route('hr.index'), icon: Users },
+        { name: 'Paie', href: route('payroll.index'), icon: Wallet },
+        { name: 'Fiscalité', href: route('tax.index'), icon: Landmark },
+        { name: 'Rapports', href: route('reporting.index'), icon: BarChart3 },
+        { name: 'Achats', href: route('purchasing.index'), icon: ShoppingCart },
+        { name: 'Ventes', href: route('sales.index'), icon: ShoppingBag },
+        { name: 'Stock & Inventaire', href: route('inventory.index'), icon: Boxes },
+        { name: 'Immobilisations', href: route('assets.index'), icon: Package },
+        { name: 'Trésorerie', href: route('treasury.index'), icon: Banknote },
+        { name: 'Documents', href: route('documents.index'), icon: FileText },
+        { name: 'Paramétrage', href: route('settings.index'), icon: Settings },
+        { name: 'Historique d’audit', href: route('audit.index'), icon: FileText },
+        { name: 'Donner mon avis', href: route('feedback.index'), icon: MessageSquare },
+    ];
+
+    const menuLinkClass = (isActive: boolean) =>
+        `group flex items-center gap-3 rounded-xl px-3 py-2.5 text-sm font-medium transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-gray-400 ${
+            isActive
+                ? 'bg-gray-100 text-brand-navy dark:bg-gray-700 dark:text-gray-100'
+                : 'text-gray-600 hover:bg-gray-50 hover:text-gray-900 dark:text-gray-300 dark:hover:bg-gray-700/60 dark:hover:text-gray-100'
+        }`;
+    const menuIconContainerClass = (isActive: boolean) =>
+        `flex h-9 w-9 shrink-0 items-center justify-center rounded-lg transition-colors ${
+            isActive
+                ? 'bg-white text-brand-navy shadow-sm dark:bg-gray-600 dark:text-gray-100'
+                : 'text-gray-400 group-hover:bg-white group-hover:text-gray-700 dark:text-gray-400 dark:group-hover:bg-gray-600 dark:group-hover:text-gray-100'
+        }`;
+
     return (
         <div className="erp-shell flex h-[100dvh] min-h-0 overflow-hidden bg-slate-50 dark:bg-gray-900">
             <SystemFeedback />
+            {!isGridWorkspace && (
+                <aside className="hidden min-h-0 w-72 shrink-0 flex-col border-r border-slate-200 bg-white dark:border-gray-700 dark:bg-gray-800 lg:flex">
+                    <div className="border-b border-slate-200 px-5 py-5 dark:border-gray-700">
+                        <p className="text-xs font-semibold uppercase tracking-[0.16em] text-slate-400 dark:text-gray-500">Espace de travail</p>
+                        <p className="mt-1 truncate text-sm font-semibold text-slate-700 dark:text-gray-200">
+                            {currentCompany?.name || 'FIDUCIA AFRICA'}
+                        </p>
+                    </div>
+                    <nav aria-label="Navigation principale" className="erp-sidebar-nav flex-1 space-y-1 overflow-y-auto px-3 py-5">
+                        {menuItems.map((item) => {
+                            const itemPath = new URL(item.href, window.location.origin).pathname;
+                            const isActive = itemPath === '/dashboard'
+                                ? window.location.pathname === itemPath
+                                : window.location.pathname === itemPath || window.location.pathname.startsWith(itemPath + '/');
+                            const Icon = item.icon;
+                            return (
+                                <Link
+                                    key={item.name}
+                                    href={item.href}
+                                    aria-current={isActive ? 'page' : undefined}
+                                    className={menuLinkClass(isActive)}
+                                >
+                                    <span className={menuIconContainerClass(isActive)}>
+                                        <Icon aria-hidden="true" className="h-5 w-5" />
+                                    </span>
+                                    <span className="truncate">{item.name}</span>
+                                </Link>
+                            );
+                        })}
+                    </nav>
+                </aside>
+            )}
 
             {/* Main */}
             <div className="flex min-h-0 min-w-0 flex-1 flex-col">
@@ -66,6 +142,23 @@ export default function ErpLayout({ children }: PropsWithChildren) {
                     {/* Réduit le retrait à gauche et garde 32 px entre le logo et l'entreprise sur grand écran. */}
                     <div className="mx-auto max-w-7xl pl-3 pr-4 sm:pl-4 sm:pr-6 lg:pl-6 lg:pr-8">
                         <div className="flex h-16 items-center justify-between gap-2 sm:gap-4 lg:gap-8">
+                            {!isGridWorkspace && (
+                                <div className="flex items-center lg:hidden">
+                                    <button
+                                        type="button"
+                                        aria-label={showingNavigationDropdown ? 'Fermer le menu' : 'Ouvrir le menu'}
+                                        aria-expanded={showingNavigationDropdown}
+                                        aria-controls="mobile-navigation"
+                                        onClick={() => setShowingNavigationDropdown(!showingNavigationDropdown)}
+                                        className="inline-flex h-11 w-11 items-center justify-center rounded-xl text-slate-600 transition-colors hover:bg-slate-100 hover:text-slate-900 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-navy/30 dark:text-gray-300 dark:hover:bg-gray-700 dark:hover:text-white"
+                                    >
+                                        {showingNavigationDropdown
+                                            ? <X aria-hidden="true" className="h-6 w-6" />
+                                            : <Menu aria-hidden="true" className="h-6 w-6" />}
+                                    </button>
+                                </div>
+                            )}
+
                             {!isAppLauncher && (
                                 <button
                                 type="button"
@@ -224,6 +317,74 @@ export default function ErpLayout({ children }: PropsWithChildren) {
                         </div>
                     </div>
 
+                    {!isGridWorkspace && showingNavigationDropdown && (
+                        <div className="fixed inset-0 z-50 lg:hidden">
+                            <button
+                                type="button"
+                                aria-label="Fermer le menu"
+                                onClick={() => setShowingNavigationDropdown(false)}
+                                className="absolute inset-0 h-full w-full bg-gray-950/40"
+                            />
+                            <aside
+                                id="mobile-navigation"
+                                role="dialog"
+                                aria-modal="true"
+                                aria-label="Menu de navigation"
+                                style={{
+                                    paddingTop: 'max(1rem, env(safe-area-inset-top))',
+                                    paddingBottom: 'max(1rem, env(safe-area-inset-bottom))',
+                                }}
+                                className="absolute inset-y-0 left-0 flex w-[min(20rem,85vw)] flex-col overflow-y-auto bg-white shadow-xl dark:bg-gray-800"
+                            >
+                                <div className="flex items-center justify-end border-b border-gray-200 px-4 pb-4 dark:border-gray-700">
+                                    <button
+                                        type="button"
+                                        aria-label="Fermer le menu"
+                                        onClick={() => setShowingNavigationDropdown(false)}
+                                        className="rounded-lg p-2 text-gray-500 hover:bg-gray-100 dark:text-gray-300 dark:hover:bg-gray-700"
+                                    >
+                                        <X aria-hidden="true" className="h-5 w-5" />
+                                    </button>
+                                </div>
+                                <div className="flex items-center gap-2 border-b border-gray-100 px-5 py-3 dark:border-gray-700">
+                                    <Building2 aria-hidden="true" className="h-5 w-5 shrink-0 text-brand-navy dark:text-gray-200" />
+                                    <span className="truncate text-sm font-semibold text-gray-800 dark:text-gray-100">
+                                        {currentCompany?.name || 'FIDUCIA AFRICA'}
+                                    </span>
+                                </div>
+                                <nav aria-label="Navigation principale" className="erp-sidebar-nav flex-1 space-y-1 overflow-y-auto px-3 py-4">
+                                    {menuItems.map((item) => {
+                                        const Icon = item.icon;
+                                        const itemPath = new URL(item.href, window.location.origin).pathname;
+                                        const isActive = itemPath === '/dashboard'
+                                            ? window.location.pathname === itemPath
+                                            : window.location.pathname === itemPath || window.location.pathname.startsWith(itemPath + '/');
+                                        return (
+                                            <Link
+                                                key={item.name}
+                                                href={item.href}
+                                                aria-current={isActive ? 'page' : undefined}
+                                                onClick={() => setShowingNavigationDropdown(false)}
+                                                className={menuLinkClass(isActive)}
+                                            >
+                                                <span className={menuIconContainerClass(isActive)}>
+                                                    <Icon aria-hidden="true" className="h-5 w-5" />
+                                                </span>
+                                                <span className="truncate">{item.name}</span>
+                                            </Link>
+                                        );
+                                    })}
+                                </nav>
+                                <div className="border-t border-gray-200 px-4 pt-4 dark:border-gray-700">
+                                    <div className="mb-2 text-sm text-gray-500 dark:text-gray-400">Entreprise active</div>
+                                    <div className="flex items-center truncate text-base font-semibold text-gray-800 dark:text-gray-100">
+                                        <Building2 className="mr-3 h-5 w-5 shrink-0 text-brand-gold" />
+                                        {currentCompany?.name || 'FIDUCIA AFRICA'}
+                                    </div>
+                                </div>
+                            </aside>
+                        </div>
+                    )}
                 </header>
 
                 <main scroll-region className={`erp-main min-h-0 min-w-0 flex-1 overflow-y-auto overscroll-y-contain ${
