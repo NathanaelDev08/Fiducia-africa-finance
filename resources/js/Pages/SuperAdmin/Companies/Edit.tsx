@@ -1,5 +1,6 @@
 import ErpLayout from '@/Layouts/ErpLayout';
 import { Head, useForm } from '@inertiajs/react';
+import FormSections from '@/Components/FormSections';
 import { suggestTaxRegime, type TaxRegimeDefinition } from '@/lib/tax-regimes';
 
 interface Company {
@@ -39,6 +40,10 @@ export default function Edit({ company, taxRegimes = [] }: { company: Company; t
             <div className="mx-auto max-w-3xl py-8">
                 <h1 className="mb-6 text-2xl font-bold"> Éditer {company.name}</h1>
 
+                <FormSections sections={[{
+                    title: 'Informations de l’entreprise',
+                    description: 'Identité, coordonnées et profil fiscal de l’entreprise.',
+                    content: (
                 <form onSubmit={submit} className="space-y-6 rounded-lg bg-white p-6 shadow">
                     <div className="grid grid-cols-2 gap-4">
                         <div className="col-span-2">
@@ -130,6 +135,8 @@ export default function Edit({ company, taxRegimes = [] }: { company: Company; t
                         </button>
                     </div>
                 </form>
+                    ),
+                }]} />
             </div>
         </ErpLayout>
     );

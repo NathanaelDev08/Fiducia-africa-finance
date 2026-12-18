@@ -5,6 +5,7 @@ import { CalendarDays, Download, FileText, Plus, RotateCcw, Search, Trash2, User
 import SummaryCard from '@/Components/SummaryCard';
 import TabBar from '@/Components/TabBar';
 import useModulePermissions from '@/Components/useModulePermissions';
+import FormSections from '@/Components/FormSections';
 
 interface Employee { id:number; matricule:string; full_name:string; email:string|null; phone:string|null; sex:string|null; hire_date:string; status:string; department:{id:number;name:string}|null; position:{id:number;name:string}|null; }
 interface Department { id:number; code:string; name:string; is_active:boolean; positions_count:number; employees_count:number; }
@@ -172,40 +173,50 @@ function ContractModal({mode,item,allEmployees,contractTypes,cnpsEmployeeRate,on
     if(mode==='create')router.post(route('hr.contracts.store'),payload,{onSuccess:onClose});
     else router.put(route('hr.contracts.update',item!.id),{...payload,employee_id:undefined},{onSuccess:onClose});};
   return (<ModalShell title={mode==='create'?' Contrat':' Contrat'} onClose={onClose}><form onSubmit={submit} className="space-y-3">
-    {mode==='create'&&<div><label className="block text-sm font-medium text-gray-700 mb-1">Employé *</label>
-      <select value={employeeId} onChange={e=>setEmployeeId(e.target.value)} className="w-full rounded-md border-gray-300 text-sm" required>
-        <option value="">—</option>{allEmployees.map((e)=><option key={e.id} value={e.id}>{e.matricule} - {e.full_name}</option>)}</select></div>}
-    <div><label className="block text-sm font-medium text-gray-700 mb-1">Type</label>
-      <select value={typeId} onChange={e=>setTypeId(e.target.value)} className="w-full rounded-md border-gray-300 text-sm">
-        <option value="">—</option>{contractTypes.map((t)=><option key={t.id} value={t.id}>{t.name}</option>)}</select></div>
-    <Input label="N° contrat" value={number} onChange={setNumber}/>
-    <div className="grid grid-cols-2 gap-3">
-      <div><label className="block text-sm font-medium text-gray-700 mb-1">Début *</label><input type="date" value={start} onChange={e=>setStart(e.target.value)} className="w-full rounded-md border-gray-300 text-sm" required/></div>
-      <div><label className="block text-sm font-medium text-gray-700 mb-1">Fin</label><input type="date" value={end} onChange={e=>setEnd(e.target.value)} className="w-full rounded-md border-gray-300 text-sm"/></div>
-    </div>
-    <div><label className="block text-sm font-medium text-gray-700 mb-1">Salaire de base (total) *</label><input type="number" min="0" value={salary} onChange={e=>setSalary(e.target.value)} className="w-full rounded-md border-gray-300 text-sm" required/></div>
-    <div><label className="block text-sm font-medium text-gray-700 mb-1">Salaire catégoriel</label><input type="number" min="0" value={categoriel} onChange={e=>setCategoriel(e.target.value)} className="w-full rounded-md border-gray-300 text-sm" placeholder="Selon grille conventionnelle"/></div>
-    <div>
-      <label className="block text-sm font-medium text-gray-700 mb-1">Sursalaire (calculé)</label>
-      <input type="text" readOnly value={formatMoney(sursalaire)} className="w-full rounded-md border-gray-200 bg-gray-50 text-sm text-gray-600"/>
-      {sursalaireIsNegative&&<p className="text-xs text-yellow-600 mt-1">Attention : le catégoriel dépasse le salaire de base; le sursalaire est ramené à 0.</p>}
-    </div>
-    <div className="border-t pt-3 space-y-2">
-      <label className="flex items-center gap-2 text-sm text-gray-700">
-        <input type="checkbox" checked={hasCnps} onChange={e=>setHasCnps(e.target.checked)} className="rounded border-gray-300"/>
-        Cotisation CNPS
-        <span className="text-xs text-gray-500 ml-1">(Taux salarié actuel : {cnpsEmployeeRate}%)</span>
-      </label>
-      <label className="flex items-center gap-2 text-sm text-gray-700">
-        <input type="checkbox" checked={hasCmu} onChange={e=>setHasCmu(e.target.checked)} className="rounded border-gray-300"/>
-        Couverture Maladie Universelle (CMU)
-      </label>
-      {hasCmu&&(
-        <p className="text-xs text-teal-700 bg-teal-50 border border-teal-200 rounded-md px-2 py-1.5">
-          Estimation CMU : 500 FCFA × (1 + {dependentsForCmu} personne(s) à charge) = <strong>{formatMoney(cmuEstimate)}</strong> / mois
-        </p>
-      )}
-    </div>
+    <FormSections sections={[
+      { title: 'Employé et période', description: 'Affectation et dates du contrat', content: (
+        <div className="space-y-3">
+          {mode==='create'&&<div><label className="block text-sm font-medium text-gray-700 mb-1">Employé *</label>
+            <select value={employeeId} onChange={e=>setEmployeeId(e.target.value)} className="w-full rounded-md border-gray-300 text-sm" required>
+              <option value="">—</option>{allEmployees.map((e)=><option key={e.id} value={e.id}>{e.matricule} - {e.full_name}</option>)}</select></div>}
+          <div><label className="block text-sm font-medium text-gray-700 mb-1">Type</label>
+            <select value={typeId} onChange={e=>setTypeId(e.target.value)} className="w-full rounded-md border-gray-300 text-sm">
+              <option value="">—</option>{contractTypes.map((t)=><option key={t.id} value={t.id}>{t.name}</option>)}</select></div>
+          <Input label="N° contrat" value={number} onChange={setNumber}/>
+          <div className="grid grid-cols-2 gap-3">
+            <div><label className="block text-sm font-medium text-gray-700 mb-1">Début *</label><input type="date" value={start} onChange={e=>setStart(e.target.value)} className="w-full rounded-md border-gray-300 text-sm" required/></div>
+            <div><label className="block text-sm font-medium text-gray-700 mb-1">Fin</label><input type="date" value={end} onChange={e=>setEnd(e.target.value)} className="w-full rounded-md border-gray-300 text-sm"/></div>
+          </div>
+        </div>
+      ) },
+      { title: 'Rémunération et cotisations', description: 'Salaire contractuel et cotisations applicables', content: (
+        <div className="space-y-3">
+          <div><label className="block text-sm font-medium text-gray-700 mb-1">Salaire de base (total) *</label><input type="number" min="0" value={salary} onChange={e=>setSalary(e.target.value)} className="w-full rounded-md border-gray-300 text-sm" required/></div>
+          <div><label className="block text-sm font-medium text-gray-700 mb-1">Salaire catégoriel</label><input type="number" min="0" value={categoriel} onChange={e=>setCategoriel(e.target.value)} className="w-full rounded-md border-gray-300 text-sm" placeholder="Selon grille conventionnelle"/></div>
+          <div>
+            <label className="block text-sm font-medium text-gray-700 mb-1">Sursalaire (calculé)</label>
+            <input type="text" readOnly value={formatMoney(sursalaire)} className="w-full rounded-md border-gray-200 bg-gray-50 text-sm text-gray-600"/>
+            {sursalaireIsNegative&&<p className="text-xs text-yellow-600 mt-1">Attention : le catégoriel dépasse le salaire de base; le sursalaire est ramené à 0.</p>}
+          </div>
+          <div className="border-t pt-3 space-y-2">
+            <label className="flex items-center gap-2 text-sm text-gray-700">
+              <input type="checkbox" checked={hasCnps} onChange={e=>setHasCnps(e.target.checked)} className="rounded border-gray-300"/>
+              Cotisation CNPS
+              <span className="text-xs text-gray-500 ml-1">(Taux salarié actuel : {cnpsEmployeeRate}%)</span>
+            </label>
+            <label className="flex items-center gap-2 text-sm text-gray-700">
+              <input type="checkbox" checked={hasCmu} onChange={e=>setHasCmu(e.target.checked)} className="rounded border-gray-300"/>
+              Couverture Maladie Universelle (CMU)
+            </label>
+            {hasCmu&&(
+              <p className="text-xs text-teal-700 bg-teal-50 border border-teal-200 rounded-md px-2 py-1.5">
+                Estimation CMU : 500 FCFA × (1 + {dependentsForCmu} personne(s) à charge) = <strong>{formatMoney(cmuEstimate)}</strong> / mois
+              </p>
+            )}
+          </div>
+        </div>
+      ) },
+    ]}/>
     <ModalFooter onClose={onClose}/></form></ModalShell>);
 }
 
@@ -267,17 +278,27 @@ function LeaveModal({allEmployees,onClose}:{allEmployees:any[];onClose:()=>void}
   const submit=(e:React.FormEvent)=>{e.preventDefault();
     router.post(route('hr.leaves.store'),{employee_id:employeeId,leave_type:type,start_date:start,end_date:end,reason},{onSuccess:onClose});};
   return (<ModalShell title=" Demande de congé" onClose={onClose}><form onSubmit={submit} className="space-y-3">
-    <div><label className="block text-sm font-medium text-gray-700 mb-1">Employé *</label>
-      <select value={employeeId} onChange={e=>setEmployeeId(e.target.value)} className="w-full rounded-md border-gray-300 text-sm" required>
-        <option value="">—</option>{allEmployees.map((e:any)=><option key={e.id} value={e.id}>{e.matricule} - {e.full_name}</option>)}</select></div>
-    <div><label className="block text-sm font-medium text-gray-700 mb-1">Type</label>
-      <select value={type} onChange={e=>setType(e.target.value)} className="w-full rounded-md border-gray-300 text-sm">
-        {Object.entries(LEAVE_TYPE).map(([k,v])=><option key={k} value={k}>{v}</option>)}</select></div>
-    <div className="grid grid-cols-2 gap-3">
-      <div><label className="block text-sm font-medium text-gray-700 mb-1">Début *</label><input type="date" value={start} onChange={e=>setStart(e.target.value)} className="w-full rounded-md border-gray-300 text-sm" required/></div>
-      <div><label className="block text-sm font-medium text-gray-700 mb-1">Fin *</label><input type="date" value={end} onChange={e=>setEnd(e.target.value)} className="w-full rounded-md border-gray-300 text-sm" required/></div>
-    </div>
-    <div><label className="block text-sm font-medium text-gray-700 mb-1">Motif</label><textarea value={reason} onChange={e=>setReason(e.target.value)} rows={2} className="w-full rounded-md border-gray-300 text-sm"/></div>
+    <FormSections sections={[
+      { title: 'Employé et type de congé', content: (
+        <div className="space-y-3">
+          <div><label className="block text-sm font-medium text-gray-700 mb-1">Employé *</label>
+            <select value={employeeId} onChange={e=>setEmployeeId(e.target.value)} className="w-full rounded-md border-gray-300 text-sm" required>
+              <option value="">—</option>{allEmployees.map((e:any)=><option key={e.id} value={e.id}>{e.matricule} - {e.full_name}</option>)}</select></div>
+          <div><label className="block text-sm font-medium text-gray-700 mb-1">Type</label>
+            <select value={type} onChange={e=>setType(e.target.value)} className="w-full rounded-md border-gray-300 text-sm">
+              {Object.entries(LEAVE_TYPE).map(([k,v])=><option key={k} value={k}>{v}</option>)}</select></div>
+        </div>
+      ) },
+      { title: 'Dates et motif', content: (
+        <div className="space-y-3">
+          <div className="grid grid-cols-2 gap-3">
+            <div><label className="block text-sm font-medium text-gray-700 mb-1">Début *</label><input type="date" value={start} onChange={e=>setStart(e.target.value)} className="w-full rounded-md border-gray-300 text-sm" required/></div>
+            <div><label className="block text-sm font-medium text-gray-700 mb-1">Fin *</label><input type="date" value={end} onChange={e=>setEnd(e.target.value)} className="w-full rounded-md border-gray-300 text-sm" required/></div>
+          </div>
+          <div><label className="block text-sm font-medium text-gray-700 mb-1">Motif</label><textarea value={reason} onChange={e=>setReason(e.target.value)} rows={2} className="w-full rounded-md border-gray-300 text-sm"/></div>
+        </div>
+      ) },
+    ]}/>
     <ModalFooter onClose={onClose}/></form></ModalShell>);
 }
 
@@ -462,15 +483,21 @@ function DocumentModal({allEmployees,onClose}:{allEmployees:any[];onClose:()=>vo
     if(file)fd.append('file',file);
     router.post(route('hr.documents.store'),fd,{onSuccess:onClose});};
   return (<ModalShell title=" Ajouter un document" onClose={onClose}><form onSubmit={submit} className="space-y-3">
-    <div><label className="block text-sm font-medium text-gray-700 mb-1">Employé *</label>
-      <select value={employeeId} onChange={e=>setEmployeeId(e.target.value)} className="w-full rounded-md border-gray-300 text-sm" required>
-        <option value="">—</option>{allEmployees.map((e:any)=><option key={e.id} value={e.id}>{e.matricule} - {e.full_name}</option>)}</select></div>
-    <div><label className="block text-sm font-medium text-gray-700 mb-1">Type</label>
-      <select value={type} onChange={e=>setType(e.target.value)} className="w-full rounded-md border-gray-300 text-sm">
-        <option>CNI</option><option>CV</option><option>Diplôme</option><option>Contrat</option><option>Certificat médical</option><option>Autre</option></select></div>
-    <Input label="Nom du document" value={name} onChange={setName}/>
-    <div><label className="block text-sm font-medium text-gray-700 mb-1">Date d'expiration</label><input type="date" value={expires} onChange={e=>setExpires(e.target.value)} className="w-full rounded-md border-gray-300 text-sm"/></div>
-    <div><label className="block text-sm font-medium text-gray-700 mb-1">Fichier (PDF, image)</label><input type="file" onChange={e=>setFile(e.target.files?.[0]||null)} className="w-full text-sm"/></div>
+    <FormSections sections={[
+      { title: 'Employé et document', content: (
+        <div className="space-y-3">
+          <div><label className="block text-sm font-medium text-gray-700 mb-1">Employé *</label>
+            <select value={employeeId} onChange={e=>setEmployeeId(e.target.value)} className="w-full rounded-md border-gray-300 text-sm" required>
+              <option value="">—</option>{allEmployees.map((e:any)=><option key={e.id} value={e.id}>{e.matricule} - {e.full_name}</option>)}</select></div>
+          <div><label className="block text-sm font-medium text-gray-700 mb-1">Type</label>
+            <select value={type} onChange={e=>setType(e.target.value)} className="w-full rounded-md border-gray-300 text-sm">
+              <option>CNI</option><option>CV</option><option>Diplôme</option><option>Contrat</option><option>Certificat médical</option><option>Autre</option></select></div>
+          <Input label="Nom du document" value={name} onChange={setName}/>
+          <div><label className="block text-sm font-medium text-gray-700 mb-1">Date d'expiration</label><input type="date" value={expires} onChange={e=>setExpires(e.target.value)} className="w-full rounded-md border-gray-300 text-sm"/></div>
+          <div><label className="block text-sm font-medium text-gray-700 mb-1">Fichier (PDF, image)</label><input type="file" onChange={e=>setFile(e.target.files?.[0]||null)} className="w-full text-sm"/></div>
+        </div>
+      ) },
+    ]}/>
     <ModalFooter onClose={onClose}/></form></ModalShell>);
 }
 
@@ -555,7 +582,12 @@ function DeptModal({mode,item,onClose}:{mode:'create'|'edit';item?:Department;on
     if(mode==='create')router.post(route('hr.referentials.departments.store'),p,{onSuccess:onClose});
     else router.put(route('hr.referentials.departments.update',item!.id),p,{onSuccess:onClose});};
   return (<ModalShell title={mode==='create'?' Département':' Département'} onClose={onClose}><form onSubmit={submit} className="space-y-3">
-    <Input label="Code *" value={code} onChange={setCode} required/><Input label="Nom *" value={name} onChange={setName} required/><ModalFooter onClose={onClose}/></form></ModalShell>);
+    <FormSections sections={[{title:'Informations du département',content:(
+      <div className="space-y-3">
+        <Input label="Code *" value={code} onChange={setCode} required/><Input label="Nom *" value={name} onChange={setName} required/>
+      </div>
+    )}]}/>
+    <ModalFooter onClose={onClose}/></form></ModalShell>);
 }
 function PosteModal({mode,item,allDepartments,onClose}:{mode:'create'|'edit';item?:Position;allDepartments:any[];onClose:()=>void}){
   const [code,setCode]=useState(item?.code||'');const [name,setName]=useState(item?.name||'');const [dept,setDept]=useState(item?.department?.id||'');
@@ -563,8 +595,12 @@ function PosteModal({mode,item,allDepartments,onClose}:{mode:'create'|'edit';ite
     if(mode==='create')router.post(route('hr.referentials.positions.store'),p,{onSuccess:onClose});
     else router.put(route('hr.referentials.positions.update',item!.id),p,{onSuccess:onClose});};
   return (<ModalShell title={mode==='create'?' Poste':' Poste'} onClose={onClose}><form onSubmit={submit} className="space-y-3">
-    <Input label="Code *" value={code} onChange={setCode} required/><Input label="Nom *" value={name} onChange={setName} required/>
-    <div><label className="block text-sm font-medium text-gray-700 mb-1">Département</label><select value={dept} onChange={e=>setDept(e.target.value)} className="w-full rounded-md border-gray-300 text-sm"><option value="">—</option>{allDepartments.map((d:any)=><option key={d.id} value={d.id}>{d.name}</option>)}</select></div>
+    <FormSections sections={[{title:'Informations du poste',content:(
+      <div className="space-y-3">
+        <Input label="Code *" value={code} onChange={setCode} required/><Input label="Nom *" value={name} onChange={setName} required/>
+        <div><label className="block text-sm font-medium text-gray-700 mb-1">Département</label><select value={dept} onChange={e=>setDept(e.target.value)} className="w-full rounded-md border-gray-300 text-sm"><option value="">—</option>{allDepartments.map((d:any)=><option key={d.id} value={d.id}>{d.name}</option>)}</select></div>
+      </div>
+    )}]}/>
     <ModalFooter onClose={onClose}/></form></ModalShell>);
 }
 function TypeModal({mode,item,onClose}:{mode:'create'|'edit';item?:ContractType;onClose:()=>void}){
@@ -573,7 +609,10 @@ function TypeModal({mode,item,onClose}:{mode:'create'|'edit';item?:ContractType;
     if(mode==='create')router.post(route('hr.referentials.contract-types.store'),p,{onSuccess:onClose});
     else router.put(route('hr.referentials.contract-types.update',item!.id),p,{onSuccess:onClose});};
   return (<ModalShell title={mode==='create'?' Type':' Type'} onClose={onClose}><form onSubmit={submit} className="space-y-3">
-    <Input label="Code *" value={code} onChange={setCode} required/><Input label="Nom *" value={name} onChange={setName} required/><ModalFooter onClose={onClose}/></form></ModalShell>);
+    <FormSections sections={[{title:'Informations du type de contrat',content:(
+      <div className="space-y-3"><Input label="Code *" value={code} onChange={setCode} required/><Input label="Nom *" value={name} onChange={setName} required/></div>
+    )}]}/>
+    <ModalFooter onClose={onClose}/></form></ModalShell>);
 }
 function EmployeeModal({mode,item,departments,onClose}:{mode:'create'|'edit';item?:Employee;departments:any[];onClose:()=>void}){
   const [form,setForm]=useState({first_name:item?.full_name.split(' ')[0]||'',last_name:item?.full_name.split(' ').slice(1).join(' ')||'',email:item?.email||'',phone:item?.phone||'',sex:item?.sex||'',hire_date:item?.hire_date||new Date().toISOString().slice(0,10),department_id:item?.department?.id||'',position_id:item?.position?.id||''});
@@ -582,12 +621,22 @@ function EmployeeModal({mode,item,departments,onClose}:{mode:'create'|'edit';ite
     else router.put(route('hr.employees.update',item!.id),form,{onSuccess:onClose});};
   const set=(k:string,v:any)=>setForm(f=>({...f,[k]:v}));
   return (<ModalShell title="Employé" onClose={onClose}><form onSubmit={submit} className="space-y-4">
+    <FormSections sections={[
+      { title: 'Identité et contact', description: 'Informations personnelles et coordonnées', content: (
+        <>
     <Input label="Prénom *" value={form.first_name} onChange={v=>set('first_name',v)} required/>
     <Input label="Nom *" value={form.last_name} onChange={v=>set('last_name',v)} required/>
     <Input label="Email" value={form.email} onChange={v=>set('email',v)}/>
     <Input label="Téléphone" value={form.phone} onChange={v=>set('phone',v)}/>
+        </>
+      ) },
+      { title: 'Affectation', description: 'Date d’embauche et département', content: (
+        <>
     <div><label className="block text-sm font-medium text-gray-700 mb-1">Embauche *</label><input type="date" value={form.hire_date} onChange={e=>set('hire_date',e.target.value)} className="w-full rounded-md border-gray-300 text-sm" required/></div>
     <div><label className="block text-sm font-medium text-gray-700 mb-1">Département</label><select value={form.department_id} onChange={e=>set('department_id',e.target.value)} className="w-full rounded-md border-gray-300 text-sm"><option value="">—</option>{departments.map((d:any)=><option key={d.id} value={d.id}>{d.name}</option>)}</select></div>
+        </>
+      ) },
+    ]}/>
     <ModalFooter onClose={onClose}/></form></ModalShell>);
 }
 

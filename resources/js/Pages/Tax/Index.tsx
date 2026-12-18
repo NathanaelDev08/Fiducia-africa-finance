@@ -6,6 +6,7 @@ import ViewSwitcher, { ViewMode } from '@/Components/ViewSwitcher';
 import KanbanBoard from '@/Components/KanbanBoard';
 import TabBar from '@/Components/TabBar';
 import useModulePermissions from '@/Components/useModulePermissions';
+import FormSections from '@/Components/FormSections';
 
 interface TaxRow { id: number; code: string; name: string; type: string; is_active: boolean; rate: number | null; effective_from: string | null; rates_count: number; }
 interface DeclarationRow {
@@ -205,6 +206,9 @@ function TaxModal({ mode, tax, onClose }: { mode: 'create' | 'edit'; tax?: TaxRo
     return (
         <Modal title={mode === 'create' ? ' Ajouter une taxe' : ' Modifier la taxe'} onClose={onClose}>
             <form onSubmit={submit} className="space-y-3">
+                <FormSections sections={[
+                    { title: 'Identification de la taxe', content: (
+                        <div className="space-y-3">
                 {mode === 'create' && (
                     <Field label="Code *">
                         <input value={form.code} onChange={(e) => set('code', e.target.value)} className="w-full rounded-md border-gray-300 dark:border-gray-600 dark:bg-gray-700 dark:text-gray-200 text-sm" placeholder="TVA" required />
@@ -213,6 +217,10 @@ function TaxModal({ mode, tax, onClose }: { mode: 'create' | 'edit'; tax?: TaxRo
                 <Field label="Nom *">
                     <input value={form.name} onChange={(e) => set('name', e.target.value)} className="w-full rounded-md border-gray-300 dark:border-gray-600 dark:bg-gray-700 dark:text-gray-200 text-sm" required />
                 </Field>
+                    </div>
+                ) },
+                { title: 'Type, taux et date d’effet', content: (
+                    <div className="space-y-3">
                 <div className="grid grid-cols-2 gap-3">
                     <Field label="Type *">
                         <select value={form.type} onChange={(e) => set('type', e.target.value)} className="w-full rounded-md border-gray-300 dark:border-gray-600 dark:bg-gray-700 dark:text-gray-200 text-sm">
@@ -234,6 +242,9 @@ function TaxModal({ mode, tax, onClose }: { mode: 'create' | 'edit'; tax?: TaxRo
                         <input type="date" value={form.effective_from} onChange={(e) => set('effective_from', e.target.value)} className="w-full rounded-md border-gray-300 dark:border-gray-600 dark:bg-gray-700 dark:text-gray-200 text-sm" />
                     </Field>
                 )}
+                        </div>
+                    ) },
+                ]}/>
                 <div className="flex justify-end gap-2 pt-2">
                     <button type="button" onClick={onClose} className="px-4 py-2 text-sm rounded-md border border-gray-300 dark:border-gray-600">Annuler</button>
                     <button type="submit" className="px-4 py-2 text-sm rounded-md bg-indigo-600 hover:bg-indigo-700 text-white">Enregistrer</button>
@@ -254,12 +265,18 @@ function RateModal({ tax, onClose }: { tax: TaxRow; onClose: () => void }) {
     return (
         <Modal title={' Nouveau taux : ' + tax.name} onClose={onClose}>
             <form onSubmit={submit} className="space-y-3">
+                <FormSections sections={[
+                    { title: 'Nouveau taux', content: (
+                        <div className="space-y-3">
                 <Field label="Nouveau taux (%) *">
                     <input type="number" step="0.01" min="0" max="100" value={form.rate} onChange={(e) => setForm((f) => ({ ...f, rate: parseFloat(e.target.value) || 0 }))} className="w-full rounded-md border-gray-300 dark:border-gray-600 dark:bg-gray-700 dark:text-gray-200 text-sm" required />
                 </Field>
                 <Field label="Date d'effet *">
                     <input type="date" value={form.effective_from} onChange={(e) => setForm((f) => ({ ...f, effective_from: e.target.value }))} className="w-full rounded-md border-gray-300 dark:border-gray-600 dark:bg-gray-700 dark:text-gray-200 text-sm" required />
                 </Field>
+                        </div>
+                    ) },
+                ]}/>
                 <div className="flex justify-end gap-2 pt-2">
                     <button type="button" onClick={onClose} className="px-4 py-2 text-sm rounded-md border border-gray-300 dark:border-gray-600">Annuler</button>
                     <button type="submit" className="px-4 py-2 text-sm rounded-md bg-green-600 hover:bg-green-700 text-white">Ajouter le taux</button>
@@ -313,10 +330,14 @@ function DeclarationsTab({ declarations, itsFormSections, taxProfile, taxNotice 
 
     return (
         <div>
-            {canCreate && <form onSubmit={generate} className="mb-5 flex flex-wrap items-end gap-3 rounded-lg bg-gray-50 p-4 dark:bg-gray-700/50">
-                <Field label="Période à déclarer">
-                    <input type="month" value={period} onChange={(e) => setPeriod(e.target.value)} className="rounded-md border-gray-300 text-sm dark:border-gray-600 dark:bg-gray-700 dark:text-gray-200" />
-                </Field>
+            {canCreate && <form onSubmit={generate} className="mb-5 rounded-lg bg-gray-50 p-4 dark:bg-gray-700/50">
+                <FormSections sections={[
+                    { title: 'Période de déclaration', description: 'Choisissez le mois pour générer les déclarations mensuelles.', content: (
+                        <Field label="Période à déclarer">
+                            <input type="month" value={period} onChange={(e) => setPeriod(e.target.value)} className="rounded-md border-gray-300 text-sm dark:border-gray-600 dark:bg-gray-700 dark:text-gray-200" />
+                        </Field>
+                    ) },
+                ]}/>
                 <button type="submit" className="flex items-center gap-1 rounded-md bg-indigo-600 px-4 py-2 text-sm text-white hover:bg-indigo-700">
                     <FilePlus2 className="h-4 w-4" /> Générer les déclarations mensuelles
                 </button>
@@ -341,10 +362,14 @@ function DeclarationsTab({ declarations, itsFormSections, taxProfile, taxNotice 
                                 Je confirme que le chiffre d'affaires du profil est converti en FCFA/XOF (devise comptable : {taxProfile.currency}).
                             </label>
                         )}
-                        {canCreate && <form onSubmit={generateRegimeDraft} className="mt-3 flex flex-wrap items-end gap-3">
-                            <Field label="Exercice fiscal">
-                                <input type="number" min="2000" max="2100" value={year} onChange={(event) => setYear(Number(event.target.value))} className="rounded-md border-amber-400 text-sm" />
-                            </Field>
+                        {canCreate && <form onSubmit={generateRegimeDraft} className="mt-3 space-y-3">
+                            <FormSections sections={[
+                                { title: 'Fiche de préparation fiscale', description: 'Indiquez l’exercice concerné par la préparation selon le régime sélectionné.', content: (
+                                    <Field label="Exercice fiscal">
+                                        <input type="number" min="2000" max="2100" value={year} onChange={(event) => setYear(Number(event.target.value))} className="rounded-md border-amber-400 text-sm" />
+                                    </Field>
+                                ) },
+                            ]}/>
                             <button type="submit" disabled={taxProfile.currency !== 'XOF' && !confirmXofTurnover} className="rounded-md bg-amber-800 px-4 py-2 text-sm text-white hover:bg-amber-900 disabled:cursor-not-allowed disabled:opacity-50">
                                 Créer une fiche de préparation
                             </button>
@@ -464,12 +489,19 @@ function RegimeDeclarationModal({ declaration, onClose }: { declaration: Declara
     return (
         <Modal title={`Modifier la fiche fiscale — ${declaration.period}`} onClose={onClose}>
             <form onSubmit={submit} className="space-y-4">
+                <FormSections sections={[
+                    { title: 'Données financières', content: (
+                        <div className="space-y-3">
                 <Field label="Chiffre d'affaires annuel TTC (FCFA/XOF)">
                     <input type="number" min="0" step="0.01" value={data.turnover} onChange={(e) => setData({ ...data, turnover: e.target.value })} required className="w-full rounded-md border-gray-300 text-sm" />
                 </Field>
                 <Field label="Bénéfice imposable (FCFA) — requis pour RSI/RNI">
                     <input type="number" min="0" step="0.01" value={data.taxable_profit} onChange={(e) => setData({ ...data, taxable_profit: e.target.value })} className="w-full rounded-md border-gray-300 text-sm" />
                 </Field>
+                        </div>
+                    ) },
+                    { title: 'Activité et éléments complémentaires', content: (
+                        <div className="space-y-3">
                 <Field label="Activité principale">
                     <select value={data.activity} onChange={(e) => setData({ ...data, activity: e.target.value })} className="w-full rounded-md border-gray-300 text-sm">
                         <option value="commerce">Commerce</option>
@@ -484,6 +516,9 @@ function RegimeDeclarationModal({ declaration, onClose }: { declaration: Declara
                 <Field label="Notes et éléments à vérifier">
                     <textarea value={data.notes} onChange={(e) => setData({ ...data, notes: e.target.value })} rows={3} className="w-full rounded-md border-gray-300 text-sm" />
                 </Field>
+                        </div>
+                    ) },
+                ]}/>
                 <div className="flex justify-end gap-2 border-t pt-3">
                     <button type="button" onClick={onClose} className="rounded-md border px-4 py-2 text-sm">Annuler</button>
                     <button type="submit" className="rounded-md bg-indigo-600 px-4 py-2 text-sm text-white">Enregistrer et recalculer</button>
@@ -519,31 +554,33 @@ function ItsDeclarationModal({ declaration, sections, onClose }: { declaration: 
                 <p className="text-sm text-gray-500 dark:text-gray-400">
                     Les champs laissés vides restent vides sur le PDF. Les montants connus de la paie sont repris automatiquement tant qu’ils ne sont pas remplacés.
                 </p>
-                <div className="max-h-[65vh] space-y-5 overflow-y-auto pr-2">
-                    {sections.map((section) => (
-                        <section key={section.title} className="space-y-3">
-                            <h4 className="border-b border-gray-200 pb-2 text-sm font-semibold text-gray-900 dark:border-gray-700 dark:text-gray-100">{section.title}</h4>
-                            {section.rows.map((row) => (
-                                <fieldset key={row.label} className="rounded-md border border-gray-200 p-3 dark:border-gray-700">
-                                    <legend className="px-1 text-xs font-medium text-gray-700 dark:text-gray-300">{row.label}</legend>
-                                    <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-                                        {row.fields.map((field) => (
-                                            <Field key={field.key} label={field.label}>
-                                                <input
-                                                    type={field.type}
-                                                    step={field.type === 'number' ? 'any' : undefined}
-                                                    min={field.type === 'number' ? '0' : undefined}
-                                                    value={values[field.key] || ''}
-                                                    onChange={(event) => updateField(field.key, event.target.value)}
-                                                    className="w-full rounded-md border-gray-300 text-sm dark:border-gray-600 dark:bg-gray-700 dark:text-gray-200"
-                                                />
-                                            </Field>
-                                        ))}
-                                    </div>
-                                </fieldset>
-                            ))}
-                        </section>
-                    ))}
+                <div className="max-h-[65vh] overflow-y-auto pr-2">
+                    <FormSections sections={sections.map((section) => ({
+                        title: section.title,
+                        content: (
+                            <div className="space-y-3">
+                                {section.rows.map((row) => (
+                                    <fieldset key={row.label} className="rounded-md border border-gray-200 p-3 dark:border-gray-700">
+                                        <legend className="px-1 text-xs font-medium text-gray-700 dark:text-gray-300">{row.label}</legend>
+                                        <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+                                            {row.fields.map((field) => (
+                                                <Field key={field.key} label={field.label}>
+                                                    <input
+                                                        type={field.type}
+                                                        step={field.type === 'number' ? 'any' : undefined}
+                                                        min={field.type === 'number' ? '0' : undefined}
+                                                        value={values[field.key] || ''}
+                                                        onChange={(event) => updateField(field.key, event.target.value)}
+                                                        className="w-full rounded-md border-gray-300 text-sm dark:border-gray-600 dark:bg-gray-700 dark:text-gray-200"
+                                                    />
+                                                </Field>
+                                            ))}
+                                        </div>
+                                    </fieldset>
+                                ))}
+                            </div>
+                        ),
+                    }))}/>
                 </div>
                 <div className="flex justify-end gap-2 border-t border-gray-200 pt-3 dark:border-gray-700">
                     <button type="button" onClick={onClose} className="rounded-md border border-gray-300 px-4 py-2 text-sm dark:border-gray-600">Annuler</button>
@@ -633,12 +670,18 @@ function EcheancesTab({ deadlines }: { deadlines: DeadlineRow[] }) {
             {modal && (
                 <Modal title=" Nouvelle échéance" onClose={() => setModal(false)}>
                     <form onSubmit={submit} className="space-y-3">
+                        <FormSections sections={[
+                            { title: 'Informations de l’échéance', content: (
+                                <div className="space-y-3">
                         <Field label="Nom *">
                             <input value={form.name} onChange={(e) => setForm((f) => ({ ...f, name: e.target.value }))} className="w-full rounded-md border-gray-300 dark:border-gray-600 dark:bg-gray-700 dark:text-gray-200 text-sm" placeholder="Déclaration TVA mensuelle" required />
                         </Field>
                         <Field label="Date limite *">
                             <input type="date" value={form.deadline_date} onChange={(e) => setForm((f) => ({ ...f, deadline_date: e.target.value }))} className="w-full rounded-md border-gray-300 dark:border-gray-600 dark:bg-gray-700 dark:text-gray-200 text-sm" required />
                         </Field>
+                                </div>
+                            ) },
+                        ]}/>
                         <div className="flex justify-end gap-2 pt-2">
                             <button type="button" onClick={() => setModal(false)} className="px-4 py-2 text-sm rounded-md border border-gray-300 dark:border-gray-600">Annuler</button>
                             <button type="submit" className="px-4 py-2 text-sm rounded-md bg-indigo-600 hover:bg-indigo-700 text-white">Ajouter</button>

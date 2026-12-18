@@ -7,6 +7,7 @@ import { FileText, BookOpen, Notebook, Scale, List, Pencil, Trash2, Plus } from 
 import ViewSwitcher, { ViewMode } from '@/Components/ViewSwitcher';
 import KanbanBoard from '@/Components/KanbanBoard';
 import useModulePermissions from '@/Components/useModulePermissions';
+import FormSections from '@/Components/FormSections';
 
 interface Journal { id: number; code: string; name: string; type: string; is_active: boolean; }
 
@@ -43,7 +44,10 @@ function JournalModal({ journal, onClose }: { journal: Journal | null; onClose: 
                     <div className="p-6 border-b border-gray-200 dark:border-gray-700">
                         <h2 className="text-lg font-bold text-gray-900 dark:text-gray-100">{journal ? 'Modifier le journal' : 'Nouveau journal'}</h2>
                     </div>
-                    <div className="p-6 space-y-4">
+                    <div className="p-6">
+                        <FormSections sections={[
+                            { title: 'Identification du journal', content: (
+                                <div className="space-y-4">
                         <div>
                             <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">Code *</label>
                             <input type="text" value={data.code} onChange={(e) => setData('code', e.target.value.toUpperCase())} maxLength={10} required
@@ -56,6 +60,10 @@ function JournalModal({ journal, onClose }: { journal: Journal | null; onClose: 
                                 className="w-full rounded-md border-gray-300 dark:border-gray-600 dark:bg-gray-700 dark:text-gray-100 text-sm" />
                             {errors.name && <p className="text-xs text-red-600 mt-1">{errors.name}</p>}
                         </div>
+                                    </div>
+                                ) },
+                                { title: 'Paramètres du journal', content: (
+                                    <div className="space-y-4">
                         {!journal && (
                             <div>
                                 <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">Type *</label>
@@ -71,6 +79,9 @@ function JournalModal({ journal, onClose }: { journal: Journal | null; onClose: 
                                 Journal actif
                             </label>
                         )}
+                                </div>
+                            ) },
+                        ]} />
                     </div>
                     <div className="p-6 border-t border-gray-200 dark:border-gray-700 bg-gray-50 dark:bg-gray-900/40 flex justify-end gap-3 rounded-b-lg">
                         <button type="button" onClick={onClose} className="px-4 py-2 text-sm font-medium text-gray-700 dark:text-gray-300 bg-white dark:bg-gray-700 border border-gray-300 dark:border-gray-600 rounded-md hover:bg-gray-50 dark:hover:bg-gray-600">Annuler</button>

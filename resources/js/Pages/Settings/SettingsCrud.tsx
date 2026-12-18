@@ -1,4 +1,5 @@
 import { useForm } from '@inertiajs/react';
+import FormSections from '@/Components/FormSections';
 
 export default function SettingsCrud({ tab }: any) {
     return (
@@ -14,6 +15,10 @@ export default function SettingsCrud({ tab }: any) {
 function TaxForm() {
     const { data, setData, post, processing } = useForm({ name: '', code: '', type: 'vat' });
     return (
+        <FormSections sections={[{
+            title: 'Nouvelle taxe',
+            description: 'Renseignez le nom, le code et le type de taxe.',
+            content: (
         <form onSubmit={(e) => { e.preventDefault(); post('/parametrage/crud/taxes'); }} className="rounded-lg bg-white p-6 shadow">
             <h3 className="mb-4 font-semibold text-gray-800"> Ajouter une taxe</h3>
             <div className="grid grid-cols-1 gap-4 md:grid-cols-3">
@@ -25,6 +30,8 @@ function TaxForm() {
             </div>
             <button disabled={processing} className="mt-4 rounded-md bg-gray-900 px-4 py-2 text-white disabled:opacity-50">Ajouter la taxe</button>
         </form>
+            ),
+        }]} />
     );
 }
 
@@ -33,6 +40,9 @@ function PayrollForms() {
     const p = useForm({ name: '', code: '', type: 'earning' });
     return (
         <div className="grid grid-cols-1 gap-6 md:grid-cols-2">
+            <FormSections sections={[{
+                title: 'Nouvelle cotisation',
+                content: (
             <form onSubmit={(e) => { e.preventDefault(); c.post('/parametrage/crud/contributions'); }} className="rounded-lg bg-white p-6 shadow">
                 <h3 className="mb-4 font-semibold text-gray-800"> Ajouter une cotisation</h3>
                 <div className="space-y-3">
@@ -42,6 +52,11 @@ function PayrollForms() {
                 </div>
                 <button disabled={c.processing} className="mt-4 rounded-md bg-gray-900 px-4 py-2 text-white disabled:opacity-50">Ajouter</button>
             </form>
+                ),
+            }]} />
+            <FormSections sections={[{
+                title: 'Nouvelle rubrique de paie',
+                content: (
             <form onSubmit={(e) => { e.preventDefault(); p.post('/parametrage/crud/pay-items'); }} className="rounded-lg bg-white p-6 shadow">
                 <h3 className="mb-4 font-semibold text-gray-800"> Ajouter une rubrique de paie</h3>
                 <div className="space-y-3">
@@ -53,6 +68,8 @@ function PayrollForms() {
                 </div>
                 <button disabled={p.processing} className="mt-4 rounded-md bg-gray-900 px-4 py-2 text-white disabled:opacity-50">Ajouter</button>
             </form>
+                ),
+            }]} />
         </div>
     );
 }
@@ -60,6 +77,10 @@ function PayrollForms() {
 function JournalForm() {
     const { data, setData, post, processing } = useForm({ code: '', name: '', type: 'misc' });
     return (
+        <FormSections sections={[{
+            title: 'Nouveau journal',
+            description: 'Renseignez les paramètres du journal comptable.',
+            content: (
         <form onSubmit={(e) => { e.preventDefault(); post('/parametrage/crud/journals'); }} className="rounded-lg bg-white p-6 shadow">
             <h3 className="mb-4 font-semibold text-gray-800"> Ajouter un journal</h3>
             <div className="grid grid-cols-1 gap-4 md:grid-cols-3">
@@ -73,5 +94,7 @@ function JournalForm() {
             </div>
             <button disabled={processing} className="mt-4 rounded-md bg-gray-900 px-4 py-2 text-white disabled:opacity-50">Ajouter le journal</button>
         </form>
+            ),
+        }]} />
     );
 }

@@ -1,5 +1,6 @@
 import ErpLayout from '@/Layouts/ErpLayout';
 import { Head, useForm } from '@inertiajs/react';
+import FormSections from '@/Components/FormSections';
 import { suggestTaxRegime, type TaxRegimeDefinition } from '@/lib/tax-regimes';
 
 export default function Create({ taxRegimes = [] }: { taxRegimes?: TaxRegimeDefinition[] }) {
@@ -34,6 +35,10 @@ export default function Create({ taxRegimes = [] }: { taxRegimes?: TaxRegimeDefi
             <div className="mx-auto max-w-3xl py-8">
                 <h1 className="mb-6 text-2xl font-bold"> Créer une nouvelle entreprise</h1>
 
+                <FormSections sections={[{
+                    title: 'Informations de l’entreprise',
+                    description: 'Identité, coordonnées et profil fiscal de l’entreprise.',
+                    content: (
                 <form onSubmit={submit} className="space-y-6 rounded-lg bg-white p-6 shadow">
                     <div className="grid grid-cols-2 gap-4">
                         <div className="col-span-2">
@@ -140,6 +145,8 @@ export default function Create({ taxRegimes = [] }: { taxRegimes?: TaxRegimeDefi
                         </button>
                     </div>
                 </form>
+                    ),
+                }]} />
             </div>
         </ErpLayout>
     );

@@ -1,6 +1,7 @@
 import ErpLayout from '@/Layouts/ErpLayout';
 import { Head, Link, router, useForm, usePage } from '@inertiajs/react';
 import SummaryCard from '@/Components/SummaryCard';
+import FormSections from '@/Components/FormSections';
 
 interface Plan { id: number; name: string; slug: string; max_users: number; max_employees: number; price: number; trial_days: number; }
 interface Subscription { id: number; plan_id: number; status: string; starts_at: string; ends_at: string | null; trial_ends_at: string | null; plan: Plan; }
@@ -155,6 +156,10 @@ function SubscriptionCard({ company, subscription, plans }: { company: CompanyDe
                 <p className="mb-4 text-sm text-gray-500">Aucun abonnement actif pour cette entreprise.</p>
             )}
 
+            <FormSections sections={[{
+                title: 'Attribuer ou modifier un plan',
+                description: 'Configurez l’abonnement et sa période de validité.',
+                content: (
             <form onSubmit={submit} className="space-y-3 border-t pt-4">
                 <p className="text-xs font-semibold text-gray-500 uppercase">Attribuer / modifier le plan</p>
                 <div>
@@ -188,6 +193,8 @@ function SubscriptionCard({ company, subscription, plans }: { company: CompanyDe
                     {processing ? 'Enregistrement...' : 'Valider l\'abonnement'}
                 </button>
             </form>
+                ),
+            }]} />
         </div>
     );
 }

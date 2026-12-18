@@ -451,6 +451,9 @@ function PaymentModal({suppliers,unpaidInvoices,onClose}:{suppliers:Supplier[];u
     router.post(route('purchasing.payments.store'),{supplier_id:supplierId,purchase_invoice_id:invoiceId||null,payment_date:paymentDate,payment_method:method,amount},{onError:(er:any)=>setErrors(er),onSuccess:onClose});};
   return (<ModalShell title=" Paiement fournisseur" onClose={onClose}>
     <form onSubmit={submit} className="space-y-3">
+      <FormSections sections={[
+        { title: 'Facture et fournisseur', content: (
+          <div className="space-y-3">
       <Field label="Facture à lettrer (optionnel)">
         <select value={invoiceId} onChange={e=>setInvoiceId(e.target.value)} className="w-full rounded-md border-gray-300 text-sm">
           <option value="">— Paiement sans facture —</option>
@@ -461,6 +464,10 @@ function PaymentModal({suppliers,unpaidInvoices,onClose}:{suppliers:Supplier[];u
         <select value={supplierId} onChange={e=>setSupplierId(e.target.value)} className="w-full rounded-md border-gray-300 text-sm" required>
           <option value="">—</option>{suppliers.map(s=><option key={s.id} value={s.id}>{s.code} - {s.name}</option>)}
         </select></Field>}
+          </div>
+        ) },
+        { title: 'Détails du paiement', content: (
+          <div className="space-y-3">
       <div className="grid grid-cols-2 gap-3">
         <Field label="Date *" error={errors.payment_date}><input type="date" value={paymentDate} onChange={e=>setPaymentDate(e.target.value)} className="w-full rounded-md border-gray-300 text-sm" required/></Field>
         <Field label="Mode">
@@ -472,6 +479,9 @@ function PaymentModal({suppliers,unpaidInvoices,onClose}:{suppliers:Supplier[];u
         <input type="number" step="0.01" min="0" value={amount} onChange={e=>setAmount(+e.target.value)} className="w-full rounded-md border-gray-300 text-sm font-mono" required/>
         {selectedInvoice&&<p className="text-xs text-gray-500 mt-1">Reste à payer : {formatMoney(selectedInvoice.remaining)}</p>}
       </Field>
+          </div>
+        ) },
+      ]}/>
       <ModalFooter onClose={onClose}/>
     </form></ModalShell>);
 }

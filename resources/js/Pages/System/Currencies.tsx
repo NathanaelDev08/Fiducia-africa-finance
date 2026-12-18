@@ -3,6 +3,7 @@ import { Head, router } from '@inertiajs/react';
 import { useState } from 'react';
 import ViewSwitcher, { ViewMode } from '@/Components/ViewSwitcher';
 import KanbanBoard from '@/Components/KanbanBoard';
+import FormSections from '@/Components/FormSections';
 interface Rate { id:number; currency_code:string; currency_name:string|null; rate_to_base:number; effective_from:string; is_active:boolean; }
 const formatMoney=(v:number)=>(v||0).toLocaleString('fr-FR');
 export default function Currencies({rates}:{rates:Rate[]}){
@@ -45,12 +46,18 @@ export default function Currencies({rates}:{rates:Rate[]}){
       )}
       {modal&&<div className="fixed inset-0 bg-black/50 flex items-center justify-center z-50 p-4" onClick={()=>setModal(false)}><div className="bg-white rounded-lg shadow-2xl max-w-md w-full p-6" onClick={e=>e.stopPropagation()}>
         <h2 className="text-lg font-bold mb-4"> Nouveau taux</h2>
+        <FormSections sections={[{
+          title: 'Nouveau taux de change',
+          description: 'Saisissez le taux par rapport à la devise de base XOF et sa date d’effet.',
+          content: (
         <form onSubmit={submit} className="space-y-3">
           <div className="grid grid-cols-2 gap-3"><div><label className="block text-sm font-medium text-gray-700 mb-1">Code *</label><input value={code} onChange={e=>setCode(e.target.value)} className="w-full rounded-md border-gray-300 text-sm" required/></div>
           <div><label className="block text-sm font-medium text-gray-700 mb-1">Nom</label><input value={name} onChange={e=>setName(e.target.value)} className="w-full rounded-md border-gray-300 text-sm"/></div></div>
           <div className="grid grid-cols-2 gap-3"><div><label className="block text-sm font-medium text-gray-700 mb-1">1 unité → XOF *</label><input type="number" step="0.000001" value={rate} onChange={e=>setRate(+e.target.value)} className="w-full rounded-md border-gray-300 text-sm" required/></div>
           <div><label className="block text-sm font-medium text-gray-700 mb-1">Effectif le *</label><input type="date" value={from} onChange={e=>setFrom(e.target.value)} className="w-full rounded-md border-gray-300 text-sm" required/></div></div>
           <div className="flex justify-end gap-3 pt-2"><button type="button" onClick={()=>setModal(false)} className="px-4 py-2 text-sm bg-white border border-gray-300 rounded-md">Annuler</button><button type="submit" className="px-4 py-2 text-sm text-white bg-indigo-600 rounded-md">Enregistrer</button></div>
-        </form></div></div>}
+        </form>
+          ),
+        }]} /></div></div>}
     </div></div></ErpLayout>);
 }

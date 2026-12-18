@@ -4,6 +4,7 @@ import RecordActivityPanel from '@/Components/RecordActivityPanel';
 import { Head, Link, router } from '@inertiajs/react';
 import { useRef, useState } from 'react';
 import useModulePermissions from '@/Components/useModulePermissions';
+import FormSections from '@/Components/FormSections';
 
 interface Contract { id: number; contract_number: string; contract_type: string; start_date: string; end_date: string | null; base_salary: number; status: string; }
 interface Document { id: number; document_type: string; name: string; file_url: string | null; status: string; expires_at: string | null; }
@@ -348,18 +349,25 @@ function EmployeeChildrenSection({ employeeId, items }: { employeeId: number; it
                     </tbody>
                 </table>
             )}
-            {canCreate && <form onSubmit={addChild} className="flex flex-wrap items-end gap-3">
-                <div className="flex-1 min-w-[160px]">
-                    <label className="block text-sm font-medium text-gray-700 mb-1">Nom de l'enfant *</label>
-                    <input type="text" value={name} onChange={(e) => setName(e.target.value)} className="w-full rounded-md border-gray-300 text-sm" required />
-                </div>
-                <div className="min-w-[160px]">
-                    <label className="block text-sm font-medium text-gray-700 mb-1">Date de naissance</label>
-                    <input type="date" value={birthDate} onChange={(e) => setBirthDate(e.target.value)} className="w-full rounded-md border-gray-300 text-sm" />
-                </div>
-                <button type="submit" disabled={processing} className="bg-indigo-600 hover:bg-indigo-700 text-white text-sm py-2 px-4 rounded-md disabled:opacity-50">
-                    {processing ? '...' : '+ Ajouter un enfant'}
-                </button>
+            {canCreate && <form onSubmit={addChild}>
+                <FormSections sections={[{
+                    title: 'Informations sur l’enfant',
+                    content: (
+                        <div className="flex flex-wrap items-end gap-3">
+                            <div className="flex-1 min-w-[160px]">
+                                <label className="block text-sm font-medium text-gray-700 mb-1">Nom de l'enfant *</label>
+                                <input type="text" value={name} onChange={(e) => setName(e.target.value)} className="w-full rounded-md border-gray-300 text-sm" required />
+                            </div>
+                            <div className="min-w-[160px]">
+                                <label className="block text-sm font-medium text-gray-700 mb-1">Date de naissance</label>
+                                <input type="date" value={birthDate} onChange={(e) => setBirthDate(e.target.value)} className="w-full rounded-md border-gray-300 text-sm" />
+                            </div>
+                            <button type="submit" disabled={processing} className="bg-indigo-600 hover:bg-indigo-700 text-white text-sm py-2 px-4 rounded-md disabled:opacity-50">
+                                {processing ? '...' : '+ Ajouter un enfant'}
+                            </button>
+                        </div>
+                    ),
+                }]} />
             </form>}
 
             {canDelete && confirmDeleteId !== null && (
@@ -430,38 +438,60 @@ function EmployeeEditModal({ employee, departments, onClose }: { employee: any; 
                         <h2 className="text-xl font-bold text-gray-900"> Modifier {employee.full_name}</h2>
                     </div>
                     <div className="p-6 space-y-6">
-                        <div className="grid grid-cols-2 gap-4">
-                            <Field label="Prénom *" error={errors.first_name}><input type="text" value={form.first_name} onChange={(e) => set('first_name', e.target.value)} className="w-full rounded-md border-gray-300 text-sm" required /></Field>
-                            <Field label="Nom *" error={errors.last_name}><input type="text" value={form.last_name} onChange={(e) => set('last_name', e.target.value)} className="w-full rounded-md border-gray-300 text-sm" required /></Field>
-                            <Field label="Email"><input type="email" value={form.email} onChange={(e) => set('email', e.target.value)} className="w-full rounded-md border-gray-300 text-sm" /></Field>
-                            <Field label="Téléphone"><input type="tel" value={form.phone} onChange={(e) => set('phone', e.target.value)} className="w-full rounded-md border-gray-300 text-sm" /></Field>
-                            <Field label="Sexe"><select value={form.sex} onChange={(e) => set('sex', e.target.value)} className="w-full rounded-md border-gray-300 text-sm"><option value="">—</option><option value="M">M</option><option value="F">F</option></select></Field>
-                            <Field label="Date naissance"><input type="date" value={form.birth_date} onChange={(e) => set('birth_date', e.target.value)} className="w-full rounded-md border-gray-300 text-sm" /></Field>
-                            <Field label="Embauche *" error={errors.hire_date}><input type="date" value={form.hire_date} onChange={(e) => set('hire_date', e.target.value)} className="w-full rounded-md border-gray-300 text-sm" required /></Field>
-                            <Field label="Département"><select value={form.department_id} onChange={(e) => set('department_id', e.target.value)} className="w-full rounded-md border-gray-300 text-sm"><option value="">—</option>{departments.map((d: any) => <option key={d.id} value={d.id}>{d.name}</option>)}</select></Field>
-                            <Field label="Statut"><select value={form.status} onChange={(e) => set('status', e.target.value)} className="w-full rounded-md border-gray-300 text-sm"><option value="active">Actif</option><option value="inactive">Inactif</option><option value="suspended">Suspendu</option><option value="terminated">Terminé</option></select></Field>
-                            <Field label="Situation matrimoniale" error={errors.marital_status}>
-                                <select value={form.marital_status} onChange={(e) => set('marital_status', e.target.value)} className="w-full rounded-md border-gray-300 text-sm">
-                                    <option value="">—</option>
-                                    <option value="single">Célibataire</option>
-                                    <option value="married">Marié(e)</option>
-                                    <option value="divorced">Divorcé(e)</option>
-                                    <option value="widowed">Veuf/Veuve</option>
-                                </select>
-                            </Field>
-                            <Field label="Nombre d'enfants (dépendants)"><input type="number" min={0} value={form.dependents_count} onChange={(e) => set('dependents_count', e.target.value)} className="w-full rounded-md border-gray-300 text-sm" /></Field>
-                        </div>
-
-                        {form.marital_status === 'married' && (
-                            <div>
-                                <h3 className="text-sm font-semibold text-gray-700 mb-2">Conjoint(e)</h3>
-                                <div className="grid grid-cols-2 gap-4">
-                                    <Field label="Nom du/de la conjoint(e)" error={errors.spouse_name}><input type="text" value={form.spouse_name} onChange={(e) => set('spouse_name', e.target.value)} className="w-full rounded-md border-gray-300 text-sm" /></Field>
-                                    <Field label="Profession"><input type="text" value={form.spouse_profession} onChange={(e) => set('spouse_profession', e.target.value)} className="w-full rounded-md border-gray-300 text-sm" /></Field>
-                                    <Field label="Employeur"><input type="text" value={form.spouse_employer} onChange={(e) => set('spouse_employer', e.target.value)} className="w-full rounded-md border-gray-300 text-sm" /></Field>
-                                </div>
-                            </div>
-                        )}
+                        <FormSections sections={[
+                            {
+                                title: 'Identité et coordonnées',
+                                content: (
+                                    <div className="grid grid-cols-2 gap-4">
+                                        <Field label="Prénom *" error={errors.first_name}><input type="text" value={form.first_name} onChange={(e) => set('first_name', e.target.value)} className="w-full rounded-md border-gray-300 text-sm" required /></Field>
+                                        <Field label="Nom *" error={errors.last_name}><input type="text" value={form.last_name} onChange={(e) => set('last_name', e.target.value)} className="w-full rounded-md border-gray-300 text-sm" required /></Field>
+                                        <Field label="Email"><input type="email" value={form.email} onChange={(e) => set('email', e.target.value)} className="w-full rounded-md border-gray-300 text-sm" /></Field>
+                                        <Field label="Téléphone"><input type="tel" value={form.phone} onChange={(e) => set('phone', e.target.value)} className="w-full rounded-md border-gray-300 text-sm" /></Field>
+                                        <Field label="Sexe"><select value={form.sex} onChange={(e) => set('sex', e.target.value)} className="w-full rounded-md border-gray-300 text-sm"><option value="">—</option><option value="M">M</option><option value="F">F</option></select></Field>
+                                        <Field label="Date naissance"><input type="date" value={form.birth_date} onChange={(e) => set('birth_date', e.target.value)} className="w-full rounded-md border-gray-300 text-sm" /></Field>
+                                    </div>
+                                ),
+                            },
+                            {
+                                title: 'Affectation et statut',
+                                content: (
+                                    <div className="grid grid-cols-2 gap-4">
+                                        <Field label="Embauche *" error={errors.hire_date}><input type="date" value={form.hire_date} onChange={(e) => set('hire_date', e.target.value)} className="w-full rounded-md border-gray-300 text-sm" required /></Field>
+                                        <Field label="Département"><select value={form.department_id} onChange={(e) => set('department_id', e.target.value)} className="w-full rounded-md border-gray-300 text-sm"><option value="">—</option>{departments.map((d: any) => <option key={d.id} value={d.id}>{d.name}</option>)}</select></Field>
+                                        <Field label="Statut"><select value={form.status} onChange={(e) => set('status', e.target.value)} className="w-full rounded-md border-gray-300 text-sm"><option value="active">Actif</option><option value="inactive">Inactif</option><option value="suspended">Suspendu</option><option value="terminated">Terminé</option></select></Field>
+                                    </div>
+                                ),
+                            },
+                            {
+                                title: 'Situation familiale',
+                                content: (
+                                    <div className="space-y-4">
+                                        <div className="grid grid-cols-2 gap-4">
+                                            <Field label="Situation matrimoniale" error={errors.marital_status}>
+                                                <select value={form.marital_status} onChange={(e) => set('marital_status', e.target.value)} className="w-full rounded-md border-gray-300 text-sm">
+                                                    <option value="">—</option>
+                                                    <option value="single">Célibataire</option>
+                                                    <option value="married">Marié(e)</option>
+                                                    <option value="divorced">Divorcé(e)</option>
+                                                    <option value="widowed">Veuf/Veuve</option>
+                                                </select>
+                                            </Field>
+                                            <Field label="Nombre d'enfants (dépendants)"><input type="number" min={0} value={form.dependents_count} onChange={(e) => set('dependents_count', e.target.value)} className="w-full rounded-md border-gray-300 text-sm" /></Field>
+                                        </div>
+                                        {form.marital_status === 'married' && (
+                                            <div>
+                                                <h3 className="text-sm font-semibold text-gray-700 mb-2">Conjoint(e)</h3>
+                                                <div className="grid grid-cols-2 gap-4">
+                                                    <Field label="Nom du/de la conjoint(e)" error={errors.spouse_name}><input type="text" value={form.spouse_name} onChange={(e) => set('spouse_name', e.target.value)} className="w-full rounded-md border-gray-300 text-sm" /></Field>
+                                                    <Field label="Profession"><input type="text" value={form.spouse_profession} onChange={(e) => set('spouse_profession', e.target.value)} className="w-full rounded-md border-gray-300 text-sm" /></Field>
+                                                    <Field label="Employeur"><input type="text" value={form.spouse_employer} onChange={(e) => set('spouse_employer', e.target.value)} className="w-full rounded-md border-gray-300 text-sm" /></Field>
+                                                </div>
+                                            </div>
+                                        )}
+                                    </div>
+                                ),
+                            },
+                        ]} />
                     </div>
                     <div className="p-6 border-t bg-gray-50 flex justify-end gap-3 rounded-b-lg sticky bottom-0">
                         <button type="button" onClick={onClose} disabled={processing} className="px-4 py-2 text-sm bg-white border border-gray-300 rounded-md">Annuler</button>

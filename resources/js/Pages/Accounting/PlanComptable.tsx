@@ -7,6 +7,7 @@ import { FileText, BookOpen, Notebook, Scale, List, Upload, Download } from 'luc
 import ViewSwitcher, { ViewMode } from '@/Components/ViewSwitcher';
 import KanbanBoard from '@/Components/KanbanBoard';
 import useModulePermissions from '@/Components/useModulePermissions';
+import FormSections from '@/Components/FormSections';
 
 interface Account { id: number; number: string; name: string; class_number: number; type: string; is_active: boolean; }
 
@@ -130,6 +131,8 @@ function ImportAccountsModal({ onClose }: Readonly<{ onClose: () => void }>) {
                     <h2 className="text-lg font-bold text-gray-900 dark:text-gray-100">Importer le plan comptable (CSV)</h2>
                 </div>
                 <form onSubmit={submit} className="space-y-4 p-5">
+                    <FormSections sections={[
+                        { title: 'Fichier du plan comptable', description: 'Importez les comptes depuis un fichier CSV.', content: (
                     <div>
                         <label htmlFor="accounts-import-file" className="mb-1 block text-sm font-medium text-gray-700 dark:text-gray-300">
                             Fichier CSV
@@ -154,6 +157,8 @@ function ImportAccountsModal({ onClose }: Readonly<{ onClose: () => void }>) {
                             <Download className="h-4 w-4" /> Télécharger le modèle CSV
                         </a>
                     </div>
+                        ) },
+                    ]} />
                     <div className="flex justify-end gap-3 border-t border-gray-200 pt-4 dark:border-gray-700">
                         <button
                             type="button"

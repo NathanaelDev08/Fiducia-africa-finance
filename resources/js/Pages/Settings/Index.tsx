@@ -6,6 +6,7 @@ import { Head, Link, router, useForm } from '@inertiajs/react';
 import ViewSwitcher, { ViewMode } from '@/Components/ViewSwitcher';
 import KanbanBoard from '@/Components/KanbanBoard';
 import TabBar from '@/Components/TabBar';
+import FormSections from '@/Components/FormSections';
 import { Activity, Banknote, Building2, Calculator, FileText, Landmark, LayoutGrid, Package, Receipt, Settings as SettingsIcon, ShoppingCart, Users, Wallet } from 'lucide-react';
 import type { LucideIcon } from 'lucide-react';
 import { suggestTaxRegime, type TaxRegimeDefinition } from '@/lib/tax-regimes';
@@ -134,6 +135,10 @@ function CompanySection({ company, regimeSuggestion, history, taxRegimes }: {
                         <p className="text-sm text-gray-500">Identité légale et coordonnées</p>
                     </div>
                 </div>
+                <FormSections sections={[{
+                    title: 'Identité et profil fiscal',
+                    description: 'Coordonnées et informations légales de l’entreprise.',
+                    content: (
                 <form onSubmit={submit} className="p-6">
                     <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
                         <div className="md:col-span-2">
@@ -242,6 +247,8 @@ function CompanySection({ company, regimeSuggestion, history, taxRegimes }: {
                         </button>
                     </div>
                 </form>
+                    ),
+                }]} />
             </div>
 
             <div className="p-6 bg-white rounded-lg shadow">
@@ -468,6 +475,10 @@ function PayrollSection({ contributions, payItems, rules, company }: any) {
 
     return (
         <div className="space-y-6">
+            <FormSections sections={[{
+                title: 'Règles de paie du classeur',
+                description: 'Configurez les paramètres de calcul, cotisations et comptes comptables.',
+                content: (
             <form
                 onSubmit={(event) => {
                     event.preventDefault();
@@ -566,6 +577,8 @@ function PayrollSection({ contributions, payItems, rules, company }: any) {
                 </div>
                 {form.errors.payroll_rules && <p className="text-sm text-red-600">{form.errors.payroll_rules}</p>}
             </form>
+                ),
+            }]} />
             <div className="bg-white rounded-lg shadow">
                 <div className="flex items-center gap-3 px-6 py-4 border-b border-gray-200">
                     <span className="text-2xl"></span>
@@ -704,6 +717,10 @@ function AccountingSection({ journals, charts, fiscalYears = [] }: any) {
                 </div>
 
                 {showFyForm && (
+                    <FormSections sections={[{
+                        title: 'Nouvel exercice comptable',
+                        description: 'Définissez son nom et ses dates de début et de fin.',
+                        content: (
                     <form onSubmit={submitFiscalYear} className="p-6 grid grid-cols-1 md:grid-cols-4 gap-4 border-b border-gray-200">
                         <div className="md:col-span-2">
                             <label className="block mb-1 text-sm font-medium text-gray-700">Nom *</label>
@@ -729,6 +746,8 @@ function AccountingSection({ journals, charts, fiscalYears = [] }: any) {
                             </button>
                         </div>
                     </form>
+                        ),
+                    }]} />
                 )}
 
                 <div className="overflow-x-auto">
@@ -800,6 +819,10 @@ function GeneralSection({ settings, company, dashboardPreferences }: any) {
                         <p className="text-sm text-gray-500">Paramètres généraux de fonctionnement</p>
                     </div>
                 </div>
+                <FormSections sections={[{
+                    title: 'Préférences système',
+                    description: 'Configurez la langue, le fuseau horaire et le délai de paiement par défaut.',
+                    content: (
                 <form onSubmit={submit} className="p-6 space-y-4">
                     <div>
                         <label className="block mb-1 text-sm font-medium text-gray-700"> Langue de l'interface</label>
@@ -833,6 +856,8 @@ function GeneralSection({ settings, company, dashboardPreferences }: any) {
                         </button>
                     </div>
                 </form>
+                    ),
+                }]} />
             </div>
 
             <div className="overflow-hidden rounded-lg bg-white shadow">
@@ -842,6 +867,10 @@ function GeneralSection({ settings, company, dashboardPreferences }: any) {
                         Choisissez votre page d’accueil. Ce réglage est personnel à votre compte dans cette entreprise.
                     </p>
                 </div>
+                <FormSections sections={[{
+                    title: 'Affichage de l’accueil',
+                    description: 'Choisissez votre page d’accueil par défaut.',
+                    content: (
                 <form
                     onSubmit={(event) => {
                         event.preventDefault();
@@ -899,6 +928,8 @@ function GeneralSection({ settings, company, dashboardPreferences }: any) {
                         </button>
                     </div>
                 </form>
+                    ),
+                }]} />
             </div>
         </div>
     );
@@ -1047,6 +1078,10 @@ function UserManagementSection({ users, company, modules }: any) {
                 </div>
 
                 {showForm && (
+                    <FormSections sections={[{
+                        title: editingUserId ? 'Modifier le compte utilisateur' : 'Créer un compte utilisateur',
+                        description: 'Renseignez les informations du compte et choisissez ses accès.',
+                        content: (
                     <form onSubmit={submit} className="space-y-7 border-b border-slate-200 bg-slate-50 p-5 sm:p-7">
                         <div className="flex flex-col gap-3 border-b border-slate-200 pb-5 sm:flex-row sm:items-start sm:justify-between">
                             <div>
@@ -1194,6 +1229,8 @@ function UserManagementSection({ users, company, modules }: any) {
                             </button>
                         </div>
                     </form>
+                        ),
+                    }]} />
                 )}
 
                 {view === 'list' ? (

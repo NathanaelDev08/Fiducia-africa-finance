@@ -247,10 +247,16 @@ function WarehouseManager({warehouses}:{warehouses:Warehouse[]}){
       <p className="mt-1 text-xs text-slate-500">{warehouses.length ? warehouses.map(warehouse=>`${warehouse.code} · ${warehouse.name}`).join('  |  ') : 'Créez un entrepôt pour ventiler les stocks.'}</p>
     </div>
     {canCreate&&<button type="button" onClick={()=>setCreating(!creating)} className="rounded-md border border-indigo-200 px-3 py-2 text-sm font-medium text-indigo-700 hover:bg-indigo-50">{creating?'Fermer':'+ Entrepôt'}</button>}
-    {creating&&<form onSubmit={submit} className="grid w-full gap-2 sm:grid-cols-[1fr_2fr_auto]">
-      <label className="text-xs text-slate-600">Code<input value={code} onChange={event=>setCode(event.target.value)} className="mt-1 w-full rounded-md border-gray-300 text-sm" required/>{errors.code&&<span className="text-red-600">{errors.code}</span>}</label>
-      <label className="text-xs text-slate-600">Nom<input value={name} onChange={event=>setName(event.target.value)} className="mt-1 w-full rounded-md border-gray-300 text-sm" required/>{errors.name&&<span className="text-red-600">{errors.name}</span>}</label>
-      <button type="submit" className="self-end rounded-md bg-indigo-600 px-4 py-2 text-sm text-white">Créer</button>
+    {creating&&<form onSubmit={submit} className="w-full">
+      <FormSections sections={[
+        { title: 'Informations de l’entrepôt', content: (
+          <div className="grid w-full gap-2 sm:grid-cols-[1fr_2fr_auto]">
+            <label className="text-xs text-slate-600">Code<input value={code} onChange={event=>setCode(event.target.value)} className="mt-1 w-full rounded-md border-gray-300 text-sm" required/>{errors.code&&<span className="text-red-600">{errors.code}</span>}</label>
+            <label className="text-xs text-slate-600">Nom<input value={name} onChange={event=>setName(event.target.value)} className="mt-1 w-full rounded-md border-gray-300 text-sm" required/>{errors.name&&<span className="text-red-600">{errors.name}</span>}</label>
+            <button type="submit" className="self-end rounded-md bg-indigo-600 px-4 py-2 text-sm text-white">Créer</button>
+          </div>
+        ) },
+      ]}/>
     </form>}
   </section>;
 }

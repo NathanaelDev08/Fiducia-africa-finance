@@ -2,6 +2,7 @@ import { FormEvent, useState } from 'react';
 import { Head, Link, router, useForm, usePage } from '@inertiajs/react';
 import { Activity, Building2, Eye, ShieldCheck, Users } from 'lucide-react';
 import SummaryCard from '@/Components/SummaryCard';
+import FormSections from '@/Components/FormSections';
 
 type Company = {
     id: number;
@@ -125,6 +126,10 @@ export default function SupportDashboard({ companies, requests, metrics }: any) 
                                         )}
                                     </div>
                                     {selectedCompany === company.id && !openRequest && (
+                                        <FormSections sections={[{
+                                            title: 'Demande d’accès',
+                                            description: `Motif de l’intervention auprès de ${company.name}.`,
+                                            content: (
                                         <form onSubmit={(event) => submitRequest(event, company.id)} className="space-y-2 lg:col-span-2">
                                             <label htmlFor={`reason-${company.id}`} className="block text-sm font-medium text-gray-700">Motif de l’intervention</label>
                                             <textarea
@@ -143,6 +148,8 @@ export default function SupportDashboard({ companies, requests, metrics }: any) 
                                                 <button disabled={form.processing} className="rounded-md bg-gray-900 px-3 py-2 text-sm text-white disabled:opacity-50">Envoyer la demande</button>
                                             </div>
                                         </form>
+                                            ),
+                                        }]} />
                                     )}
                                 </article>
                             );

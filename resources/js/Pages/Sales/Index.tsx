@@ -188,6 +188,9 @@ function OrderConversionModal({order,onClose}:{order:Order;onClose:()=>void}){
           items:order.items.map((item)=>({id:item.id,quantity:Number(quantities[item.id]||0)})).filter((item)=>item.quantity>0),
         },{onError:(error:any)=>setErrors(error),onSuccess:onClose});
       }} className="space-y-3">
+        <FormSections sections={[
+          { title: 'Quantités à facturer', description: 'Indiquez les quantités à convertir pour chaque ligne du devis.', content: (
+            <div className="space-y-3">
         {order.items.map((item)=>{
           const remaining=Math.max(0,item.quantity-item.converted_quantity);
           return (
@@ -199,6 +202,9 @@ function OrderConversionModal({order,onClose}:{order:Order;onClose:()=>void}){
           );
         })}
         {errors.items&&<p className="text-xs text-red-600">{errors.items}</p>}
+            </div>
+          ) },
+        ]}/>
         <ModalFooter onClose={onClose}/>
       </form>
     </ModalShell>
@@ -332,6 +338,9 @@ function CreditNoteModal({invoice,onClose}:{invoice:Invoice;onClose:()=>void}){
           items:(invoice.items ?? []).map((item)=>({id:item.id,quantity:Number(quantities[item.id]||0)})).filter((item)=>item.quantity>0),
         },{onError:(error:any)=>setErrors(error),onSuccess:onClose});
       }} className="space-y-3">
+        <FormSections sections={[
+          { title: 'Lignes de l’avoir', description: 'Sélectionnez les quantités à créditer pour chaque ligne de facture.', content: (
+            <div className="space-y-3">
         {(invoice.items ?? []).map((item)=>(
           <Field key={item.id} label={`${item.description} — facture ${item.quantity}`}>
             <input type="number" min="0" max={item.quantity} step="0.001" value={quantities[item.id]??0}
@@ -340,6 +349,9 @@ function CreditNoteModal({invoice,onClose}:{invoice:Invoice;onClose:()=>void}){
           </Field>
         ))}
         {errors.items&&<p className="text-xs text-red-600">{errors.items}</p>}
+            </div>
+          ) },
+        ]}/>
         <ModalFooter onClose={onClose}/>
       </form>
     </ModalShell>
@@ -425,12 +437,22 @@ function PaymentModal({clients,unpaid,onClose}:{clients:Client[];unpaid:Invoice[
   const clientInvoices=unpaid.filter(i=>!clientId||i.client.id===+clientId);
   const submit=(e:React.FormEvent)=>{e.preventDefault();router.post(route('sales.payments.store'),{client_id:clientId,sales_invoice_id:invoiceId||null,payment_date:paymentDate,payment_method:method,amount},{onError:(er:any)=>setErrors(er),onSuccess:onClose});};
   return (<ModalShell title=" Encaissement" onClose={onClose}><form onSubmit={submit} className="space-y-3">
+    <FormSections sections={[
+      { title: 'Facture et client', content: (
+        <div className="space-y-3">
     <Field label="Facture à lettrer"><select value={invoiceId} onChange={e=>setInvoiceId(e.target.value)} className="w-full rounded-md border-gray-300 text-sm"><option value="">— Sans facture —</option>{clientInvoices.map(i=><option key={i.id} value={i.id}>{i.reference} - {i.client.name} (reste {formatMoney(i.remaining)})</option>)}</select></Field>
     {!invoiceId&&<Field label="Client *" error={errors.client_id}><select value={clientId} onChange={e=>setClientId(e.target.value)} className="w-full rounded-md border-gray-300 text-sm" required><option value="">—</option>{clients.map(c=><option key={c.id} value={c.id}>{c.code} - {c.name}</option>)}</select></Field>}
+        </div>
+      ) },
+      { title: 'Détails du règlement', content: (
+        <div className="space-y-3">
     <div className="grid grid-cols-2 gap-3">
       <Field label="Date *" error={errors.payment_date}><input type="date" value={paymentDate} onChange={e=>setPaymentDate(e.target.value)} className="w-full rounded-md border-gray-300 text-sm" required/></Field>
       <Field label="Mode"><select value={method} onChange={e=>setMethod(e.target.value)} className="w-full rounded-md border-gray-300 text-sm"><option value="bank">Virement</option><option value="cash">Espèces</option><option value="check">Chèque</option><option value="mobile">Mobile Money</option></select></Field></div>
     <Field label="Montant *" error={errors.amount}><input type="number" step="0.01" min="0" value={amount} onChange={e=>setAmount(+e.target.value)} className="w-full rounded-md border-gray-300 text-sm font-mono" required/>{sel&&<p className="text-xs text-gray-500 mt-1">Reste à payer : {formatMoney(sel.remaining)}</p>}</Field>
+        </div>
+      ) },
+    ]}/>
     <ModalFooter onClose={onClose}/></form></ModalShell>);
 }
 

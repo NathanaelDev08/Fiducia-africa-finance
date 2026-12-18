@@ -1,6 +1,7 @@
 import ErpLayout from '@/Layouts/ErpLayout';
 import { Head, router } from '@inertiajs/react';
 import { useEffect, useRef, useState } from 'react';
+import FormSections from '@/Components/FormSections';
 
 interface Props {
     forecast: {
@@ -130,6 +131,10 @@ export default function Advanced({ forecast, refunds, approvalRules, delegations
 
                 {tab === 'refunds' && (
                     <section>
+                        <FormSections sections={[{
+                            title: 'Créer un remboursement',
+                            description: 'Associez le remboursement à un avoir client et précisez son montant et son mode de paiement.',
+                            content: (
                         <form onSubmit={(event)=>{
                             event.preventDefault();
                             router.post(route('advanced.refunds.store'),{
@@ -148,6 +153,8 @@ export default function Advanced({ forecast, refunds, approvalRules, delegations
                             </select>
                             <button type="submit" className="rounded-md bg-brand-navy px-3 py-2 text-sm font-semibold text-white">Créer le remboursement</button>
                         </form>
+                            ),
+                        }]} />
                         <div className="overflow-hidden rounded-xl border border-slate-200 bg-white">
                             <table className="w-full text-sm">
                                 <thead className="bg-slate-50 text-left text-slate-500"><tr><th className="p-3">Référence</th><th>Montant</th><th>Moyen</th><th>Statut</th><th /></tr></thead>
@@ -170,6 +177,10 @@ export default function Advanced({ forecast, refunds, approvalRules, delegations
                 )}
 
                 {tab === 'notifications' && (
+                    <FormSections sections={[{
+                        title: 'Préférences de notification',
+                        description: 'Activez ou désactivez les canaux utilisés pour les notifications.',
+                        content: (
                     <section className="grid gap-3 sm:grid-cols-3">
                         {['email', 'whatsapp', 'in_app'].map((channel) => {
                             const setting = notificationSettings.find((item) => item.channel === channel);
@@ -185,12 +196,18 @@ export default function Advanced({ forecast, refunds, approvalRules, delegations
                             );
                         })}
                     </section>
+                        ),
+                    }]} />
                 )}
 
                 {tab === 'approvals' && (
                     <section className="grid gap-4 lg:grid-cols-2">
                         <article className="rounded-xl border border-slate-200 bg-white p-4">
                             <h2 className="mb-3 font-semibold">Règles d’approbation</h2>
+                            <FormSections sections={[{
+                                title: 'Ajouter une règle',
+                                description: 'Définissez le type d’opération, le seuil et le niveau d’approbation.',
+                                content: (
                             <form onSubmit={(event)=>{
                                 event.preventDefault();
                                 router.post(route('advanced.approval-rules.store'),{
@@ -212,6 +229,8 @@ export default function Advanced({ forecast, refunds, approvalRules, delegations
                                 <select value={ruleApprover} onChange={(event)=>setRuleApprover(event.target.value)} className="rounded-md border-slate-300 text-sm sm:col-span-2"><option value="">Approbateur suivant</option>{users.map((user)=><option key={user.id} value={user.id}>{user.name}</option>)}</select>
                                 <button type="submit" className="rounded-md bg-brand-navy px-3 py-2 text-sm font-semibold text-white sm:col-span-2">Ajouter la règle</button>
                             </form>
+                                ),
+                            }]} />
                             {approvalRules.map((rule) => (
                                 <div key={rule.id} className="border-t py-3 text-sm"><b>{rule.entity_type}</b> · seuil {money(Number(rule.minimum_amount))} · niveau {rule.approval_level}</div>
                             ))}
@@ -219,6 +238,10 @@ export default function Advanced({ forecast, refunds, approvalRules, delegations
                         </article>
                         <article className="rounded-xl border border-slate-200 bg-white p-4">
                             <h2 className="mb-3 font-semibold">Délégations temporaires</h2>
+                            <FormSections sections={[{
+                                title: 'Ajouter une délégation',
+                                description: 'Choisissez un utilisateur et définissez la période de délégation.',
+                                content: (
                             <form onSubmit={(event)=>{
                                 event.preventDefault();
                                 router.post(route('advanced.delegations.store'),{
@@ -231,6 +254,8 @@ export default function Advanced({ forecast, refunds, approvalRules, delegations
                                 <div className="grid grid-cols-2 gap-2"><input type="datetime-local" value={delegateStart} onChange={(event)=>setDelegateStart(event.target.value)} required className="rounded-md border-slate-300 text-sm"/><input type="datetime-local" value={delegateEnd} onChange={(event)=>setDelegateEnd(event.target.value)} required className="rounded-md border-slate-300 text-sm"/></div>
                                 <button type="submit" className="rounded-md bg-brand-navy px-3 py-2 text-sm font-semibold text-white">Ajouter la délégation</button>
                             </form>
+                                ),
+                            }]} />
                             {delegations.map((delegation) => (
                                 <div key={delegation.id} className="border-t py-3 text-sm">
                                     Utilisateur {delegation.delegator_id} → {delegation.delegate_id}<br />
@@ -243,6 +268,10 @@ export default function Advanced({ forecast, refunds, approvalRules, delegations
                 )}
 
                 {tab === 'signature' && (
+                    <FormSections sections={[{
+                        title: 'Signature d’un devis',
+                        description: 'Sélectionnez un devis, indiquez le signataire et dessinez sa signature.',
+                        content: (
                     <section className="rounded-xl border border-slate-200 bg-white p-4">
                         <div className="grid gap-3 sm:grid-cols-2">
                             <select value={quotationId} onChange={(event)=>setQuotationId(event.target.value)} required className="rounded-md border-slate-300 text-sm">
@@ -266,6 +295,8 @@ export default function Advanced({ forecast, refunds, approvalRules, delegations
                             }} className="rounded-md bg-brand-navy px-3 py-2 text-sm font-semibold text-white disabled:opacity-50">Signer le devis</button>
                         </div>
                     </section>
+                        ),
+                    }]} />
                 )}
             </div>
         </ErpLayout>

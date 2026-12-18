@@ -5,6 +5,7 @@ import ViewSwitcher, { ViewMode } from '@/Components/ViewSwitcher';
 import KanbanBoard from '@/Components/KanbanBoard';
 import TabBar from '@/Components/TabBar';
 import useModulePermissions from '@/Components/useModulePermissions';
+import FormSections from '@/Components/FormSections';
 
 interface Department { id: number; code: string; name: string; is_active: boolean; positions_count: number; employees_count: number; }
 interface Position { id: number; code: string; name: string; is_active: boolean; department: { id: number; name: string } | null; employees_count: number; }
@@ -146,9 +147,16 @@ function DepartmentModal({ mode, item, onClose }: { mode: 'create' | 'edit'; ite
     return (
         <ModalShell title={mode === 'create' ? ' Nouveau département' : ' Modifier le département'} onClose={onClose}>
             <form onSubmit={submit} className="space-y-4">
-                <Input label="Code *" value={code} onChange={setCode} required />
-                <Input label="Nom *" value={name} onChange={setName} required />
-                {mode === 'edit' && <Checkbox label="Actif" checked={isActive} onChange={setIsActive} />}
+                <FormSections sections={[{
+                    title: 'Informations du département',
+                    content: (
+                        <div className="space-y-4">
+                            <Input label="Code *" value={code} onChange={setCode} required />
+                            <Input label="Nom *" value={name} onChange={setName} required />
+                            {mode === 'edit' && <Checkbox label="Actif" checked={isActive} onChange={setIsActive} />}
+                        </div>
+                    ),
+                }]} />
                 <ModalFooter onClose={onClose} />
             </form>
         </ModalShell>
@@ -251,15 +259,22 @@ function PositionModal({ mode, item, allDepartments, onClose }: { mode: 'create'
     return (
         <ModalShell title={mode === 'create' ? ' Nouveau poste' : ' Modifier le poste'} onClose={onClose}>
             <form onSubmit={submit} className="space-y-4">
-                <Input label="Code *" value={code} onChange={setCode} required />
-                <Input label="Nom *" value={name} onChange={setName} required />
-                <div>
-                    <label className="block text-sm font-medium text-gray-700 mb-1">Département</label>
-                    <select value={departmentId} onChange={(e) => setDepartmentId(e.target.value)} className="w-full rounded-md border-gray-300 text-sm">
-                        <option value="">—</option>
-                        {allDepartments.map((d) => <option key={d.id} value={d.id}>{d.name}</option>)}
-                    </select>
-                </div>
+                <FormSections sections={[{
+                    title: 'Informations du poste',
+                    content: (
+                        <div className="space-y-4">
+                            <Input label="Code *" value={code} onChange={setCode} required />
+                            <Input label="Nom *" value={name} onChange={setName} required />
+                            <div>
+                                <label className="block text-sm font-medium text-gray-700 mb-1">Département</label>
+                                <select value={departmentId} onChange={(e) => setDepartmentId(e.target.value)} className="w-full rounded-md border-gray-300 text-sm">
+                                    <option value="">—</option>
+                                    {allDepartments.map((d) => <option key={d.id} value={d.id}>{d.name}</option>)}
+                                </select>
+                            </div>
+                        </div>
+                    ),
+                }]} />
                 <ModalFooter onClose={onClose} />
             </form>
         </ModalShell>
@@ -313,8 +328,15 @@ function ContractTypeModal({ mode, item, onClose }: { mode: 'create' | 'edit'; i
     return (
         <ModalShell title={mode === 'create' ? ' Nouveau type' : ' Modifier le type'} onClose={onClose}>
             <form onSubmit={submit} className="space-y-4">
-                <Input label="Code *" value={code} onChange={setCode} required />
-                <Input label="Nom *" value={name} onChange={setName} required />
+                <FormSections sections={[{
+                    title: 'Informations du type de contrat',
+                    content: (
+                        <div className="space-y-4">
+                            <Input label="Code *" value={code} onChange={setCode} required />
+                            <Input label="Nom *" value={name} onChange={setName} required />
+                        </div>
+                    ),
+                }]} />
                 <ModalFooter onClose={onClose} />
             </form>
         </ModalShell>

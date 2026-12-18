@@ -1,5 +1,6 @@
 import ErpLayout from '@/Layouts/ErpLayout';
 import { Head, useForm } from '@inertiajs/react';
+import FormSections from '@/Components/FormSections';
 
 interface Company { id: number; name: string; }
 interface Module { id: number; code: string; name: string; }
@@ -32,6 +33,10 @@ export default function Create({ companies, modules, roles }: { companies: Compa
                     Un code e-mail sera demandé lors de sa première connexion.
                 </p>
 
+                <FormSections sections={[{
+                    title: 'Compte utilisateur et accès',
+                    description: 'Renseignez les informations du compte et choisissez les modules accessibles.',
+                    content: (
                 <form onSubmit={submit} className="space-y-6 rounded-lg bg-white p-6 shadow">
                     <div>
                         <label className="block text-sm font-medium">Nom complet *</label>
@@ -81,6 +86,8 @@ export default function Create({ companies, modules, roles }: { companies: Compa
                         </button>
                     </div>
                 </form>
+                    ),
+                }]} />
             </div>
         </ErpLayout>
     );

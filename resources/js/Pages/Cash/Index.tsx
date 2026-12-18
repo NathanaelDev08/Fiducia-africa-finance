@@ -4,6 +4,7 @@ import { useState } from 'react';
 import ViewSwitcher, { ViewMode } from '@/Components/ViewSwitcher';
 import KanbanBoard from '@/Components/KanbanBoard';
 import useModulePermissions from '@/Components/useModulePermissions';
+import FormSections from '@/Components/FormSections';
 
 interface CashRegister { id:number; period_start:string; period_end:string; opening_balance:number; closing_balance:number; expected_closing_balance?:number; reconciliation_difference?:number; status:string; transactions_count:number; }
 interface CashTransaction { id:number; transaction_date:string; reference:string|null; description:string|null; type:'in'|'out'; amount:number; }
@@ -199,6 +200,8 @@ function CashRegisterModal({ onClose, onSuccess }: Readonly<{ onClose: () => voi
   return (
     <ModalShell title=" Session de caisse" onClose={onClose}>
       <form onSubmit={submit} className="space-y-3">
+        <FormSections sections={[
+          { title: 'Période de caisse', content: (
         <div className="grid grid-cols-2 gap-3">
           <div>
             <label htmlFor="cash-start" className="block mb-1 text-sm font-medium text-gray-700">Début *</label>
@@ -209,6 +212,8 @@ function CashRegisterModal({ onClose, onSuccess }: Readonly<{ onClose: () => voi
             <input id="cash-end" type="date" value={end} onChange={(e) => setEnd(e.target.value)} className="w-full text-sm border-gray-300 rounded-md" required />
           </div>
         </div>
+          ) },
+          { title: 'Soldes de caisse', content: (
         <div className="grid grid-cols-2 gap-3">
           <div>
             <label htmlFor="cash-opening" className="block mb-1 text-sm font-medium text-gray-700">Solde ouverture</label>
@@ -219,6 +224,8 @@ function CashRegisterModal({ onClose, onSuccess }: Readonly<{ onClose: () => voi
             <input id="cash-closing" type="number" value={closing} onChange={(e) => setClosing(+e.target.value)} className="w-full text-sm border-gray-300 rounded-md" />
           </div>
         </div>
+          ) },
+        ]}/>
         <ModalFooter onClose={onClose} />
       </form>
     </ModalShell>
@@ -249,6 +256,9 @@ function CashTransactionModal({ registerId, onClose, onSuccess }: Readonly<{ reg
   return (
     <ModalShell title=" Transaction de caisse" onClose={onClose}>
       <form onSubmit={submit} className="space-y-3">
+        <FormSections sections={[
+          { title: 'Identification de la transaction', content: (
+            <div className="space-y-3">
         <div>
           <label htmlFor="cash-date" className="block mb-1 text-sm font-medium text-gray-700">Date *</label>
           <input id="cash-date" type="date" value={date} onChange={(e) => setDate(e.target.value)} className="w-full text-sm border-gray-300 rounded-md" required />
@@ -266,6 +276,10 @@ function CashTransactionModal({ registerId, onClose, onSuccess }: Readonly<{ reg
             </select>
           </div>
         </div>
+            </div>
+          ) },
+          { title: 'Montant et description', content: (
+            <div className="space-y-3">
         <div>
           <label htmlFor="cash-amount" className="block mb-1 text-sm font-medium text-gray-700">Montant *</label>
           <input id="cash-amount" type="number" min="0.01" step="0.01" value={amount} onChange={(e) => setAmount(+e.target.value)} className="w-full text-sm border-gray-300 rounded-md" required />
@@ -274,6 +288,9 @@ function CashTransactionModal({ registerId, onClose, onSuccess }: Readonly<{ reg
           <label htmlFor="cash-description" className="block mb-1 text-sm font-medium text-gray-700">Description</label>
           <input id="cash-description" value={description} onChange={(e) => setDescription(e.target.value)} className="w-full text-sm border-gray-300 rounded-md" />
         </div>
+            </div>
+          ) },
+        ]}/>
         <ModalFooter onClose={onClose} />
       </form>
     </ModalShell>
@@ -289,9 +306,15 @@ function CashCloseModal({ registerId, openingBalance, onClose, onSuccess }: Read
   return (
     <ModalShell title="Clôturer la session de caisse" onClose={onClose}>
       <form onSubmit={submit} className="space-y-3">
+        <FormSections sections={[
+          { title: 'Solde de clôture', description: 'Saisissez et vérifiez le solde physique avant de clôturer.', content: (
+            <>
         <p className="text-sm text-gray-600">Saisissez le solde physique. La clôture sera bloquée si le solde ne correspond pas aux mouvements enregistrés.</p>
         <label htmlFor="cash-close-balance" className="block text-sm font-medium text-gray-700">Solde physique *</label>
         <input id="cash-close-balance" type="number" step="0.01" value={closing} onChange={(e) => setClosing(+e.target.value)} className="w-full text-sm border-gray-300 rounded-md" required />
+            </>
+          ) },
+        ]}/>
         <ModalFooter onClose={onClose} />
       </form>
     </ModalShell>
@@ -311,10 +334,14 @@ function CashImportModal({ registerId, onClose, onSuccess, file, setFile }: Read
   return (
     <ModalShell title="Importer des transactions" onClose={onClose}>
       <form onSubmit={submit} className="space-y-3">
+        <FormSections sections={[
+          { title: 'Fichier de transactions', description: 'Sélectionnez le fichier CSV ou JSON à importer.', content: (
         <div>
           <label htmlFor="cash-import-file" className="block mb-1 text-sm font-medium text-gray-700">Fichier CSV / JSON</label>
           <input id="cash-import-file" type="file" accept=".csv,.txt,.json" onChange={(e) => setFile(e.target.files?.[0] ?? null)} className="w-full text-sm" required />
         </div>
+          ) },
+        ]}/>
         <ModalFooter onClose={onClose} />
       </form>
     </ModalShell>

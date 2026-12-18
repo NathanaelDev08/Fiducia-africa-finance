@@ -5,6 +5,7 @@ import { Banknote, CircleDollarSign, Landmark, Wallet } from 'lucide-react';
 import SummaryCard from '@/Components/SummaryCard';
 import TabBar from '@/Components/TabBar';
 import useModulePermissions from '@/Components/useModulePermissions';
+import FormSections from '@/Components/FormSections';
 
 interface Payslip {
     id: number;
@@ -319,7 +320,7 @@ function PayrollPayments({ payRun, report }: { payRun: PayRunDetails; report: Pa
             </div>
             {canRecordPayment && payableLiabilities.length > 0 && (
                 <form
-                    className="mb-5 grid grid-cols-1 gap-3 md:grid-cols-3"
+                    className="mb-5"
                     onSubmit={(event) => {
                         event.preventDefault();
                         form.post(route('payroll.payments.store', payRun.id), {
@@ -328,44 +329,60 @@ function PayrollPayments({ payRun, report }: { payRun: PayRunDetails; report: Pa
                         });
                     }}
                 >
-                    <label className="text-sm">
-                        Obligation
-                        <select required value={form.data.liability_code} onChange={(event) => form.setData('liability_code', event.target.value)} className="mt-1 w-full rounded-md border-gray-300 text-sm">
-                            {payableLiabilities.map((liability) => <option key={liability.code} value={liability.code}>{liability.label} — reste {formatMoney(liability.remaining)}</option>)}
-                        </select>
-                    </label>
-                    <label className="text-sm">
-                        Montant payé (FCFA)
-                        <input required type="number" min="0.01" step="0.01" max={selected?.remaining} value={form.data.amount} onChange={(event) => form.setData('amount', event.target.value)} className="mt-1 w-full rounded-md border-gray-300 text-sm" />
-                        {form.errors.amount && <span className="text-xs text-red-600">{form.errors.amount}</span>}
-                    </label>
-                    <label className="text-sm">
-                        Date de paiement
-                        <input required type="date" value={form.data.paid_on} onChange={(event) => form.setData('paid_on', event.target.value)} className="mt-1 w-full rounded-md border-gray-300 text-sm" />
-                        {form.errors.paid_on && <span className="text-xs text-red-600">{form.errors.paid_on}</span>}
-                    </label>
-                    <label className="text-sm">
-                        Mode de paiement
-                        <select required value={form.data.payment_method} onChange={(event) => form.setData('payment_method', event.target.value as 'bank' | 'cash')} className="mt-1 w-full rounded-md border-gray-300 text-sm">
-                            <option value="bank">Banque</option>
-                            <option value="cash">Caisse</option>
-                        </select>
-                    </label>
-                    <label className="text-sm md:col-span-2">
-                        Référence du règlement
-                        <input type="text" maxLength={100} value={form.data.payment_reference} onChange={(event) => form.setData('payment_reference', event.target.value)} className="mt-1 w-full rounded-md border-gray-300 text-sm" />
-                        {form.errors.payment_reference && <span className="text-xs text-red-600">{form.errors.payment_reference}</span>}
-                    </label>
-                    <label className="text-sm">
-                        Note (facultative)
-                        <input type="text" maxLength={1000} value={form.data.notes} onChange={(event) => form.setData('notes', event.target.value)} className="mt-1 w-full rounded-md border-gray-300 text-sm" />
-                        {form.errors.notes && <span className="text-xs text-red-600">{form.errors.notes}</span>}
-                    </label>
-                    <div className="flex items-end">
-                        <button disabled={form.processing || !selected} className="rounded-md bg-indigo-600 px-4 py-2 text-sm font-medium text-white hover:bg-indigo-700 disabled:opacity-50">
-                            Enregistrer le paiement
-                        </button>
-                    </div>
+                    <FormSections sections={[
+                        {
+                            title: 'Règlement',
+                            content: (
+                                <div className="grid grid-cols-1 gap-3 md:grid-cols-3">
+                                    <label className="text-sm">
+                                        Obligation
+                                        <select required value={form.data.liability_code} onChange={(event) => form.setData('liability_code', event.target.value)} className="mt-1 w-full rounded-md border-gray-300 text-sm">
+                                            {payableLiabilities.map((liability) => <option key={liability.code} value={liability.code}>{liability.label} — reste {formatMoney(liability.remaining)}</option>)}
+                                        </select>
+                                    </label>
+                                    <label className="text-sm">
+                                        Montant payé (FCFA)
+                                        <input required type="number" min="0.01" step="0.01" max={selected?.remaining} value={form.data.amount} onChange={(event) => form.setData('amount', event.target.value)} className="mt-1 w-full rounded-md border-gray-300 text-sm" />
+                                        {form.errors.amount && <span className="text-xs text-red-600">{form.errors.amount}</span>}
+                                    </label>
+                                    <label className="text-sm">
+                                        Date de paiement
+                                        <input required type="date" value={form.data.paid_on} onChange={(event) => form.setData('paid_on', event.target.value)} className="mt-1 w-full rounded-md border-gray-300 text-sm" />
+                                        {form.errors.paid_on && <span className="text-xs text-red-600">{form.errors.paid_on}</span>}
+                                    </label>
+                                    <label className="text-sm">
+                                        Mode de paiement
+                                        <select required value={form.data.payment_method} onChange={(event) => form.setData('payment_method', event.target.value as 'bank' | 'cash')} className="mt-1 w-full rounded-md border-gray-300 text-sm">
+                                            <option value="bank">Banque</option>
+                                            <option value="cash">Caisse</option>
+                                        </select>
+                                    </label>
+                                </div>
+                            ),
+                        },
+                        {
+                            title: 'Références et note',
+                            content: (
+                                <div className="grid grid-cols-1 gap-3 md:grid-cols-3">
+                                    <label className="text-sm md:col-span-2">
+                                        Référence du règlement
+                                        <input type="text" maxLength={100} value={form.data.payment_reference} onChange={(event) => form.setData('payment_reference', event.target.value)} className="mt-1 w-full rounded-md border-gray-300 text-sm" />
+                                        {form.errors.payment_reference && <span className="text-xs text-red-600">{form.errors.payment_reference}</span>}
+                                    </label>
+                                    <label className="text-sm">
+                                        Note (facultative)
+                                        <input type="text" maxLength={1000} value={form.data.notes} onChange={(event) => form.setData('notes', event.target.value)} className="mt-1 w-full rounded-md border-gray-300 text-sm" />
+                                        {form.errors.notes && <span className="text-xs text-red-600">{form.errors.notes}</span>}
+                                    </label>
+                                    <div className="flex items-end">
+                                        <button disabled={form.processing || !selected} className="rounded-md bg-indigo-600 px-4 py-2 text-sm font-medium text-white hover:bg-indigo-700 disabled:opacity-50">
+                                            Enregistrer le paiement
+                                        </button>
+                                    </div>
+                                </div>
+                            ),
+                        },
+                    ]} />
                 </form>
             )}
             {!canRecordPayment && (
@@ -459,7 +476,6 @@ function PayrollVariables({ payRun, employees, payItems, variables, report }: {
 
             {canEdit ? (
                 <form
-                    className="grid grid-cols-1 gap-3 md:grid-cols-3"
                     onSubmit={(event) => {
                         event.preventDefault();
                         form.post(route('payroll.variables.store', payRun.id), {
@@ -468,51 +484,67 @@ function PayrollVariables({ payRun, employees, payItems, variables, report }: {
                         });
                     }}
                 >
-                    <label className="text-sm">
-                        Employé
-                        <select required value={form.data.employee_id} onChange={(event) => form.setData('employee_id', event.target.value)} className="mt-1 w-full rounded-md border-gray-300 text-sm">
-                            <option value="">Sélectionner</option>
-                            {employees.map((employee) => <option key={employee.id} value={employee.id}>{employee.name} — {employee.matricule}</option>)}
-                        </select>
-                        {form.errors.employee_id && <span className="text-xs text-red-600">{form.errors.employee_id}</span>}
-                    </label>
-                    <label className="text-sm">
-                        Rubrique
-                        <select required value={form.data.pay_item_id} onChange={(event) => form.setData('pay_item_id', event.target.value)} className="mt-1 w-full rounded-md border-gray-300 text-sm">
-                            <option value="">Sélectionner</option>
-                            {payItems.map((item) => <option key={item.id} value={item.id}>{item.name} ({item.code})</option>)}
-                        </select>
-                        {form.errors.pay_item_id && <span className="text-xs text-red-600">{form.errors.pay_item_id}</span>}
-                    </label>
-                    <label className="text-sm">
-                        {requiresQuantity ? quantityLabel : 'Montant (FCFA)'}
-                        <input
-                            type="number"
-                            min="0"
-                            step="0.01"
-                            required
-                            value={requiresQuantity ? form.data.quantity : form.data.amount}
-                            onChange={(event) => form.setData(requiresQuantity ? 'quantity' : 'amount', event.target.value)}
-                            className="mt-1 w-full rounded-md border-gray-300 text-sm"
-                        />
-                        {form.errors.amount && <span className="text-xs text-red-600">{form.errors.amount}</span>}
-                        {form.errors.quantity && <span className="text-xs text-red-600">{form.errors.quantity}</span>}
-                    </label>
-                    <label className="text-sm">
-                        Date d’effet
-                        <input type="date" required min={payRun.period_start} max={payRun.period_end} value={form.data.effective_date} onChange={(event) => form.setData('effective_date', event.target.value)} className="mt-1 w-full rounded-md border-gray-300 text-sm" />
-                        {form.errors.effective_date && <span className="text-xs text-red-600">{form.errors.effective_date}</span>}
-                    </label>
-                    <label className="text-sm md:col-span-2">
-                        Motif (facultatif)
-                        <input type="text" maxLength={1000} value={form.data.description} onChange={(event) => form.setData('description', event.target.value)} className="mt-1 w-full rounded-md border-gray-300 text-sm" />
-                        {form.errors.description && <span className="text-xs text-red-600">{form.errors.description}</span>}
-                    </label>
-                    <div className="flex items-end">
-                        <button disabled={form.processing || employees.length === 0 || payItems.length === 0} className="rounded-md bg-indigo-600 px-4 py-2 text-sm font-medium text-white hover:bg-indigo-700 disabled:opacity-50">
-                            Ajouter la variable
-                        </button>
-                    </div>
+                    <FormSections sections={[
+                        {
+                            title: 'Employé et rubrique',
+                            content: (
+                                <div className="grid grid-cols-1 gap-3 md:grid-cols-3">
+                                    <label className="text-sm">
+                                        Employé
+                                        <select required value={form.data.employee_id} onChange={(event) => form.setData('employee_id', event.target.value)} className="mt-1 w-full rounded-md border-gray-300 text-sm">
+                                            <option value="">Sélectionner</option>
+                                            {employees.map((employee) => <option key={employee.id} value={employee.id}>{employee.name} — {employee.matricule}</option>)}
+                                        </select>
+                                        {form.errors.employee_id && <span className="text-xs text-red-600">{form.errors.employee_id}</span>}
+                                    </label>
+                                    <label className="text-sm">
+                                        Rubrique
+                                        <select required value={form.data.pay_item_id} onChange={(event) => form.setData('pay_item_id', event.target.value)} className="mt-1 w-full rounded-md border-gray-300 text-sm">
+                                            <option value="">Sélectionner</option>
+                                            {payItems.map((item) => <option key={item.id} value={item.id}>{item.name} ({item.code})</option>)}
+                                        </select>
+                                        {form.errors.pay_item_id && <span className="text-xs text-red-600">{form.errors.pay_item_id}</span>}
+                                    </label>
+                                </div>
+                            ),
+                        },
+                        {
+                            title: 'Valeur et date d’effet',
+                            content: (
+                                <div className="grid grid-cols-1 gap-3 md:grid-cols-3">
+                                    <label className="text-sm">
+                                        {requiresQuantity ? quantityLabel : 'Montant (FCFA)'}
+                                        <input
+                                            type="number"
+                                            min="0"
+                                            step="0.01"
+                                            required
+                                            value={requiresQuantity ? form.data.quantity : form.data.amount}
+                                            onChange={(event) => form.setData(requiresQuantity ? 'quantity' : 'amount', event.target.value)}
+                                            className="mt-1 w-full rounded-md border-gray-300 text-sm"
+                                        />
+                                        {form.errors.amount && <span className="text-xs text-red-600">{form.errors.amount}</span>}
+                                        {form.errors.quantity && <span className="text-xs text-red-600">{form.errors.quantity}</span>}
+                                    </label>
+                                    <label className="text-sm">
+                                        Date d’effet
+                                        <input type="date" required min={payRun.period_start} max={payRun.period_end} value={form.data.effective_date} onChange={(event) => form.setData('effective_date', event.target.value)} className="mt-1 w-full rounded-md border-gray-300 text-sm" />
+                                        {form.errors.effective_date && <span className="text-xs text-red-600">{form.errors.effective_date}</span>}
+                                    </label>
+                                    <label className="text-sm">
+                                        Motif (facultatif)
+                                        <input type="text" maxLength={1000} value={form.data.description} onChange={(event) => form.setData('description', event.target.value)} className="mt-1 w-full rounded-md border-gray-300 text-sm" />
+                                        {form.errors.description && <span className="text-xs text-red-600">{form.errors.description}</span>}
+                                    </label>
+                                    <div className="flex items-end">
+                                        <button disabled={form.processing || employees.length === 0 || payItems.length === 0} className="rounded-md bg-indigo-600 px-4 py-2 text-sm font-medium text-white hover:bg-indigo-700 disabled:opacity-50">
+                                            Ajouter la variable
+                                        </button>
+                                    </div>
+                                </div>
+                            ),
+                        },
+                    ]} />
                 </form>
             ) : (
                 <p className="rounded-md bg-amber-50 p-3 text-sm text-amber-800">

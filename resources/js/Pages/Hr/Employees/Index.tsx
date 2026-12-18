@@ -7,6 +7,7 @@ import { Users, UserRoundCheck, UserRoundX } from 'lucide-react';
 import SummaryCard from '@/Components/SummaryCard';
 import { downloadCsv } from '@/lib/export-csv';
 import useModulePermissions from '@/Components/useModulePermissions';
+import FormSections from '@/Components/FormSections';
 
 interface Employee {
     id: number;
@@ -323,11 +324,10 @@ function EmployeeModal({ mode, employee, departments, onClose }: {
                             {mode === 'create' ? ' Nouvel employé' : ' Modifier l\'employé'}
                         </h2>
                     </div>
-                    <div className="p-6 space-y-6">
-                        {/* IDENTITÉ */}
-                        <div>
-                            <h3 className="font-bold text-gray-800 mb-3 border-b pb-2"> Identité</h3>
-                            <div className="grid grid-cols-2 gap-4">
+                    <div className="p-6">
+                        <FormSections sections={[
+                            { title: 'Identité', description: 'Informations personnelles et administratives', content: (
+                                <div className="grid grid-cols-2 gap-4">
                                 <Field label="Prénom *" error={errors.first_name}>
                                     <input type="text" value={form.first_name} onChange={(e) => set('first_name', e.target.value)} className="w-full rounded-md border-gray-300 text-sm" required />
                                 </Field>
@@ -356,13 +356,10 @@ function EmployeeModal({ mode, employee, departments, onClose }: {
                                 <Field label="N° CNPS">
                                     <input type="text" value={form.cnps_number} onChange={(e) => set('cnps_number', e.target.value)} className="w-full rounded-md border-gray-300 text-sm" />
                                 </Field>
-                            </div>
-                        </div>
-
-                        {/* CONTACT */}
-                        <div>
-                            <h3 className="font-bold text-gray-800 mb-3 border-b pb-2"> Contact</h3>
-                            <div className="grid grid-cols-2 gap-4">
+                                </div>
+                            ) },
+                            { title: 'Coordonnées et famille', description: 'Contacts et informations personnelles complémentaires', content: (
+                                <div className="grid grid-cols-2 gap-4">
                                 <Field label="Email" error={errors.email}>
                                     <input type="email" value={form.email} onChange={(e) => set('email', e.target.value)} className="w-full rounded-md border-gray-300 text-sm" />
                                 </Field>
@@ -386,13 +383,10 @@ function EmployeeModal({ mode, employee, departments, onClose }: {
                                 <Field label="Nombre d'enfants">
                                     <input type="number" min="0" value={form.dependents_count} onChange={(e) => set('dependents_count', parseInt(e.target.value) || 0)} className="w-full rounded-md border-gray-300 text-sm" />
                                 </Field>
-                            </div>
-                        </div>
-
-                        {/* POSTE */}
-                        <div>
-                            <h3 className="font-bold text-gray-800 mb-3 border-b pb-2"> Poste & Embauche</h3>
-                            <div className="grid grid-cols-2 gap-4">
+                                </div>
+                            ) },
+                            { title: 'Poste et embauche', description: 'Département et date d’entrée en fonction', content: (
+                                <div className="grid grid-cols-2 gap-4">
                                 <Field label="Date d'embauche *" error={errors.hire_date}>
                                     <input type="date" value={form.hire_date} onChange={(e) => set('hire_date', e.target.value)} className="w-full rounded-md border-gray-300 text-sm" required />
                                 </Field>
@@ -402,13 +396,10 @@ function EmployeeModal({ mode, employee, departments, onClose }: {
                                         {departments.map((d) => <option key={d.id} value={d.id}>{d.name}</option>)}
                                     </select>
                                 </Field>
-                            </div>
-                        </div>
-
-                        {/* PAIEMENT */}
-                        <div>
-                            <h3 className="font-bold text-gray-800 mb-3 border-b pb-2"> Paiement</h3>
-                            <div className="grid grid-cols-2 gap-4">
+                                </div>
+                            ) },
+                            { title: 'Paiement', description: 'Mode de règlement et coordonnées bancaires', content: (
+                                <div className="grid grid-cols-2 gap-4">
                                 <Field label="Mode de paiement">
                                     <select value={form.payment_method} onChange={(e) => set('payment_method', e.target.value)} className="w-full rounded-md border-gray-300 text-sm">
                                         <option value="bank">Virement bancaire</option>
@@ -425,8 +416,9 @@ function EmployeeModal({ mode, employee, departments, onClose }: {
                                 <Field label="Mobile Money">
                                     <input type="text" value={form.mobile_money} onChange={(e) => set('mobile_money', e.target.value)} className="w-full rounded-md border-gray-300 text-sm" />
                                 </Field>
-                            </div>
-                        </div>
+                                </div>
+                            ) },
+                        ]} />
                     </div>
                     <div className="p-6 border-t bg-gray-50 flex justify-end gap-3 rounded-b-lg sticky bottom-0">
                         <button type="button" onClick={onClose} disabled={processing} className="px-4 py-2 text-sm font-medium text-gray-700 bg-white border border-gray-300 rounded-md hover:bg-gray-50">Annuler</button>

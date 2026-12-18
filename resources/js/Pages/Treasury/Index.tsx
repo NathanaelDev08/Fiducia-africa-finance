@@ -5,6 +5,7 @@ import ViewSwitcher, { ViewMode } from '@/Components/ViewSwitcher';
 import KanbanBoard from '@/Components/KanbanBoard';
 import TabBar from '@/Components/TabBar';
 import useModulePermissions from '@/Components/useModulePermissions';
+import FormSections from '@/Components/FormSections';
 
 interface Statement { id:number; account:string; period_start:string; period_end:string; opening_balance:number; closing_balance:number; status:string; lines_count:number; matched_count:number; }
 interface Line { id:number; transaction_date:string; reference:string|null; description:string|null; debit:number; credit:number; net:number; status:string; is_matched:boolean; suggested_journal_item_id:number|null; }
@@ -91,14 +92,22 @@ function StatementModal({bankAccounts,onClose}: Readonly<{bankAccounts:any[];onC
   const [opening,setOpening]=useState(0);const [closing,setClosing]=useState(0);
   const submit=(e:React.FormEvent)=>{e.preventDefault();router.post(route('treasury.store'),{account_id:accountId||null,period_start:start,period_end:end,opening_balance:opening,closing_balance:closing},{onSuccess:onClose});};
   return (<ModalShell title=" Relevé bancaire" onClose={onClose}><form onSubmit={submit} className="space-y-3">
+    <FormSections sections={[
+      { title: 'Compte et période', content: (
+        <div className="space-y-3">
     <div><label htmlFor="statement-account" className="block mb-1 text-sm font-medium text-gray-700">Compte banque</label>
       <select id="statement-account" value={accountId} onChange={e=>setAccountId(e.target.value)} className="w-full text-sm border-gray-300 rounded-md"><option value="">—</option>{bankAccounts.map((a:any)=><option key={a.id} value={a.id}>{a.number} - {a.name}</option>)}</select></div>
     <div className="grid grid-cols-2 gap-3">
       <div><label htmlFor="statement-start" className="block mb-1 text-sm font-medium text-gray-700">Début *</label><input id="statement-start" type="date" value={start} onChange={e=>setStart(e.target.value)} className="w-full text-sm border-gray-300 rounded-md" required/></div>
       <div><label htmlFor="statement-end" className="block mb-1 text-sm font-medium text-gray-700">Fin *</label><input id="statement-end" type="date" value={end} onChange={e=>setEnd(e.target.value)} className="w-full text-sm border-gray-300 rounded-md" required/></div></div>
+        </div>
+      ) },
+      { title: 'Soldes du relevé', content: (
     <div className="grid grid-cols-2 gap-3">
       <div><label htmlFor="statement-opening" className="block mb-1 text-sm font-medium text-gray-700">Solde ouverture</label><input id="statement-opening" type="number" value={opening} onChange={e=>setOpening(+e.target.value)} className="w-full text-sm border-gray-300 rounded-md"/></div>
       <div><label htmlFor="statement-closing" className="block mb-1 text-sm font-medium text-gray-700">Solde clôture</label><input id="statement-closing" type="number" value={closing} onChange={e=>setClosing(+e.target.value)} className="w-full text-sm border-gray-300 rounded-md"/></div></div>
+      ) },
+    ]}/>
     <ModalFooter onClose={onClose}/></form></ModalShell>);
 }
 
@@ -292,6 +301,9 @@ function CashRegisterModal({ onClose, onSuccess }: Readonly<{ onClose: () => voi
   return (
     <ModalShell title=" Session de caisse" onClose={onClose}>
       <form onSubmit={submit} className="space-y-3">
+        <FormSections sections={[
+          { title: 'Période et soldes de caisse', content: (
+            <div className="space-y-3">
         <div className="grid grid-cols-2 gap-3">
           <div>
             <label htmlFor="cash-start" className="block mb-1 text-sm font-medium text-gray-700">Début *</label>
@@ -312,6 +324,9 @@ function CashRegisterModal({ onClose, onSuccess }: Readonly<{ onClose: () => voi
             <input id="cash-closing" type="number" value={closing} onChange={(e) => setClosing(+e.target.value)} className="w-full text-sm border-gray-300 rounded-md" />
           </div>
         </div>
+            </div>
+          ) },
+        ]}/>
         <ModalFooter onClose={onClose} />
       </form>
     </ModalShell>
@@ -342,6 +357,9 @@ function CashTransactionModal({ registerId, onClose, onSuccess }: Readonly<{ reg
   return (
     <ModalShell title=" Transaction de caisse" onClose={onClose}>
       <form onSubmit={submit} className="space-y-3">
+        <FormSections sections={[
+          { title: 'Détails de la transaction', content: (
+            <div className="space-y-3">
         <div>
           <label htmlFor="cash-date" className="block mb-1 text-sm font-medium text-gray-700">Date *</label>
           <input id="cash-date" type="date" value={date} onChange={(e) => setDate(e.target.value)} className="w-full text-sm border-gray-300 rounded-md" required />
@@ -367,6 +385,9 @@ function CashTransactionModal({ registerId, onClose, onSuccess }: Readonly<{ reg
           <label htmlFor="cash-description" className="block mb-1 text-sm font-medium text-gray-700">Description</label>
           <input id="cash-description" value={description} onChange={(e) => setDescription(e.target.value)} className="w-full text-sm border-gray-300 rounded-md" />
         </div>
+            </div>
+          ) },
+        ]}/>
         <ModalFooter onClose={onClose} />
       </form>
     </ModalShell>
@@ -386,11 +407,15 @@ function CashImportModal({ registerId, onClose, onSuccess, file, setFile }: Read
   return (
     <ModalShell title="Importer des transactions" onClose={onClose}>
       <form onSubmit={submit} className="space-y-3">
+        <FormSections sections={[
+          { title: 'Fichier de transactions', description: 'Sélectionnez le fichier CSV ou JSON à importer.', content: (
         <div>
           <label htmlFor="cash-import-file" className="block mb-1 text-sm font-medium text-gray-700">Fichier CSV / JSON</label>
           <input id="cash-import-file" type="file" accept=".csv,.txt,.json" onChange={(e) => setFile(e.target.files?.[0] ?? null)} className="w-full text-sm" required />
           <a href={route('imports.templates.download',{template:'cash-transactions'})} className="mt-2 inline-flex text-sm font-medium text-indigo-600 hover:text-indigo-800">Télécharger le modèle CSV</a>
         </div>
+          ) },
+        ]}/>
         <ModalFooter onClose={onClose} />
       </form>
     </ModalShell>
@@ -402,11 +427,19 @@ function LineModal({statementId,onClose}: Readonly<{statementId:number;onClose:(
   const [debit,setDebit]=useState(0);const [credit,setCredit]=useState(0);
   const submit=(e:React.FormEvent)=>{e.preventDefault();router.post(route('treasury.lines.store'),{bank_statement_id:statementId,transaction_date:date,reference,description,debit,credit},{onSuccess:onClose});};
   return (<ModalShell title=" Ligne de relevé" onClose={onClose}><form onSubmit={submit} className="space-y-3">
-    <div><label htmlFor="line-date" className="block mb-1 text-sm font-medium text-gray-700">Date *</label><input id="line-date" type="date" value={date} onChange={e=>setDate(e.target.value)} className="w-full text-sm border-gray-300 rounded-md" required/></div>
-    <div className="grid grid-cols-2 gap-3"><Field label="Référence" htmlFor="line-reference"><input id="line-reference" value={reference} onChange={e=>setReference(e.target.value)} className="w-full text-sm border-gray-300 rounded-md"/></Field>
-    <Field label="Description" htmlFor="line-description"><input id="line-description" value={description} onChange={e=>setDescription(e.target.value)} className="w-full text-sm border-gray-300 rounded-md"/></Field></div>
+    <FormSections sections={[
+      { title: 'Informations de la ligne', content: (
+        <div className="space-y-3">
+          <div><label htmlFor="line-date" className="block mb-1 text-sm font-medium text-gray-700">Date *</label><input id="line-date" type="date" value={date} onChange={e=>setDate(e.target.value)} className="w-full text-sm border-gray-300 rounded-md" required/></div>
+          <div className="grid grid-cols-2 gap-3"><Field label="Référence" htmlFor="line-reference"><input id="line-reference" value={reference} onChange={e=>setReference(e.target.value)} className="w-full text-sm border-gray-300 rounded-md"/></Field>
+          <Field label="Description" htmlFor="line-description"><input id="line-description" value={description} onChange={e=>setDescription(e.target.value)} className="w-full text-sm border-gray-300 rounded-md"/></Field></div>
+        </div>
+      ) },
+      { title: 'Montants', content: (
     <div className="grid grid-cols-2 gap-3"><Field label="Débit (encaissement)" htmlFor="line-debit"><input id="line-debit" type="number" min="0" value={debit} onChange={e=>setDebit(+e.target.value)} className="w-full text-sm border-gray-300 rounded-md"/></Field>
     <Field label="Crédit (décaissement)" htmlFor="line-credit"><input id="line-credit" type="number" min="0" value={credit} onChange={e=>setCredit(+e.target.value)} className="w-full text-sm border-gray-300 rounded-md"/></Field></div>
+      ) },
+    ]}/>
     <ModalFooter onClose={onClose}/></form></ModalShell>);
 }
 function MatchModal({line,items,onClose}: Readonly<{line:Line;items:BankItem[];onClose:()=>void}>){

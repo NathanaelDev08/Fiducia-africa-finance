@@ -5,6 +5,7 @@ import ViewSwitcher, { ViewMode } from '@/Components/ViewSwitcher';
 import KanbanBoard from '@/Components/KanbanBoard';
 import TabBar from '@/Components/TabBar';
 import useModulePermissions from '@/Components/useModulePermissions';
+import FormSections from '@/Components/FormSections';
 
 interface Account { id:number; number:string; name:string; class_number:number; type:string; is_active:boolean; }
 interface Journal { id:number; code:string; name:string; type:string; is_active:boolean; }
@@ -235,8 +236,14 @@ function AccountModal({mode,item,onClose}:{mode:'create'|'edit';item?:Account;on
     if(mode==='create')router.post(route('accounting.accounts.store'),p,{onSuccess:onClose});
     else router.put(route('accounting.accounts.update',item!.id),p,{onSuccess:onClose});};
   return (<ModalShell title={mode==='create'?' Compte':' Compte'} onClose={onClose}><form onSubmit={submit} className="space-y-3">
-    <Input label="N° compte *" value={number} onChange={setNumber} required/>
-    <Input label="Libellé *" value={name} onChange={setName} required/>
+    <FormSections sections={[
+      { title: 'Identification du compte', content: (
+        <div className="space-y-3">
+          <Input label="N° compte *" value={number} onChange={setNumber} required/>
+          <Input label="Libellé *" value={name} onChange={setName} required/>
+        </div>
+      ) },
+      { title: 'Classe et type', content: (
     <div className="grid grid-cols-2 gap-3">
       <div><label className="block text-sm font-medium text-gray-700 mb-1">Classe</label>
         <select value={cls} onChange={e=>setCls(+e.target.value)} className="w-full rounded-md border-gray-300 text-sm">{[1,2,3,4,5,6,7,8,9].map(n=><option key={n} value={n}>{n}</option>)}</select></div>
@@ -247,6 +254,8 @@ function AccountModal({mode,item,onClose}:{mode:'create'|'edit';item?:Account;on
           <option value="cash">Caisse</option><option value="customer">Client</option><option value="supplier">Fournisseur</option>
         </select></div>
     </div>
+      ) },
+    ]}/>
     <ModalFooter onClose={onClose}/></form></ModalShell>);
 }
 
@@ -277,13 +286,21 @@ function JournalModal({mode,item,onClose}:{mode:'create'|'edit';item?:Journal;on
     if(mode==='create')router.post(route('accounting.journals.store'),p,{onSuccess:onClose});
     else router.put(route('accounting.journals.update',item!.id),p,{onSuccess:onClose});};
   return (<ModalShell title={mode==='create'?' Journal':' Journal'} onClose={onClose}><form onSubmit={submit} className="space-y-3">
-    <Input label="Code *" value={code} onChange={setCode} required/>
-    <Input label="Nom *" value={name} onChange={setName} required/>
+    <FormSections sections={[
+      { title: 'Identification du journal', content: (
+        <div className="space-y-3">
+          <Input label="Code *" value={code} onChange={setCode} required/>
+          <Input label="Nom *" value={name} onChange={setName} required/>
+        </div>
+      ) },
+      { title: 'Type de journal', content: (
     <div><label className="block text-sm font-medium text-gray-700 mb-1">Type</label>
       <select value={type} onChange={e=>setType(e.target.value)} className="w-full rounded-md border-gray-300 text-sm">
         <option value="general">Général</option><option value="sale">Ventes</option><option value="purchase">Achats</option>
         <option value="bank">Banque</option><option value="cash">Caisse</option><option value="payroll">Paie</option><option value="od">OD</option>
       </select></div>
+      ) },
+    ]}/>
     <ModalFooter onClose={onClose}/></form></ModalShell>);
 }
 
@@ -313,10 +330,16 @@ function FiscalYearModal({onClose}:{onClose:()=>void}){
   const submit=(e:React.FormEvent)=>{e.preventDefault();
     router.post(route('accounting.fiscal-years.store'),{name:name||('Exercice '+start.slice(0,4)),start_date:start,end_date:end},{onSuccess:onClose});};
   return (<ModalShell title=" Exercice fiscal" onClose={onClose}><form onSubmit={submit} className="space-y-3">
+    <FormSections sections={[
+      { title: 'Période fiscale', content: (
+    <div className="space-y-3">
     <Input label="Nom" value={name} onChange={setName}/>
     <div><label className="block text-sm font-medium text-gray-700 mb-1">Début *</label><input type="date" value={start} onChange={e=>setStart(e.target.value)} className="w-full rounded-md border-gray-300 text-sm" required/></div>
     <div><label className="block text-sm font-medium text-gray-700 mb-1">Fin *</label><input type="date" value={end} onChange={e=>setEnd(e.target.value)} className="w-full rounded-md border-gray-300 text-sm" required/></div>
     <p className="text-xs text-gray-500">ℹ Les 12 périodes mensuelles seront créées automatiquement.</p>
+    </div>
+      ) },
+    ]}/>
     <ModalFooter onClose={onClose}/></form></ModalShell>);
 }
 

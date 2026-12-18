@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import { router } from '@inertiajs/react';
+import FormSections from '@/Components/FormSections';
 
 interface CustomField {
     id: number;
@@ -49,6 +50,10 @@ export default function CustomFieldsSection({ fields }: Props) {
             <section className="rounded-lg bg-white p-6 shadow-sm">
                 <h2 className="text-lg font-semibold text-gray-900">Ajouter un champ personnalisé</h2>
                 <p className="mt-1 text-sm text-gray-500">Les champs sont propres à cette entreprise et apparaissent sur les fiches employés, clients ou fournisseurs.</p>
+                <FormSections sections={[{
+                    title: 'Définition du champ',
+                    description: 'Choisissez la fiche concernée et définissez le type de donnée.',
+                    content: (
                 <form onSubmit={submit} className="mt-5 grid gap-4 md:grid-cols-2">
                     <label className="text-sm font-medium text-gray-700">
                         Fiche
@@ -89,6 +94,8 @@ export default function CustomFieldsSection({ fields }: Props) {
                         <button type="submit" className="rounded-md bg-indigo-600 px-4 py-2 text-sm font-medium text-white hover:bg-indigo-700">Créer le champ</button>
                     </div>
                 </form>
+                    ),
+                }]} />
             </section>
 
             <section className="rounded-lg bg-white p-6 shadow-sm">

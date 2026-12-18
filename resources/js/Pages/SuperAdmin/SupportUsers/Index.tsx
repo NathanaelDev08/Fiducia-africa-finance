@@ -1,5 +1,6 @@
 import ErpLayout from '@/Layouts/ErpLayout';
 import { Head, router, useForm } from '@inertiajs/react';
+import FormSections from '@/Components/FormSections';
 
 type SupportUser = {
     id: number;
@@ -26,6 +27,10 @@ export default function SupportUsersIndex({ users }: { users: SupportUser[] }) {
                     <p className="mt-1 text-sm text-gray-600">Comptes nominatifs sans accès tenant permanent. Chaque session nécessite l’accord du tenant.</p>
                 </div>
 
+                <FormSections sections={[{
+                    title: 'Nouveau compte Support',
+                    description: 'Créez un compte nominatif et envoyez son invitation.',
+                    content: (
                 <form onSubmit={submit} className="grid gap-4 rounded-xl bg-white p-5 shadow-sm sm:grid-cols-3">
                     <div>
                         <label htmlFor="support-name" className="mb-1 block text-sm font-medium">Nom</label>
@@ -43,6 +48,8 @@ export default function SupportUsersIndex({ users }: { users: SupportUser[] }) {
                         </button>
                     </div>
                 </form>
+                    ),
+                }]} />
 
                 <section className="overflow-hidden rounded-xl bg-white shadow-sm">
                     <div className="border-b px-5 py-4 font-semibold">Personnel de support</div>

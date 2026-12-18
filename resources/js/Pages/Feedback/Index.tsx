@@ -1,6 +1,7 @@
 import ErpLayout from '@/Layouts/ErpLayout';
 import { Head, useForm } from '@inertiajs/react';
 import { useEffect } from 'react';
+import FormSections from '@/Components/FormSections';
 
 const CATEGORY_LABELS: Record<string, string> = {
     bug: 'Signaler un problème',
@@ -39,6 +40,10 @@ export default function Index({ categories }: { categories: string[] }) {
                     Plus votre message est précis, plus il sera facile de reproduire et corriger le problème.
                 </p>
 
+                <FormSections sections={[{
+                    title: 'Votre retour',
+                    description: 'Décrivez votre expérience afin que nous puissions vous répondre ou améliorer le service.',
+                    content: (
                 <form onSubmit={submit} className="space-y-6 rounded-lg bg-white p-6 shadow">
                     <div>
                         <label htmlFor="category" className="block text-sm font-medium">Catégorie *</label>
@@ -115,6 +120,8 @@ export default function Index({ categories }: { categories: string[] }) {
                         </button>
                     </div>
                 </form>
+                    ),
+                }]} />
             </div>
         </ErpLayout>
     );

@@ -2,6 +2,7 @@ import InputError from '@/Components/InputError';
 import InputLabel from '@/Components/InputLabel';
 import PrimaryButton from '@/Components/PrimaryButton';
 import TextInput from '@/Components/TextInput';
+import FormSections from '@/Components/FormSections';
 import { Transition } from '@headlessui/react';
 import { Link, useForm, usePage } from '@inertiajs/react';
 import { FormEventHandler, useRef, useState } from 'react';
@@ -68,14 +69,10 @@ export default function UpdateProfileInformationForm({ mustVerifyEmail, status, 
 
     return (
         <section className={className}>
-            <div className="mb-6">
-                <h3 className="text-sm font-medium text-gray-900 dark:text-gray-100">Photo de profil</h3>
-                <p className="text-sm text-gray-500 dark:text-gray-400 mt-1">
-                    Cette photo apparaîtra dans le menu en haut à droite de l'application.
-                </p>
-            </div>
-
-            {/* AVATAR */}
+            <FormSections sections={[{
+                title: 'Photo de profil',
+                description: 'Cette photo apparaîtra dans le menu en haut à droite de l’application.',
+                content: (
             <div className="flex items-start gap-6 p-4 bg-gray-50 dark:bg-gray-900/50 rounded-lg border border-gray-200 dark:border-gray-700">
                 <div className="relative group">
                     {avatarPreview ? (
@@ -129,8 +126,14 @@ export default function UpdateProfileInformationForm({ mustVerifyEmail, status, 
                     )}
                 </div>
             </div>
+                ),
+            }]} />
 
             {/* FORMULAIRE */}
+            <FormSections sections={[{
+                title: 'Informations personnelles',
+                description: 'Modifiez vos coordonnées de profil.',
+                content: (
             <form onSubmit={submit} className="mt-8 space-y-6">
                 <div>
                     <InputLabel htmlFor="name" value="Nom complet" />
@@ -208,6 +211,8 @@ export default function UpdateProfileInformationForm({ mustVerifyEmail, status, 
                     </Transition>
                 </div>
             </form>
+                ),
+            }]} />
         </section>
     );
 }

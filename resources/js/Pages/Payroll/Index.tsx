@@ -7,6 +7,7 @@ import TabBar from '@/Components/TabBar';
 import { CalendarDays, Users } from 'lucide-react';
 import SummaryCard from '@/Components/SummaryCard';
 import useModulePermissions from '@/Components/useModulePermissions';
+import FormSections from '@/Components/FormSections';
 
 interface PayRun { id: number; name: string; reference: string; period_start: string; period_end: string; status: string; payslips_count: number; total_net: number; total_gross: number; total_employer: number; accounting_entry: { id: number; reference: string } | null; }
 interface Payslip { id: number; employee: { full_name: string; matricule: string }; pay_run: { name: string }; gross_salary: number; total_deductions: number; net_salary: number; }
@@ -316,13 +317,27 @@ function CreateModal({ onClose }: { onClose: () => void }) {
             <div className="bg-white rounded-lg shadow-2xl max-w-lg w-full" onClick={(e) => e.stopPropagation()}>
                 <form onSubmit={submit}>
                     <div className="p-6 border-b"><h2 className="text-xl font-bold text-gray-900"> Nouvelle période de paie</h2></div>
-                    <div className="p-6 space-y-4">
-                        <div className="grid grid-cols-2 gap-4">
-                            <div><label className="block text-sm font-medium text-gray-700 mb-1">Début *</label><input type="date" value={periodStart} onChange={(e) => handlePeriodChange(e.target.value)} className="w-full rounded-md border-gray-300 text-sm" required /></div>
-                            <div><label className="block text-sm font-medium text-gray-700 mb-1">Fin *</label><input type="date" value={periodEnd} onChange={(e) => setPeriodEnd(e.target.value)} className="w-full rounded-md border-gray-300 text-sm" required /></div>
-                        </div>
-                        <div><label className="block text-sm font-medium text-gray-700 mb-1">Nom</label><input type="text" value={name} onChange={(e) => setName(e.target.value)} className="w-full rounded-md border-gray-300 text-sm" /></div>
-                        <div><label className="block text-sm font-medium text-gray-700 mb-1">Référence</label><input type="text" value={reference} onChange={(e) => setReference(e.target.value)} className="w-full rounded-md border-gray-300 text-sm font-mono" /></div>
+                    <div className="p-6">
+                        <FormSections sections={[
+                            {
+                                title: 'Période de paie',
+                                content: (
+                                    <div className="grid grid-cols-2 gap-4">
+                                        <div><label className="block text-sm font-medium text-gray-700 mb-1">Début *</label><input type="date" value={periodStart} onChange={(e) => handlePeriodChange(e.target.value)} className="w-full rounded-md border-gray-300 text-sm" required /></div>
+                                        <div><label className="block text-sm font-medium text-gray-700 mb-1">Fin *</label><input type="date" value={periodEnd} onChange={(e) => setPeriodEnd(e.target.value)} className="w-full rounded-md border-gray-300 text-sm" required /></div>
+                                    </div>
+                                ),
+                            },
+                            {
+                                title: 'Identification',
+                                content: (
+                                    <div className="space-y-4">
+                                        <div><label className="block text-sm font-medium text-gray-700 mb-1">Nom</label><input type="text" value={name} onChange={(e) => setName(e.target.value)} className="w-full rounded-md border-gray-300 text-sm" /></div>
+                                        <div><label className="block text-sm font-medium text-gray-700 mb-1">Référence</label><input type="text" value={reference} onChange={(e) => setReference(e.target.value)} className="w-full rounded-md border-gray-300 text-sm font-mono" /></div>
+                                    </div>
+                                ),
+                            },
+                        ]} />
                     </div>
                     <div className="p-6 border-t bg-gray-50 flex justify-end gap-3 rounded-b-lg">
                         <button type="button" onClick={onClose} className="px-4 py-2 text-sm font-medium text-gray-700 bg-white border border-gray-300 rounded-md hover:bg-gray-50">Annuler</button>
