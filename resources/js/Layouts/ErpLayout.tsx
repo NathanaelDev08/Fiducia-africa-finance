@@ -225,8 +225,7 @@ export default function ErpLayout({ children }: PropsWithChildren) {
                             </button>
                         </div>
                     )}
-                    {/* Réduit le retrait à gauche et garde la barre d'entreprise lisible sur grand écran. */}
-                    <div className="mx-auto max-w-7xl pl-1 pr-4 sm:pl-2 sm:pr-6 lg:pl-3 lg:pr-8">
+                    <div className="w-full px-3 sm:px-5 lg:px-8">
                         <div className="flex h-16 items-center justify-between gap-2 sm:h-[4.5rem] sm:gap-4 lg:gap-8">
                             {!isGridWorkspace && (
                                 <div className="flex items-center lg:hidden">
