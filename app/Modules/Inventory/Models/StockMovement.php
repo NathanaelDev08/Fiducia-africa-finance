@@ -10,7 +10,7 @@ class StockMovement extends Model
     protected $fillable = [
         'company_id', 'stock_item_id', 'type', 'quantity',
         'unit_cost', 'reference', 'note', 'movement_date',
-        'source_type', 'source_id', 'warehouse_id', 'lot_number', 'serial_number',
+        'source_type', 'source_id', 'warehouse_id', 'stock_lot_id', 'lot_number', 'serial_number',
     ];
 
     protected $casts = [
@@ -27,5 +27,10 @@ class StockMovement extends Model
     public function stockItem(): BelongsTo
     {
         return $this->belongsTo(StockItem::class);
+    }
+
+    public function stockLot(): BelongsTo
+    {
+        return $this->belongsTo(StockLot::class);
     }
 }

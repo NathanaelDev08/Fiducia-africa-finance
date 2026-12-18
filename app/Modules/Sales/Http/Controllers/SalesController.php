@@ -10,6 +10,7 @@ use App\Modules\Sales\Services\SalesAccountingService;
 use App\Support\CustomFieldService;
 use App\Support\DocumentWorkflowService;
 use App\Modules\Inventory\Models\StockItem;
+use App\Modules\Inventory\Models\Warehouse;
 use Illuminate\Http\Request;
 use Illuminate\Validation\Rule;
 use Inertia\Inertia;
@@ -44,14 +45,15 @@ class SalesController extends Controller
         $orders = SalesOrder::where('company_id', $company->id)->with('client')->orderByDesc('order_date')->get()
             ->map(fn ($o) => ['id'=>$o->id,'reference'=>$o->reference,'client'=>['id'=>$o->client->id,'name'=>$o->client->name],'order_date'=>$o->order_date->toDateString(),'validity_date'=>$o->validity_date?->toDateString(),'status'=>$o->status,'total_ttc'=>(float)$o->total_ttc]);
 
-        $invoices = SalesInvoice::where('company_id', $company->id)->with('client')->orderByDesc('invoice_date')->get()
-            ->map(fn ($i) => ['id'=>$i->id,'reference'=>$i->reference,'client'=>['id'=>$i->client->id,'name'=>$i->client->name],'invoice_date'=>$i->invoice_date->toDateString(),'due_date'=>$i->due_date?->toDateString(),'status'=>$i->status,'approval_status'=>$i->approval_status,'recurring_interval'=>$i->recurring_interval,'next_invoice_date'=>$i->next_invoice_date?->toDateString(),'sent_at'=>$i->sent_at?->toISOString(),'viewed_at'=>$i->viewed_at?->toISOString(),'total_ttc'=>(float)$i->total_ttc,'amount_paid'=>(float)$i->amount_paid,'remaining'=>(float)$i->total_ttc-(float)$i->amount_paid,'is_posted'=>!is_null($i->accounting_entry_id),'accounting_entry_id'=>$canViewAccounting ? $i->accounting_entry_id : null]);
+        $invoices = SalesInvoice::where('company_id', $company->id)->with('client')->withCount(['creditNotes as active_credit_notes_count' => fn ($query) => $query->where('status', '!=', 'cancelled')])->orderByDesc('invoice_date')->get()
+            ->map(fn ($i) => ['id'=>$i->id,'reference'=>$i->reference,'client'=>['id'=>$i->client->id,'name'=>$i->client->name],'invoice_date'=>$i->invoice_date->toDateString(),'due_date'=>$i->due_date?->toDateString(),'status'=>$i->status,'approval_status'=>$i->approval_status,'credit_note_of_id'=>$i->credit_note_of_id,'has_credit_note'=>$i->active_credit_notes_count > 0,'recurring_interval'=>$i->recurring_interval,'next_invoice_date'=>$i->next_invoice_date?->toDateString(),'sent_at'=>$i->sent_at?->toISOString(),'viewed_at'=>$i->viewed_at?->toISOString(),'total_ttc'=>(float)$i->total_ttc,'amount_paid'=>(float)$i->amount_paid,'remaining'=>(float)$i->total_ttc-(float)$i->amount_paid,'is_posted'=>!is_null($i->accounting_entry_id),'accounting_entry_id'=>$canViewAccounting ? $i->accounting_entry_id : null]);
 
         $payments = CustomerPayment::where('company_id', $company->id)->with(['client','salesInvoice'])->orderByDesc('payment_date')->get()
             ->map(fn ($p) => ['id'=>$p->id,'reference'=>$p->reference,'client'=>['id'=>$p->client->id,'name'=>$p->client->name],'invoice_id'=>$p->sales_invoice_id,'invoice_reference'=>$p->salesInvoice->reference ?? '—','payment_date'=>$p->payment_date->toDateString(),'payment_method'=>$p->payment_method,'amount'=>(float)$p->amount,'is_posted'=>!is_null($p->accounting_entry_id),'accounting_entry_id'=>$canViewAccounting ? $p->accounting_entry_id : null]);
 
         $revenueAccounts = Account::where('company_id', $company->id)->where('class_number', 7)->where('is_active', true)->orderBy('number')->get(['id','number','name']);
         $stockItems = StockItem::where('company_id', $company->id)->where('is_active', true)->orderBy('name')->get(['id','code','name','unit','quantity_on_hand','barcode']);
+        $warehouses = Warehouse::where('company_id', $company->id)->where('is_active', true)->orderBy('name')->get(['id','code','name']);
 
         $stats = [
             'clients_count' => $clients->count(),
@@ -64,6 +66,7 @@ class SalesController extends Controller
             'clients'=>$clients,'orders'=>$orders,'invoices'=>$invoices,'payments'=>$payments,
             'revenueAccounts'=>$revenueAccounts,'stats'=>$stats,
             'stockItems'=>$stockItems,
+            'warehouses'=>$warehouses,
             'customFieldDefinitions'=>app(CustomFieldService::class)->definitions($company->id, 'client'),
             'canViewAccounting' => $canViewAccounting,
             'canPostAccounting' => $canPostAccounting,
@@ -174,7 +177,7 @@ class SalesController extends Controller
     /* FACTURES */
     public function storeInvoice(Request $request){
         $company=$this->company($request);
-        $d=$request->validate(['client_id'=>['required', Rule::exists('clients','id')->where('company_id',$company->id)],'invoice_date'=>'required|date','due_date'=>'nullable|date','recurring_interval'=>['nullable','in:monthly,quarterly,yearly'],'next_invoice_date'=>'nullable|date','items'=>'required|array|min:1','items.*.description'=>'required|string','items.*.account_id'=>['nullable', Rule::exists('accounts','id')->where('company_id',$company->id)],'items.*.stock_item_id'=>['nullable', Rule::exists('stock_items','id')->where('company_id',$company->id)],'items.*.quantity'=>'required|numeric|min:0.01','items.*.unit_price'=>'required|numeric|min:0','items.*.tax_rate'=>'required|numeric|min:0']);
+        $d=$request->validate(['client_id'=>['required', Rule::exists('clients','id')->where('company_id',$company->id)],'invoice_date'=>'required|date','due_date'=>'nullable|date','recurring_interval'=>['nullable','in:monthly,quarterly,yearly'],'next_invoice_date'=>'nullable|date','items'=>'required|array|min:1','items.*.description'=>'required|string','items.*.account_id'=>['nullable', Rule::exists('accounts','id')->where('company_id',$company->id)],'items.*.stock_item_id'=>['nullable', Rule::exists('stock_items','id')->where('company_id',$company->id)],'items.*.warehouse_id'=>['nullable', Rule::exists('warehouses','id')->where('company_id',$company->id)],'items.*.quantity'=>'required|numeric|min:0.01','items.*.unit_price'=>'required|numeric|min:0','items.*.tax_rate'=>'required|numeric|min:0']);
         $invoice=SalesInvoice::create(['company_id'=>$company->id,'client_id'=>$d['client_id'],'reference'=>$this->nextRef('FV','sales_invoices'),'invoice_date'=>$d['invoice_date'],'due_date'=>$d['due_date']??null,'status'=>'draft','approval_status'=>'draft','recurring_interval'=>$d['recurring_interval']??null,'next_invoice_date'=>$d['next_invoice_date']??null]);
         $this->saveInvoiceItems($invoice,$d['items']);
         return back()->with('success','Facture '.$invoice->reference.' créée.');
@@ -198,6 +201,17 @@ class SalesController extends Controller
         if ($invoice->credit_note_of_id) return back()->with('error', 'Cet avoir est déjà lié à une facture.');
 
         return \DB::transaction(function () use ($invoice): \Illuminate\Http\RedirectResponse {
+            $invoice = SalesInvoice::query()->lockForUpdate()->findOrFail($invoice->id);
+            if ($invoice->status === 'cancelled' || ! $invoice->accounting_entry_id) {
+                return back()->with('error', 'Un avoir ne peut être créé que pour une facture comptabilisée et non annulée.');
+            }
+            if ($invoice->payments()->exists() || (float) $invoice->amount_paid > 0) {
+                return back()->with('error', 'Cette facture a déjà reçu un paiement. Traitez d’abord le remboursement du règlement.');
+            }
+            if ($invoice->creditNotes()->where('status', '!=', 'cancelled')->exists()) {
+                return back()->with('error', 'Un avoir intégral existe déjà pour cette facture.');
+            }
+
             $invoice->load('items');
             $credit = SalesInvoice::create([
                 'company_id' => $invoice->company_id,
@@ -217,6 +231,7 @@ class SalesController extends Controller
                     'sales_invoice_id' => $credit->id,
                     'account_id' => $item->account_id,
                     'stock_item_id' => $item->stock_item_id,
+                    'warehouse_id' => $item->warehouse_id,
                     'description' => $item->description,
                     'quantity' => $item->quantity,
                     'unit_price' => $item->unit_price,
@@ -275,7 +290,7 @@ class SalesController extends Controller
     private function saveInvoiceItems(SalesInvoice $invoice, array $items): void {
         $invoice->items()->delete(); $ht=$tax=0;
         foreach($items as $it){ $h=(float)$it['quantity']*(float)$it['unit_price']; $t=$h*(float)$it['tax_rate']/100; $ht+=$h; $tax+=$t;
-            SalesInvoiceItem::create(['sales_invoice_id'=>$invoice->id,'account_id'=>$it['account_id']??null,'stock_item_id'=>$it['stock_item_id']??null,'description'=>$it['description'],'quantity'=>$it['quantity'],'unit_price'=>$it['unit_price'],'tax_rate'=>$it['tax_rate'],'total_ht'=>$h,'total_tax'=>$t,'total_ttc'=>$h+$t]); }
+            SalesInvoiceItem::create(['sales_invoice_id'=>$invoice->id,'account_id'=>$it['account_id']??null,'stock_item_id'=>$it['stock_item_id']??null,'warehouse_id'=>$it['warehouse_id']??null,'description'=>$it['description'],'quantity'=>$it['quantity'],'unit_price'=>$it['unit_price'],'tax_rate'=>$it['tax_rate'],'total_ht'=>$h,'total_tax'=>$t,'total_ttc'=>$h+$t]); }
         $invoice->update(['total_ht'=>$ht,'total_tax'=>$tax,'total_ttc'=>$ht+$tax]);
     }
 

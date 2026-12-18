@@ -14,11 +14,12 @@ import useModulePermissions from '@/Components/useModulePermissions';
 
 interface Supplier { id:number; code:string; name:string; contact_name:string|null; email:string|null; phone:string|null; tax_number:string|null; account_number:string|null; is_active:boolean; custom_fields:Record<string,string|number|boolean|null>; }
 interface Order { id:number; reference:string; supplier:{id:number;name:string}; order_date:string; expected_date:string|null; status:string; total_ttc:number; }
-interface Invoice { id:number; reference:string; supplier_invoice_number:string|null; supplier:{id:number;name:string}; invoice_date:string; due_date:string|null; status:string; approval_status?:string; total_ttc:number; amount_paid:number; remaining:number; is_posted:boolean; accounting_entry_id:number|null; }
+interface Invoice { id:number; reference:string; supplier_invoice_number:string|null; supplier:{id:number;name:string}; invoice_date:string; due_date:string|null; status:string; approval_status?:string; credit_note_of_id?:number|null; has_credit_note?:boolean; total_ttc:number; amount_paid:number; remaining:number; is_posted:boolean; accounting_entry_id:number|null; }
 interface Payment { id:number; reference:string; supplier:{id:number;name:string}; invoice_id:number|null; invoice_reference:string; payment_date:string; payment_method:string; amount:number; is_posted:boolean; accounting_entry_id:number|null; }
 interface Account { id:number; number:string; name:string; }
 interface StockItem { id:number; code:string; name:string; unit:string; quantity_on_hand:number; barcode:string|null; }
-interface Props { suppliers:Supplier[]; orders:Order[]; invoices:Invoice[]; payments:Payment[]; expenseAccounts:Account[]; stockItems:StockItem[]; stats:any; initialTab:string; customFieldDefinitions:CustomFieldDefinition[]; canViewAccounting:boolean; canPostAccounting:boolean; }
+interface Warehouse { id:number; code:string; name:string; }
+interface Props { suppliers:Supplier[]; orders:Order[]; invoices:Invoice[]; payments:Payment[]; expenseAccounts:Account[]; stockItems:StockItem[]; warehouses:Warehouse[]; stats:any; initialTab:string; customFieldDefinitions:CustomFieldDefinition[]; canViewAccounting:boolean; canPostAccounting:boolean; }
 
 type TabKey='suppliers'|'orders'|'invoices'|'payments';
 const formatMoney=(v:number)=>(v||0).toLocaleString('fr-FR')+' FCFA';
@@ -70,7 +71,7 @@ export default function Index(p:Props){
         <div className="bg-white rounded-b-lg shadow-sm p-6">
           {tab==='suppliers'&&<SuppliersTab suppliers={p.suppliers} initialSearch={relatedSupplierSearch} customFieldDefinitions={p.customFieldDefinitions}/>}
           {tab==='orders'&&<OrdersTab orders={p.orders} suppliers={p.suppliers} onSupplierOpen={openSupplier}/>}
-          {tab==='invoices'&&<InvoicesTab invoices={p.invoices} suppliers={p.suppliers} expenseAccounts={p.expenseAccounts} stockItems={p.stockItems} onSupplierOpen={openSupplier} initialSearch={relatedInvoiceSearch} canViewAccounting={p.canViewAccounting} canPostAccounting={p.canPostAccounting}/>}
+          {tab==='invoices'&&<InvoicesTab invoices={p.invoices} suppliers={p.suppliers} expenseAccounts={p.expenseAccounts} stockItems={p.stockItems} warehouses={p.warehouses} onSupplierOpen={openSupplier} initialSearch={relatedInvoiceSearch} canViewAccounting={p.canViewAccounting} canPostAccounting={p.canPostAccounting}/>}
           {tab==='payments'&&<PaymentsTab payments={p.payments} suppliers={p.suppliers} invoices={p.invoices} onSupplierOpen={openSupplier} onInvoiceOpen={openInvoice} canViewAccounting={p.canViewAccounting} canPostAccounting={p.canPostAccounting}/>}
         </div>
       </div></div>
@@ -226,7 +227,7 @@ function OrderModal({suppliers,onClose}:{suppliers:Supplier[];onClose:()=>void})
 }
 
 /* ===== ONGLET FACTURES ===== */
-function InvoicesTab({invoices,suppliers,expenseAccounts,stockItems,onSupplierOpen,initialSearch,canViewAccounting,canPostAccounting}:{invoices:Invoice[];suppliers:Supplier[];expenseAccounts:Account[];stockItems:StockItem[];onSupplierOpen:(name:string)=>void;initialSearch:string;canViewAccounting:boolean;canPostAccounting:boolean}){
+function InvoicesTab({invoices,suppliers,expenseAccounts,stockItems,warehouses,onSupplierOpen,initialSearch,canViewAccounting,canPostAccounting}:{invoices:Invoice[];suppliers:Supplier[];expenseAccounts:Account[];stockItems:StockItem[];warehouses:Warehouse[];onSupplierOpen:(name:string)=>void;initialSearch:string;canViewAccounting:boolean;canPostAccounting:boolean}){
   const {canCreate,canEdit,canDelete}=useModulePermissions('purchasing');
   const [modal,setModal]=useState(false);
   const [del,setDel]=useState<Invoice|null>(null);
@@ -252,7 +253,7 @@ function InvoicesTab({invoices,suppliers,expenseAccounts,stockItems,onSupplierOp
       searchPlaceholder="Rechercher une facture..."
       defaultSort={{key:'invoice_date',dir:'desc'}}
       columns={[
-        {key:'reference',label:'Référence'},
+        {key:'reference',label:'Référence',render:(invoice)=><span>{invoice.credit_note_of_id?'Avoir · ':''}{invoice.reference}</span>},
         {key:'supplier_invoice_number',label:'N° fournisseur',render:(invoice)=>invoice.supplier_invoice_number||'—'},
         {key:'supplier.name',label:'Fournisseur',render:(invoice)=><button type="button" onClick={()=>onSupplierOpen(invoice.supplier.name)} className="text-left font-medium text-indigo-700 hover:underline">{invoice.supplier.name}</button>},
         {key:'invoice_date',label:'Date'},
@@ -265,8 +266,8 @@ function InvoicesTab({invoices,suppliers,expenseAccounts,stockItems,onSupplierOp
           {canEdit&&invoice.status==='draft'&&invoice.approval_status==='draft'&&<button onClick={()=>router.post(route('purchasing.invoices.submit',invoice.id))} className="mr-2 text-xs text-blue-600 hover:underline">Soumettre</button>}
           {canEdit&&invoice.approval_status==='pending'&&<button onClick={()=>router.post(route('purchasing.invoices.approve',invoice.id))} className="mr-2 text-xs text-green-600 hover:underline">Approuver</button>}
           {canEdit&&invoice.approval_status==='pending'&&<button onClick={()=>router.post(route('purchasing.invoices.reject',invoice.id))} className="mr-2 text-xs text-amber-600 hover:underline">Rejeter</button>}
-          {canEdit&&invoice.approval_status==='validated'&&<button onClick={()=>router.post(route('purchasing.invoices.credit-note',invoice.id))} className="mr-2 text-xs text-indigo-600 hover:underline">Avoir</button>}
-          {canEdit&&!invoice.is_posted&&invoice.status!=='cancelled'&&<button onClick={()=>router.post(route('purchasing.invoices.cancel',invoice.id))} className="mr-2 text-xs text-red-600 hover:underline">Annuler</button>}
+          {canEdit&&invoice.is_posted&&!invoice.credit_note_of_id&&!invoice.has_credit_note&&invoice.amount_paid===0&&<button onClick={()=>router.post(route('purchasing.invoices.credit-note',invoice.id))} className="mr-2 text-xs text-indigo-600 hover:underline">Avoir</button>}
+          {canEdit&&invoice.status!=='cancelled'&&invoice.amount_paid===0&&(invoice.credit_note_of_id||!invoice.has_credit_note)&&<button onClick={()=>router.post(route('purchasing.invoices.cancel',invoice.id))} className="mr-2 text-xs text-red-600 hover:underline" title="Annuler et contrepasser l’écriture si elle est comptabilisée">Annuler</button>}
           {canEdit&&canPostAccounting&&!invoice.is_posted&&invoice.status==='draft'&&<button onClick={()=>router.post(route('purchasing.invoices.post',invoice.id))} className="mr-2 text-xs text-purple-600 hover:underline" title="Comptabiliser">Comptabiliser</button>}
           {canDelete&&!invoice.is_posted&&invoice.status==='draft'&&<button onClick={()=>setDel(invoice)} className="text-xs text-red-600 hover:underline">Supprimer</button>}
         </div>},
@@ -304,19 +305,19 @@ function InvoicesTab({invoices,suppliers,expenseAccounts,stockItems,onSupplierOp
       )}
     />
     )}
-    {modal&&<InvoiceModal suppliers={suppliers} expenseAccounts={expenseAccounts} stockItems={stockItems} onClose={()=>setModal(false)}/>}
+    {modal&&<InvoiceModal suppliers={suppliers} expenseAccounts={expenseAccounts} stockItems={stockItems} warehouses={warehouses} onClose={()=>setModal(false)}/>}
     {del&&<ConfirmDelete label={del.reference} onClose={()=>setDel(null)} onConfirm={()=>router.delete(route('purchasing.invoices.destroy',del.id))}/>}
   </div>);
 }
 
-function InvoiceModal({suppliers,expenseAccounts,stockItems,onClose}:{suppliers:Supplier[];expenseAccounts:Account[];stockItems:StockItem[];onClose:()=>void}){
+function InvoiceModal({suppliers,expenseAccounts,stockItems,warehouses,onClose}:{suppliers:Supplier[];expenseAccounts:Account[];stockItems:StockItem[];warehouses:Warehouse[];onClose:()=>void}){
   const [supplierId,setSupplierId]=useState('');
   const [supplierInvNum,setSupplierInvNum]=useState('');
   const [invoiceDate,setInvoiceDate]=useState(new Date().toISOString().slice(0,10));
   const [dueDate,setDueDate]=useState('');
-  const [items,setItems]=useState([{description:'',account_id:'',stock_item_id:'',quantity:1,unit_price:0,tax_rate:18}]);
+  const [items,setItems]=useState([{description:'',account_id:'',stock_item_id:'',warehouse_id:'',lot_number:'',quantity:1,unit_price:0,tax_rate:18}]);
   const [errors,setErrors]=useState<any>({});
-  const addItem=()=>setItems([...items,{description:'',account_id:'',stock_item_id:'',quantity:1,unit_price:0,tax_rate:18}]);
+  const addItem=()=>setItems([...items,{description:'',account_id:'',stock_item_id:'',warehouse_id:'',lot_number:'',quantity:1,unit_price:0,tax_rate:18}]);
   const removeItem=(i:number)=>setItems(items.filter((_,idx)=>idx!==i));
   const updateItem=(i:number,k:string,v:any)=>setItems(items.map((it,idx)=>idx===i?{...it,[k]:v}:it));
   const total=items.reduce((s,it)=>s+(it.quantity*it.unit_price*(1+it.tax_rate/100)),0);
@@ -354,6 +355,12 @@ function InvoiceModal({suppliers,expenseAccounts,stockItems,onClose}:{suppliers:
                 <option value="0">0%</option><option value="9">9%</option><option value="18">18%</option>
               </select>
               <button type="button" onClick={()=>removeItem(i)} aria-label="Retirer cette ligne" className="col-span-1 text-red-600 hover:text-red-800">×</button>
+              {it.stock_item_id&&<div className="col-span-12 flex flex-wrap gap-2">
+                <select value={it.warehouse_id||''} onChange={e=>updateItem(i,'warehouse_id',e.target.value||null)} aria-label="Entrepôt de réception" className="min-w-48 flex-1 rounded-md border-gray-300 text-xs">
+                  <option value="">Entrepôt par défaut de l’article</option>{warehouses.map(warehouse=><option key={warehouse.id} value={warehouse.id}>{warehouse.code} · {warehouse.name}</option>)}
+                </select>
+                <input value={it.lot_number} onChange={e=>updateItem(i,'lot_number',e.target.value)} aria-label="Numéro de lot" placeholder="N° lot fournisseur" className="min-w-40 flex-1 rounded-md border-gray-300 text-xs"/>
+              </div>}
             </div>))}
         </div>
       </div>

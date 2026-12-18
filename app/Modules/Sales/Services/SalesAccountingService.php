@@ -27,6 +27,16 @@ class SalesAccountingService
             $invoice = SalesInvoice::query()->lockForUpdate()->findOrFail($invoice->id);
             if ($invoice->accounting_entry_id) throw new \Exception('Facture déjà comptabilisée.');
             if ($invoice->status === 'cancelled') throw new \Exception('Une facture annulée ne peut pas être comptabilisée.');
+            $isCreditNote = ! is_null($invoice->credit_note_of_id);
+            if ($isCreditNote) {
+                $original = SalesInvoice::query()->lockForUpdate()->findOrFail($invoice->credit_note_of_id);
+                if ($original->company_id !== $invoice->company_id || ! $original->accounting_entry_id || $original->status === 'cancelled') {
+                    throw new \Exception('L’avoir doit être lié à une facture de vente comptabilisée et non annulée.');
+                }
+                if ($original->creditNotes()->where('id', '!=', $invoice->id)->where('status', '!=', 'cancelled')->exists()) {
+                    throw new \Exception('Un avoir actif existe déjà pour cette facture.');
+                }
+            }
 
             $company = $invoice->company;
 
@@ -54,20 +64,30 @@ class SalesAccountingService
             $account = $item->account ?? $defaultRevenue;
             if ($account && (float) $item->total_ht > 0) {
                 JournalItem::create(['journal_entry_id' => $entry->id, 'account_id' => $account->id,
-                    'debit' => 0, 'credit' => $item->total_ht, 'description' => $item->description]);
+                    'debit' => $isCreditNote ? $item->total_ht : 0,
+                    'credit' => $isCreditNote ? 0 : $item->total_ht,
+                    'description' => $item->description]);
             }
         }
 
         if ($vatAccount && (float) $invoice->total_tax > 0) {
             JournalItem::create(['journal_entry_id' => $entry->id, 'account_id' => $vatAccount->id,
-                'debit' => 0, 'credit' => $invoice->total_tax, 'description' => 'TVA collectée']);
+                'debit' => $isCreditNote ? $invoice->total_tax : 0,
+                'credit' => $isCreditNote ? 0 : $invoice->total_tax,
+                'description' => 'TVA collectée']);
         }
 
         JournalItem::create(['journal_entry_id' => $entry->id, 'account_id' => $clientAccount->id,
-            'debit' => $invoice->total_ttc, 'credit' => 0, 'description' => $invoice->client->name]);
+            'debit' => $isCreditNote ? 0 : $invoice->total_ttc,
+            'credit' => $isCreditNote ? $invoice->total_ttc : 0,
+            'description' => $invoice->client->name]);
 
             $entry->validateAndPost();
-            app(ModuleIntegrationService::class)->issueSalesInvoice($invoice);
+            if ($isCreditNote) {
+                app(ModuleIntegrationService::class)->receiveSalesCreditNote($invoice);
+            } else {
+                app(ModuleIntegrationService::class)->issueSalesInvoice($invoice);
+            }
             $invoice->update([
                 'accounting_entry_id' => $entry->id,
                 'status' => 'validated',
@@ -90,16 +110,26 @@ class SalesAccountingService
             if ($payment->accounting_entry_id) throw new \Exception('Encaissement déjà comptabilisé.');
             $company = $payment->company;
 
+        $isCash = $payment->payment_method === 'cash';
         $journal = Journal::firstOrCreate(
-            ['company_id' => $company->id, 'code' => 'BQ'],
-            ['name' => 'Banque', 'type' => 'bank']
+            ['company_id' => $company->id, 'code' => $isCash ? 'CAI' : 'BQ'],
+            ['name' => $isCash ? 'Caisse' : 'Banque', 'type' => $isCash ? 'cash' : 'bank']
         );
 
         $clientAccount = $this->getOrCreateClientAccount($company, $payment->client);
 
-        $bankAccount = Account::where('company_id', $company->id)->where('number', 'like', '521%')->first()
-            ?? Account::where('company_id', $company->id)->where('type', 'bank')->first();
-        if (!$bankAccount) throw new \Exception('Aucun compte bancaire (521) configuré.');
+        $settlementAccount = $isCash
+            ? Account::where('company_id', $company->id)
+                ->where(fn ($query) => $query->where('is_cash_account', true)->orWhere('number', 'like', '57%'))
+                ->orderByDesc('is_cash_account')
+                ->first()
+            : Account::where('company_id', $company->id)->where('number', 'like', '521%')->first()
+                ?? Account::where('company_id', $company->id)->where('type', 'bank')->first();
+        if (! $settlementAccount) {
+            throw new \Exception($isCash
+                ? 'Aucun compte de caisse (57) configuré.'
+                : 'Aucun compte bancaire (521) configuré.');
+        }
 
         $entry = JournalEntry::create([
             'company_id' => $company->id, 'journal_id' => $journal->id,
@@ -109,7 +139,7 @@ class SalesAccountingService
             'status' => 'draft', 'source_type' => CustomerPayment::class, 'source_id' => $payment->id,
         ]);
 
-        JournalItem::create(['journal_entry_id' => $entry->id, 'account_id' => $bankAccount->id,
+        JournalItem::create(['journal_entry_id' => $entry->id, 'account_id' => $settlementAccount->id,
             'debit' => $payment->amount, 'credit' => 0, 'description' => 'Encaissement ' . $payment->reference]);
 
         JournalItem::create(['journal_entry_id' => $entry->id, 'account_id' => $clientAccount->id,

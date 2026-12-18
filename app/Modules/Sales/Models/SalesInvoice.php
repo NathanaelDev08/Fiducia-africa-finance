@@ -15,5 +15,7 @@ class SalesInvoice extends Model
     public function items(): HasMany { return $this->hasMany(SalesInvoiceItem::class); }
     public function accountingEntry(): BelongsTo { return $this->belongsTo(JournalEntry::class, 'accounting_entry_id'); }
     public function payments(): HasMany { return $this->hasMany(CustomerPayment::class); }
+    public function creditNoteOf(): BelongsTo { return $this->belongsTo(self::class, 'credit_note_of_id'); }
+    public function creditNotes(): HasMany { return $this->hasMany(self::class, 'credit_note_of_id'); }
     public function remainingAmount(): float { return (float)$this->total_ttc - (float)$this->amount_paid; }
 }

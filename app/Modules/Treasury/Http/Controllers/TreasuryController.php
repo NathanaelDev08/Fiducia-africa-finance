@@ -10,6 +10,7 @@ use App\Modules\Treasury\Models\BankStatementLine;
 use App\Modules\Treasury\Models\CashRegister;
 use App\Modules\Treasury\Models\CashTransaction;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
 use Inertia\Inertia;
 
 class TreasuryController extends Controller
@@ -36,6 +37,7 @@ class TreasuryController extends Controller
                 'period_end'=>$s->period_end->toDateString(),
                 'opening_balance'=>(float)$s->opening_balance,'closing_balance'=>(float)$s->closing_balance,
                 'status'=>$s->status,'lines_count'=>$s->lines_count,'matched_count'=>$s->matched_count,
+                    'account_id'=>$s->account_id,
             ]);
 
         $selectedId = $request->query('statement') ?? ($statements->first()['id'] ?? null);
@@ -56,6 +58,7 @@ class TreasuryController extends Controller
                 ->where('journal_entries.company_id',$company->id)
                 ->where('journal_entries.status','posted')
                 ->where('accounts.number','like','52%')
+                ->when($selected['account_id'] ?? null, fn ($query, $accountId) => $query->where('journal_items.account_id', $accountId))
                 ->whereNotIn('journal_items.id',$matchedIds)
                 ->select('journal_items.id','journal_entries.entry_date','journal_entries.reference','journal_items.description','journal_items.debit','journal_items.credit')
                 ->orderBy('journal_entries.entry_date')->limit(300)->get()
@@ -249,8 +252,14 @@ class TreasuryController extends Controller
     {
         $this->authorizeModulePermission($request, 'can_delete');
         if ($statement->company_id !== $this->company($request)->id) abort(403);
-        $statement->lines()->update(['matched_journal_item_id'=>null,'status'=>'unmatched']);
-        $statement->delete();
+        $deleted = DB::transaction(function () use ($statement): bool {
+            $lockedStatement = BankStatement::query()->lockForUpdate()->findOrFail($statement->id);
+            if ($lockedStatement->status !== 'draft') return false;
+            $lockedStatement->lines()->update(['matched_journal_item_id' => null, 'status' => 'unmatched']);
+            $lockedStatement->delete();
+            return true;
+        });
+        if (! $deleted) return back()->with('error', 'Un relevé rapproché ne peut pas être supprimé.');
         return back()->with('success', 'Relevé supprimé.');
     }
 
@@ -259,7 +268,38 @@ class TreasuryController extends Controller
         $this->authorizeModulePermission($request, 'can_create');
         $company = $this->company($request);
         $d = $request->validate(['bank_statement_id'=>['required', \Illuminate\Validation\Rule::exists('bank_statements','id')->where('company_id', $company->id)],'transaction_date'=>'required|date','reference'=>'nullable|string','description'=>'nullable|string','debit'=>'nullable|numeric|min:0','credit'=>'nullable|numeric|min:0']);
-        BankStatementLine::create(['bank_statement_id'=>$d['bank_statement_id'],'transaction_date'=>$d['transaction_date'],'reference'=>$d['reference']??null,'description'=>$d['description']??null,'debit'=>$d['debit']??0,'credit'=>$d['credit']??0,'status'=>'unmatched']);
+        if ((float) ($d['debit'] ?? 0) > 0 && (float) ($d['credit'] ?? 0) > 0) {
+            return back()->withErrors(['debit' => 'Une ligne ne peut pas contenir un débit et un crédit simultanément.']);
+        }
+        $statement = BankStatement::query()->where('company_id', $company->id)->findOrFail($d['bank_statement_id']);
+        if ($statement->status !== 'draft') return back()->with('error', 'Un relevé rapproché ne peut plus être modifié.');
+        if ($d['transaction_date'] < $statement->period_start->toDateString()
+            || $d['transaction_date'] > $statement->period_end->toDateString()) {
+            return back()->withErrors(['transaction_date' => 'La date doit appartenir à la période du relevé.']);
+        }
+        try {
+            DB::transaction(function () use ($d, $company): void {
+            $lockedStatement = BankStatement::query()->where('company_id', $company->id)
+                ->lockForUpdate()->findOrFail($d['bank_statement_id']);
+            if ($lockedStatement->status !== 'draft') {
+                throw new \RuntimeException('Un relevé rapproché ne peut plus être modifié.');
+            }
+            if ($d['transaction_date'] < $lockedStatement->period_start->toDateString()
+                || $d['transaction_date'] > $lockedStatement->period_end->toDateString()) {
+                throw new \RuntimeException('La date doit appartenir à la période du relevé.');
+            }
+            $lockedStatement->lines()->create([
+                'transaction_date' => $d['transaction_date'],
+                'reference' => $d['reference'] ?? null,
+                'description' => $d['description'] ?? null,
+                'debit' => $d['debit'] ?? 0,
+                'credit' => $d['credit'] ?? 0,
+                'status' => 'unmatched',
+            ]);
+            });
+        } catch (\RuntimeException $exception) {
+            return back()->with('error', $exception->getMessage());
+        }
         return back()->with('success', 'Ligne ajoutée.');
     }
 
@@ -271,10 +311,49 @@ class TreasuryController extends Controller
         $d = $request->validate(['journal_item_id'=>['required', \Illuminate\Validation\Rule::exists('journal_items','id')->where(function ($q) use ($company) {
             $q->whereIn('journal_entry_id', \App\Modules\Accounting\Models\JournalEntry::where('company_id', $company->id)->pluck('id'));
         })]]);
-        $line->update(['matched_journal_item_id'=>$d['journal_item_id'],'status'=>'matched']);
-        activity()->performedOn($line)->causedBy($request->user())
-            ->withProperties(['journal_item_id' => $d['journal_item_id']])
-            ->log('Rapprochement bancaire confirmé');
+        try {
+            DB::transaction(function () use ($line, $d, $company, $request): void {
+            $statement = BankStatement::query()->where('company_id', $company->id)->lockForUpdate()->findOrFail($line->bank_statement_id);
+            $lockedLine = BankStatementLine::query()->lockForUpdate()->findOrFail($line->id);
+            if ($statement->status !== 'draft') {
+                throw new \RuntimeException('Un relevé rapproché est verrouillé.');
+            }
+            if ($lockedLine->status === 'matched' || $lockedLine->matched_journal_item_id) {
+                throw new \RuntimeException('Cette ligne est déjà rapprochée.');
+            }
+
+            $item = JournalItem::query()->with(['journalEntry', 'account'])->lockForUpdate()->findOrFail($d['journal_item_id']);
+            if (! $item->journalEntry || $item->journalEntry->company_id !== $company->id || $item->journalEntry->status !== 'posted') {
+                throw new \RuntimeException('Seule une ligne d’écriture comptabilisée de la même entreprise peut être rapprochée.');
+            }
+            if (! $item->account || ! str_starts_with((string) $item->account->number, '52')) {
+                throw new \RuntimeException('La ligne comptable doit appartenir à un compte bancaire (52).');
+            }
+            if ($statement->account_id && (int) $item->account_id !== (int) $statement->account_id) {
+                throw new \RuntimeException('Le compte de l’écriture ne correspond pas au compte du relevé.');
+            }
+            if (BankStatementLine::query()->where('matched_journal_item_id', $item->id)->exists()) {
+                throw new \RuntimeException('Cette ligne comptable est déjà utilisée dans un autre rapprochement.');
+            }
+
+            $statementAmount = (float) $lockedLine->debit > 0
+                ? (float) $lockedLine->debit
+                : (float) $lockedLine->credit;
+            $journalAmount = (float) $lockedLine->debit > 0
+                ? (float) $item->credit
+                : (float) $item->debit;
+            if ($statementAmount <= 0 || abs($statementAmount - $journalAmount) >= 0.01) {
+                throw new \RuntimeException('Le montant ou le sens débit/crédit ne correspond pas à la ligne du relevé.');
+            }
+
+            $lockedLine->update(['matched_journal_item_id' => $item->id, 'status' => 'matched']);
+            activity()->performedOn($lockedLine)->causedBy($request->user())
+                ->withProperties(['journal_item_id' => $item->id])
+                ->log('Rapprochement bancaire confirmé');
+            });
+        } catch (\RuntimeException $exception) {
+            return back()->with('error', $exception->getMessage());
+        }
         return back()->with('success', 'Ligne rapprochée.');
     }
 
@@ -282,8 +361,18 @@ class TreasuryController extends Controller
     {
         $this->authorizeModulePermission($request, 'can_edit');
         if ($line->statement->company_id !== $this->company($request)->id) abort(403);
-        $line->update(['matched_journal_item_id'=>null,'status'=>'unmatched']);
-        activity()->performedOn($line)->causedBy($request->user())->log('Rapprochement bancaire annulé');
+        if ($line->statement->status !== 'draft') return back()->with('error', 'Un relevé rapproché est verrouillé.');
+        try {
+            DB::transaction(function () use ($line, $request): void {
+            $statement = BankStatement::query()->lockForUpdate()->findOrFail($line->bank_statement_id);
+            if ($statement->status !== 'draft') throw new \RuntimeException('Un relevé rapproché est verrouillé.');
+            $lockedLine = BankStatementLine::query()->lockForUpdate()->findOrFail($line->id);
+            $lockedLine->update(['matched_journal_item_id' => null, 'status' => 'unmatched']);
+            activity()->performedOn($lockedLine)->causedBy($request->user())->log('Rapprochement bancaire annulé');
+            });
+        } catch (\RuntimeException $exception) {
+            return back()->with('error', $exception->getMessage());
+        }
         return back()->with('success', 'Rapprochement annulé.');
     }
 
@@ -291,7 +380,16 @@ class TreasuryController extends Controller
     {
         $this->authorizeModulePermission($request, 'can_delete');
         if ($line->statement->company_id !== $this->company($request)->id) abort(403);
-        $line->delete();
+        if ($line->statement->status !== 'draft') return back()->with('error', 'Un relevé rapproché est verrouillé.');
+        try {
+            DB::transaction(function () use ($line): void {
+            $statement = BankStatement::query()->lockForUpdate()->findOrFail($line->bank_statement_id);
+            if ($statement->status !== 'draft') throw new \RuntimeException('Un relevé rapproché est verrouillé.');
+            BankStatementLine::query()->lockForUpdate()->findOrFail($line->id)->delete();
+            });
+        } catch (\RuntimeException $exception) {
+            return back()->with('error', $exception->getMessage());
+        }
         return back()->with('success', 'Ligne supprimée.');
     }
 
@@ -299,9 +397,30 @@ class TreasuryController extends Controller
     {
         $this->authorizeModulePermission($request, 'can_edit');
         if ($statement->company_id !== $this->company($request)->id) abort(403);
-        $unmatched = $statement->lines()->where('status','unmatched')->count();
-        if ($unmatched > 0) return back()->with('error', $unmatched . ' ligne(s) non rapprochée(s).');
-        $statement->update(['status'=>'reconciled']);
+        $result = DB::transaction(function () use ($statement): array {
+            $lockedStatement = BankStatement::query()->lockForUpdate()->findOrFail($statement->id);
+            if ($lockedStatement->status !== 'draft') {
+                return ['error' => 'Ce relevé est déjà rapproché.'];
+            }
+            $unmatched = $lockedStatement->lines()->where(function ($query): void {
+                $query->where('status', '!=', 'matched')->orWhereNull('matched_journal_item_id');
+            })->count();
+            if ($unmatched > 0) {
+                return ['error' => $unmatched . ' ligne(s) non rapprochée(s).'];
+            }
+            $calculatedClosing = round(
+                (float) $lockedStatement->opening_balance
+                    + (float) $lockedStatement->lines()->sum('credit')
+                    - (float) $lockedStatement->lines()->sum('debit'),
+                2
+            );
+            if (abs($calculatedClosing - (float) $lockedStatement->closing_balance) >= 0.01) {
+                return ['error' => 'Clôture bloquée : le solde de clôture ne correspond pas au solde initial et aux mouvements du relevé.'];
+            }
+            $lockedStatement->update(['status' => 'reconciled']);
+            return ['error' => null];
+        });
+        if ($result['error']) return back()->with('error', $result['error']);
         return back()->with('success', 'Relevé rapproché.');
     }
 

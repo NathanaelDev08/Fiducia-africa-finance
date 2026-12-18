@@ -6,6 +6,7 @@ use App\Models\RecordActivity;
 use App\Models\User;
 use App\Modules\Purchasing\Models\PurchaseInvoice;
 use App\Modules\Sales\Models\SalesInvoice;
+use App\Modules\Accounting\Services\JournalEntryReversalService;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Facades\DB;
 use RuntimeException;
@@ -74,11 +75,45 @@ class DocumentWorkflowService
             $document->save();
 
             if ($action === 'cancel') {
+                if ($document instanceof SalesInvoice && $document->creditNotes()->where('status', '!=', 'cancelled')->exists()) {
+                    throw new RuntimeException('Annulation impossible : un avoir existe déjà pour cette facture.');
+                }
+                if ($document instanceof PurchaseInvoice && $document->creditNotes()->where('status', '!=', 'cancelled')->exists()) {
+                    throw new RuntimeException('Annulation impossible : un avoir existe déjà pour cette facture.');
+                }
+                if ($document instanceof SalesInvoice && ($document->payments()->exists() || (float) $document->amount_paid > 0)) {
+                    throw new RuntimeException('Annulation impossible : la facture a déjà reçu un paiement. Créez un avoir et remboursez le règlement.');
+                }
+                if ($document instanceof PurchaseInvoice && ($document->payments()->exists() || (float) $document->amount_paid > 0)) {
+                    throw new RuntimeException('Annulation impossible : la facture a déjà été payée. Créez un avoir et traitez le remboursement.');
+                }
+
+                if ($document->accounting_entry_id) {
+                    $entry = $document->accountingEntry;
+                    if (! $entry || $entry->company_id !== $document->company_id) {
+                        throw new RuntimeException('Écriture comptable de la facture introuvable.');
+                    }
+                    app(JournalEntryReversalService::class)->reverse(
+                        $entry,
+                        $reason ?: 'Annulation du document ' . $document->getKey()
+                    );
+                }
+
                 if ($document instanceof SalesInvoice) {
-                    app(ModuleIntegrationService::class)->reverseSalesInvoice($document);
+                    $integration = app(ModuleIntegrationService::class);
+                    if ($document->credit_note_of_id) {
+                        $integration->reverseSalesCreditNote($document);
+                    } else {
+                        $integration->reverseSalesInvoice($document);
+                    }
                 }
                 if ($document instanceof PurchaseInvoice) {
-                    app(ModuleIntegrationService::class)->reversePurchaseInvoice($document);
+                    $integration = app(ModuleIntegrationService::class);
+                    if ($document->credit_note_of_id) {
+                        $integration->reversePurchaseCreditNote($document);
+                    } else {
+                        $integration->reversePurchaseInvoice($document);
+                    }
                 }
             }
 

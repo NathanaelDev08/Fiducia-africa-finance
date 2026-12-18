@@ -8,9 +8,10 @@ import SummaryCard from '@/Components/SummaryCard';
 import TabBar from '@/Components/TabBar';
 import useModulePermissions from '@/Components/useModulePermissions';
 
-interface Item { id:number; code:string; name:string; category:string|null; unit:string; quantity_on_hand:number; unit_cost:number; value:number; reorder_threshold:number; below_threshold:boolean; is_active:boolean; barcode?:string|null; costing_method?:string; lot_number?:string|null; }
-interface Movement { id:number; item:{code:string;name:string}|null; type:string; quantity:number; reference:string|null; movement_date:string; }
-interface Props { items:Item[]; movements:Movement[]; stats:any; initialTab:string; }
+interface Warehouse { id:number; code:string; name:string; }
+interface Item { id:number; code:string; name:string; category:string|null; unit:string; quantity_on_hand:number; unit_cost:number; value:number; reorder_threshold:number; below_threshold:boolean; is_active:boolean; warehouse_id:number|null; barcode?:string|null; costing_method?:string; lot_number?:string|null; }
+interface Movement { id:number; item:{code:string;name:string}|null; type:string; quantity:number; reference:string|null; movement_date:string; warehouse_id:number|null; lot_number:string|null; }
+interface Props { items:Item[]; movements:Movement[]; stats:any; initialTab:string; warehouses:Warehouse[]; }
 type TabKey = 'items' | 'movements';
 const formatMoney = (v:number) => (v||0).toLocaleString('fr-FR') + ' FCFA';
 const typeLabel: Record<string,string> = { in: 'Entrée', out: 'Sortie', adjustment: 'Ajustement' };
@@ -32,6 +33,7 @@ export default function Index(p:Props){
           <SummaryCard label="Sous le seuil" value={p.stats.below_threshold_count} icon={AlertTriangle} valueClassName="text-amber-700 dark:text-amber-400" />
         </div>
 
+        <WarehouseManager warehouses={p.warehouses}/>
 
         <TabBar
           tabs={[{key:'items',label:'Articles'},{key:'movements',label:'Mouvements'}]}
@@ -41,15 +43,15 @@ export default function Index(p:Props){
         />
 
         <div className="bg-white rounded-b-lg shadow-sm p-6">
-          {tab==='items' && <ItemsTab items={p.items}/>}
-          {tab==='movements' && <MovementsTab movements={p.movements} items={p.items}/>}
+          {tab==='items' && <ItemsTab items={p.items} warehouses={p.warehouses}/>}
+          {tab==='movements' && <MovementsTab movements={p.movements} items={p.items} warehouses={p.warehouses}/>}
         </div>
       </div></div>
     </ErpLayout>
   );
 }
 
-function ItemsTab({items}:{items:Item[]}){
+function ItemsTab({items,warehouses}:{items:Item[];warehouses:Warehouse[]}){
   const {canCreate,canEdit,canDelete}=useModulePermissions('inventory');
   const [modal,setModal] = useState<null|{mode:'create'}|{mode:'edit';item:Item}>(null);
   const [del,setDel] = useState<Item|null>(null);
@@ -72,16 +74,16 @@ function ItemsTab({items}:{items:Item[]}){
           <td className="p-2 text-right">{canEdit&&<button onClick={()=>setModal({mode:'edit',item:i})} aria-label={`Modifier l'article ${i.name}`} className="text-blue-600 hover:underline text-xs mr-3">Modifier</button>}
           {canDelete&&<button onClick={()=>setDel(i)} aria-label={`Supprimer l'article ${i.name}`} className="text-red-600 hover:underline text-xs">Supprimer</button>}</td>
         </tr>))}</tbody></table></div>
-    {modal && <ItemModal mode={modal.mode} item={modal.mode==='edit'?modal.item:undefined} onClose={()=>setModal(null)}/>}
+    {modal && <ItemModal mode={modal.mode} item={modal.mode==='edit'?modal.item:undefined} warehouses={warehouses} onClose={()=>setModal(null)}/>}
     {del && <ConfirmDelete label={del.name} onClose={()=>setDel(null)} onConfirm={()=>router.delete(route('inventory.items.destroy',del.id))}/>}
   </div>);
 }
 
-function ItemModal({mode,item,onClose}:{mode:'create'|'edit';item?:Item;onClose:()=>void}){
+function ItemModal({mode,item,warehouses,onClose}:{mode:'create'|'edit';item?:Item;warehouses:Warehouse[];onClose:()=>void}){
   const [form,setForm] = useState({
     code: item?.code || '', name: item?.name || '', category: item?.category || '',
     unit: item?.unit || 'unité', unit_cost: item?.unit_cost || 0, reorder_threshold: item?.reorder_threshold || 0,
-    barcode: item?.barcode || '', costing_method: item?.costing_method || 'average', lot_number: item?.lot_number || '',
+    barcode: item?.barcode || '', costing_method: item?.costing_method || 'average', lot_number: item?.lot_number || '', warehouse_id: item?.warehouse_id || '',
   });
   const [errors,setErrors] = useState<any>({});
   const submit = (e:React.FormEvent) => {
@@ -108,10 +110,11 @@ function ItemModal({mode,item,onClose}:{mode:'create'|'edit';item?:Item;onClose:
       <Field label="Coût unitaire"><input type="number" min="0" step="0.01" value={form.unit_cost} onChange={e=>set('unit_cost',+e.target.value)} className="w-full rounded-md border-gray-300 text-sm"/></Field>
       <Field label="Seuil de réappro."><input type="number" min="0" step="0.01" value={form.reorder_threshold} onChange={e=>set('reorder_threshold',+e.target.value)} className="w-full rounded-md border-gray-300 text-sm"/></Field>
     </div>
+    <Field label="Entrepôt par défaut"><select value={form.warehouse_id} onChange={e=>set('warehouse_id',e.target.value||null)} className="w-full rounded-md border-gray-300 text-sm"><option value="">Aucun</option>{warehouses.map(warehouse=><option key={warehouse.id} value={warehouse.id}>{warehouse.code} · {warehouse.name}</option>)}</select></Field>
     <ModalFooter onClose={onClose}/></form></ModalShell>);
 }
 
-function MovementsTab({movements,items}:{movements:Movement[];items:Item[]}){
+function MovementsTab({movements,items,warehouses}:{movements:Movement[];items:Item[];warehouses:Warehouse[]}){
   const {canCreate}=useModulePermissions('inventory');
   const [modal,setModal] = useState(false);
   const [view,setView] = useState<ViewMode>('list');
@@ -164,15 +167,15 @@ function MovementsTab({movements,items}:{movements:Movement[];items:Item[]}){
       )}
     />
     )}
-    {modal && <MovementModal items={items} onClose={()=>setModal(false)}/>}
+    {modal && <MovementModal items={items} warehouses={warehouses} onClose={()=>setModal(false)}/>}
   </div>);
 }
 
-function MovementModal({items,onClose}:{items:Item[];onClose:()=>void}){
+function MovementModal({items,warehouses,onClose}:{items:Item[];warehouses:Warehouse[];onClose:()=>void}){
   const [form,setForm] = useState({
     stock_item_id: items[0]?.id || '', type: 'in', quantity: 0,
     reference: '', note: '', movement_date: new Date().toISOString().slice(0,10),
-    lot_number: '', serial_number: '',
+    lot_number: '', serial_number: '', warehouse_id: '', unit_cost: 0,
   });
   const [errors,setErrors] = useState<any>({});
   const submit = (e:React.FormEvent) => {
@@ -197,12 +200,38 @@ function MovementModal({items,onClose}:{items:Item[];onClose:()=>void}){
       <Field label="Quantité *" error={errors.quantity}><input type="number" min="0.01" step="0.01" value={form.quantity} onChange={e=>set('quantity',+e.target.value)} className="w-full rounded-md border-gray-300 text-sm" required/></Field>
     </div>
     <Field label="Date *" error={errors.movement_date}><input type="date" value={form.movement_date} onChange={e=>set('movement_date',e.target.value)} className="w-full rounded-md border-gray-300 text-sm" required/></Field>
+    <div className="grid grid-cols-2 gap-3">
+      <Field label="Entrepôt"><select value={form.warehouse_id} onChange={e=>set('warehouse_id',e.target.value)} className="w-full rounded-md border-gray-300 text-sm"><option value="">Par défaut de l’article</option>{warehouses.map(warehouse=><option key={warehouse.id} value={warehouse.id}>{warehouse.code} · {warehouse.name}</option>)}</select></Field>
+      <Field label="Coût unitaire"><input type="number" min="0" step="0.01" value={form.unit_cost} onChange={e=>set('unit_cost',+e.target.value)} className="w-full rounded-md border-gray-300 text-sm"/></Field>
+    </div>
     <Field label="Référence"><input value={form.reference} onChange={e=>set('reference',e.target.value)} placeholder="ex. BL-2026-014" className="w-full rounded-md border-gray-300 text-sm"/></Field>
     <div className="grid grid-cols-2 gap-3">
       <Field label="Lot"><input value={form.lot_number} onChange={e=>set('lot_number',e.target.value)} className="w-full rounded-md border-gray-300 text-sm"/></Field>
       <Field label="N° de série"><input value={form.serial_number} onChange={e=>set('serial_number',e.target.value)} className="w-full rounded-md border-gray-300 text-sm"/></Field>
     </div>
     <ModalFooter onClose={onClose}/></form></ModalShell>);
+}
+
+function WarehouseManager({warehouses}:{warehouses:Warehouse[]}){
+  const {canCreate}=useModulePermissions('inventory');
+  const [creating,setCreating]=useState(false);
+  const [code,setCode]=useState('');
+  const [name,setName]=useState('');
+  const [errors,setErrors]=useState<Record<string,string>>({});
+  const submit=(event:React.FormEvent)=>{event.preventDefault();router.post(route('inventory.warehouses.store'),{code,name},{onError:setErrors,onSuccess:()=>{setCreating(false);setCode('');setName('');setErrors({});}});};
+
+  return <section className="mb-5 flex flex-wrap items-center justify-between gap-3 rounded-lg border border-slate-200 bg-white p-4">
+    <div>
+      <h2 className="text-sm font-semibold text-slate-800">Entrepôts ({warehouses.length})</h2>
+      <p className="mt-1 text-xs text-slate-500">{warehouses.length ? warehouses.map(warehouse=>`${warehouse.code} · ${warehouse.name}`).join('  |  ') : 'Créez un entrepôt pour ventiler les stocks.'}</p>
+    </div>
+    {canCreate&&<button type="button" onClick={()=>setCreating(!creating)} className="rounded-md border border-indigo-200 px-3 py-2 text-sm font-medium text-indigo-700 hover:bg-indigo-50">{creating?'Fermer':'+ Entrepôt'}</button>}
+    {creating&&<form onSubmit={submit} className="grid w-full gap-2 sm:grid-cols-[1fr_2fr_auto]">
+      <label className="text-xs text-slate-600">Code<input value={code} onChange={event=>setCode(event.target.value)} className="mt-1 w-full rounded-md border-gray-300 text-sm" required/>{errors.code&&<span className="text-red-600">{errors.code}</span>}</label>
+      <label className="text-xs text-slate-600">Nom<input value={name} onChange={event=>setName(event.target.value)} className="mt-1 w-full rounded-md border-gray-300 text-sm" required/>{errors.name&&<span className="text-red-600">{errors.name}</span>}</label>
+      <button type="submit" className="self-end rounded-md bg-indigo-600 px-4 py-2 text-sm text-white">Créer</button>
+    </form>}
+  </section>;
 }
 
 function ModalShell({title,children,onClose}:{title:string;children:React.ReactNode;onClose:()=>void}){

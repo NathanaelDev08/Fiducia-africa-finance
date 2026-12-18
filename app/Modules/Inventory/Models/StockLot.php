@@ -10,11 +10,13 @@ class StockLot extends Model
 {
     protected $fillable = [
         'company_id', 'stock_item_id', 'warehouse_id',
-        'lot_number', 'expiry_date', 'quantity',
+        'lot_number', 'expiry_date', 'quantity', 'unit_cost', 'received_at',
     ];
 
     protected $casts = [
+        'unit_cost' => 'decimal:2',
         'expiry_date' => 'date',
+        'received_at' => 'date',
         'quantity' => 'decimal:3',
     ];
 

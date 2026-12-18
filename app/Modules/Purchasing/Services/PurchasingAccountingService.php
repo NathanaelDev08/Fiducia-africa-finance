@@ -2,6 +2,7 @@
 namespace App\Modules\Purchasing\Services;
 
 use App\Modules\Accounting\Models\Account;
+use App\Modules\Accounting\Models\ChartAccount;
 use App\Modules\Accounting\Models\Journal;
 use App\Modules\Accounting\Models\JournalEntry;
 use App\Modules\Accounting\Models\JournalItem;
@@ -28,6 +29,16 @@ class PurchasingAccountingService
             if ($invoice->status === 'cancelled') {
                 throw new \Exception('Une facture annulée ne peut pas être comptabilisée.');
             }
+            $isCreditNote = ! is_null($invoice->credit_note_of_id);
+            if ($isCreditNote) {
+                $original = PurchaseInvoice::query()->lockForUpdate()->findOrFail($invoice->credit_note_of_id);
+                if ($original->company_id !== $invoice->company_id || ! $original->accounting_entry_id || $original->status === 'cancelled') {
+                    throw new \Exception('L’avoir doit être lié à une facture fournisseur comptabilisée et non annulée.');
+                }
+                if ($original->creditNotes()->where('id', '!=', $invoice->id)->where('status', '!=', 'cancelled')->exists()) {
+                    throw new \Exception('Un avoir actif existe déjà pour cette facture.');
+                }
+            }
 
             $company = $invoice->company;
 
@@ -43,8 +54,24 @@ class PurchasingAccountingService
         $vatAccount = Account::where('company_id', $company->id)->where('number', 'like', '445%')->first();
 
         $supplierAccountNumber = $invoice->supplier->account_number ?: '401' . str_pad($invoice->supplier_id, 5, '0', STR_PAD_LEFT);
+        $chart = ChartAccount::query()
+            ->where('company_id', $company->id)
+            ->orderByDesc('is_default')
+            ->first();
+        if (! $chart) {
+            $chart = ChartAccount::firstOrCreate(
+                ['company_id' => $company->id, 'slug' => 'syscohada'],
+                [
+                    'name' => 'Plan SYSCOHADA révisé',
+                    'standard' => 'SYSCOHADA',
+                    'version' => '2024',
+                    'is_default' => true,
+                    'is_active' => true,
+                ]
+            );
+        }
         $supplierAccount = Account::firstOrCreate(
-            ['company_id' => $company->id, 'number' => $supplierAccountNumber],
+            ['company_id' => $company->id, 'chart_account_id' => $chart->id, 'number' => $supplierAccountNumber],
             ['name' => 'Fournisseur ' . $invoice->supplier->name, 'class_number' => 4, 'type' => 'supplier']
         );
 
@@ -67,8 +94,8 @@ class PurchasingAccountingService
                 JournalItem::create([
                     'journal_entry_id' => $entry->id,
                     'account_id' => $account->id,
-                    'debit' => $item->total_ht,
-                    'credit' => 0,
+                    'debit' => $isCreditNote ? 0 : $item->total_ht,
+                    'credit' => $isCreditNote ? $item->total_ht : 0,
                     'description' => $item->description,
                 ]);
             }
@@ -79,8 +106,8 @@ class PurchasingAccountingService
             JournalItem::create([
                 'journal_entry_id' => $entry->id,
                 'account_id' => $vatAccount->id,
-                'debit' => $invoice->total_tax,
-                'credit' => 0,
+                'debit' => $isCreditNote ? 0 : $invoice->total_tax,
+                'credit' => $isCreditNote ? $invoice->total_tax : 0,
                 'description' => 'TVA déductible',
             ]);
         }
@@ -89,13 +116,17 @@ class PurchasingAccountingService
         JournalItem::create([
             'journal_entry_id' => $entry->id,
             'account_id' => $supplierAccount->id,
-            'debit' => 0,
-            'credit' => $invoice->total_ttc,
+            'debit' => $isCreditNote ? $invoice->total_ttc : 0,
+            'credit' => $isCreditNote ? 0 : $invoice->total_ttc,
             'description' => $invoice->supplier->name,
         ]);
 
             $entry->validateAndPost();
-            app(ModuleIntegrationService::class)->receivePurchaseInvoice($invoice);
+            if ($isCreditNote) {
+                app(ModuleIntegrationService::class)->issuePurchaseCreditNote($invoice);
+            } else {
+                app(ModuleIntegrationService::class)->receivePurchaseInvoice($invoice);
+            }
             $invoice->update([
                 'accounting_entry_id' => $entry->id,
                 'status' => 'validated',
@@ -122,9 +153,10 @@ class PurchasingAccountingService
 
             $company = $payment->company;
 
+        $isCash = $payment->payment_method === 'cash';
         $journal = Journal::firstOrCreate(
-            ['company_id' => $company->id, 'code' => 'BQ'],
-            ['name' => 'Banque', 'type' => 'bank']
+            ['company_id' => $company->id, 'code' => $isCash ? 'CAI' : 'BQ'],
+            ['name' => $isCash ? 'Caisse' : 'Banque', 'type' => $isCash ? 'cash' : 'bank']
         );
 
         $supplierAccountNumber = $payment->supplier->account_number ?: '401' . str_pad($payment->supplier_id, 5, '0', STR_PAD_LEFT);
@@ -133,11 +165,18 @@ class PurchasingAccountingService
             ['name' => 'Fournisseur ' . $payment->supplier->name, 'class_number' => 4, 'type' => 'supplier']
         );
 
-        $bankAccount = Account::where('company_id', $company->id)->where('number', 'like', '521%')->first()
-            ?? Account::where('company_id', $company->id)->where('type', 'bank')->first();
+        $settlementAccount = $isCash
+            ? Account::where('company_id', $company->id)
+                ->where(fn ($query) => $query->where('is_cash_account', true)->orWhere('number', 'like', '57%'))
+                ->orderByDesc('is_cash_account')
+                ->first()
+            : Account::where('company_id', $company->id)->where('number', 'like', '521%')->first()
+                ?? Account::where('company_id', $company->id)->where('type', 'bank')->first();
 
-        if (!$bankAccount) {
-            throw new \Exception('Aucun compte bancaire (521) configuré.');
+        if (! $settlementAccount) {
+            throw new \Exception($isCash
+                ? 'Aucun compte de caisse (57) configuré.'
+                : 'Aucun compte bancaire (521) configuré.');
         }
 
         $entry = JournalEntry::create([
@@ -161,7 +200,7 @@ class PurchasingAccountingService
 
         JournalItem::create([
             'journal_entry_id' => $entry->id,
-            'account_id' => $bankAccount->id,
+            'account_id' => $settlementAccount->id,
             'debit' => 0,
             'credit' => $payment->amount,
             'description' => 'Paiement ' . $payment->reference,

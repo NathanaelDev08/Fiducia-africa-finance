@@ -11,7 +11,7 @@ class JournalEntry extends Model
 {
     protected $fillable = [
         'company_id', 'journal_id', 'entry_date', 'reference', 'description',
-        'status', 'source_type', 'source_id', 'total_debit', 'total_credit',
+        'status', 'source_type', 'source_id', 'total_debit', 'total_credit', 'reversal_of_id',
     ];
 
     protected $casts = [
@@ -23,6 +23,8 @@ class JournalEntry extends Model
     public function company(): BelongsTo { return $this->belongsTo(Company::class); }
     public function journal(): BelongsTo { return $this->belongsTo(Journal::class); }
     public function items(): HasMany { return $this->hasMany(JournalItem::class); }
+    public function reversalOf(): BelongsTo { return $this->belongsTo(self::class, 'reversal_of_id'); }
+    public function reversal(): HasMany { return $this->hasMany(self::class, 'reversal_of_id'); }
 
     /**
      * Vérifie que l'écriture est équilibrée et la publie

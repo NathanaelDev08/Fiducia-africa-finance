@@ -303,6 +303,7 @@ Route::middleware(['auth'])->prefix('stock')->name('inventory.')->group(function
     Route::put('/items/{item}', [InventoryController::class, 'updateItem'])->name('items.update');
     Route::delete('/items/{item}', [InventoryController::class, 'destroyItem'])->name('items.destroy');
     Route::post('/movements', [InventoryController::class, 'storeMovement'])->name('movements.store');
+    Route::post('/warehouses', [InventoryController::class, 'storeWarehouse'])->name('warehouses.store');
 });
 
 // ===== Module Trésorerie =====

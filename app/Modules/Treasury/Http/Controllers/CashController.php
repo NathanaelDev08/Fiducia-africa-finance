@@ -7,7 +7,7 @@ use App\Models\Company;
 use App\Modules\Treasury\Models\CashRegister;
 use App\Modules\Treasury\Models\CashTransaction;
 use Illuminate\Http\Request;
-use Illuminate\Support\Facades\Log;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 use Illuminate\Validation\Rule;
 use Inertia\Inertia;
@@ -72,6 +72,7 @@ class CashController extends Controller
 
     public function storeRegister(Request $request)
     {
+        $this->authorizeModulePermission($request, 'can_create');
         $data = $request->validate([
             'period_start' => 'required|date',
             'period_end' => 'required|date|after_or_equal:period_start',
@@ -94,8 +95,15 @@ class CashController extends Controller
     public function destroyRegister(Request $request, CashRegister $register)
     {
         if ($register->company_id !== $this->company($request)->id) abort(403);
-        $register->transactions()->delete();
-        $register->delete();
+        $this->authorizeModulePermission($request, 'can_delete');
+        $closed = DB::transaction(function () use ($register): bool {
+            $lockedRegister = CashRegister::query()->lockForUpdate()->findOrFail($register->id);
+            if ($lockedRegister->status === 'closed') return true;
+            $lockedRegister->transactions()->delete();
+            $lockedRegister->delete();
+            return false;
+        });
+        if ($closed) return back()->with('error', 'Une session clôturée ne peut pas être supprimée.');
 
         return back()->with('success', 'Session de caisse supprimée.');
     }
@@ -103,28 +111,37 @@ class CashController extends Controller
     public function closeRegister(Request $request, CashRegister $register)
     {
         if ($register->company_id !== $this->company($request)->id) abort(403);
-        if ($register->status === 'closed') {
-            return back()->with('error', 'Cette session est déjà clôturée.');
-        }
-
+        $this->authorizeModulePermission($request, 'can_edit');
         $data = $request->validate([
             'closing_balance' => ['required', 'numeric'],
         ]);
 
-        $transactionsIn = (float) $register->transactions()->where('type', 'in')->sum('amount');
-        $transactionsOut = (float) $register->transactions()->where('type', 'out')->sum('amount');
-        $expected = (float) $register->opening_balance + $transactionsIn - $transactionsOut;
-        $closing = (float) $data['closing_balance'];
-        $difference = round($closing - $expected, 2);
+        $difference = DB::transaction(function () use ($register, $data, $request): float {
+            $lockedRegister = CashRegister::query()->where('company_id', $register->company_id)
+                ->lockForUpdate()->findOrFail($register->id);
+            if ($lockedRegister->status === 'closed') {
+                throw \Illuminate\Validation\ValidationException::withMessages([
+                    'closing_balance' => 'Cette session est déjà clôturée.',
+                ]);
+            }
 
-        $register->update([
-            'closing_balance' => $closing,
-            'expected_closing_balance' => $expected,
-            'reconciliation_difference' => $difference,
-            'closed_at' => $difference == 0.0 ? now() : null,
-            'closed_by' => $difference == 0.0 ? $request->user()->id : null,
-            'status' => $difference == 0.0 ? 'closed' : 'reconciliation_error',
-        ]);
+            $transactionsIn = (float) $lockedRegister->transactions()->where('type', 'in')->sum('amount');
+            $transactionsOut = (float) $lockedRegister->transactions()->where('type', 'out')->sum('amount');
+            $expected = (float) $lockedRegister->opening_balance + $transactionsIn - $transactionsOut;
+            $closing = (float) $data['closing_balance'];
+            $difference = round($closing - $expected, 2);
+
+            $lockedRegister->update([
+                'closing_balance' => $closing,
+                'expected_closing_balance' => $expected,
+                'reconciliation_difference' => $difference,
+                'closed_at' => $difference == 0.0 ? now() : null,
+                'closed_by' => $difference == 0.0 ? $request->user()->id : null,
+                'status' => $difference == 0.0 ? 'closed' : 'reconciliation_error',
+            ]);
+
+            return $difference;
+        });
 
         if ($difference != 0.0) {
             return back()->withErrors([
@@ -137,6 +154,7 @@ class CashController extends Controller
 
     public function storeTransaction(Request $request)
     {
+        $this->authorizeModulePermission($request, 'can_create');
         $company = $this->company($request);
         $data = $request->validate([
             'cash_register_id' => ['required', \Illuminate\Validation\Rule::exists('cash_registers', 'id')->where('company_id', $company->id)],
@@ -147,15 +165,30 @@ class CashController extends Controller
             'amount' => 'required|numeric|min:0.01',
         ]);
 
-        CashTransaction::create([
-            'cash_register_id' => $data['cash_register_id'],
-            'transaction_date' => $data['transaction_date'],
-            'reference' => $data['reference'] ?? null,
-            'description' => $data['description'] ?? null,
-            'type' => $data['type'],
-            'amount' => $data['amount'],
-            'status' => 'recorded',
-        ]);
+        $register = CashRegister::query()->where('company_id', $company->id)->findOrFail($data['cash_register_id']);
+        if ($register->status === 'closed') return back()->with('error', 'Impossible d’ajouter une transaction à une session clôturée.');
+        if ($data['transaction_date'] < $register->period_start->toDateString()
+            || $data['transaction_date'] > $register->period_end->toDateString()) {
+            return back()->withErrors(['transaction_date' => 'La date doit appartenir à la période de caisse.']);
+        }
+
+        DB::transaction(function () use ($register, $data): void {
+            $lockedRegister = CashRegister::query()->lockForUpdate()->findOrFail($register->id);
+            if ($lockedRegister->status === 'closed') {
+                throw \Illuminate\Validation\ValidationException::withMessages([
+                    'cash_register_id' => 'Impossible d’ajouter une transaction à une session clôturée.',
+                ]);
+            }
+            CashTransaction::create([
+                'cash_register_id' => $lockedRegister->id,
+                'transaction_date' => $data['transaction_date'],
+                'reference' => $data['reference'] ?? null,
+                'description' => $data['description'] ?? null,
+                'type' => $data['type'],
+                'amount' => $data['amount'],
+                'status' => 'recorded',
+            ]);
+        });
 
         return back()->with('success', 'Transaction de caisse enregistrée.');
     }
@@ -163,13 +196,24 @@ class CashController extends Controller
     public function destroyTransaction(Request $request, CashTransaction $transaction)
     {
         if ($transaction->register->company_id !== $this->company($request)->id) abort(403);
-        $transaction->delete();
+        $this->authorizeModulePermission($request, 'can_delete');
+        if ($transaction->register->status === 'closed') return back()->with('error', 'Une transaction de session clôturée ne peut pas être supprimée.');
+        DB::transaction(function () use ($transaction): void {
+            $register = CashRegister::query()->lockForUpdate()->findOrFail($transaction->cash_register_id);
+            if ($register->status === 'closed') {
+                throw \Illuminate\Validation\ValidationException::withMessages([
+                    'transaction' => 'Une transaction de session clôturée ne peut pas être supprimée.',
+                ]);
+            }
+            $transaction->delete();
+        });
 
         return back()->with('success', 'Transaction supprimée.');
     }
 
     public function importTransactions(Request $request)
     {
+        $this->authorizeModulePermission($request, 'can_create');
         $company = $this->company($request);
         $request->validate([
             'register_id' => ['required', Rule::exists('cash_registers', 'id')->where('company_id', $company->id)],
@@ -178,27 +222,34 @@ class CashController extends Controller
 
         $register = CashRegister::where('company_id', $company->id)
             ->findOrFail($request->input('register_id'));
+        if ($register->status === 'closed') {
+            return back()->with('error', 'Impossible d’importer des transactions dans une session clôturée.');
+        }
 
         $file = $request->file('file');
         $extension = strtolower($file->getClientOriginalExtension());
-        $created = 0;
-        $errors = 0;
+        $result = DB::transaction(function () use ($register, $file, $extension): array {
+            $lockedRegister = CashRegister::query()->lockForUpdate()->findOrFail($register->id);
+            if ($lockedRegister->status === 'closed') {
+                return ['closed' => true, 'created' => 0, 'errors' => 0];
+            }
+            $created = 0;
+            $errors = 0;
 
-        if ($extension === 'json') {
-            $content = json_decode(file_get_contents($file->getRealPath()), true);
-            if (!is_array($content)) {
-                return back()->with('error', 'Le fichier JSON est invalide.');
-            }
-            foreach ($content as $row) {
-                if (!is_array($row) || !$this->createCashTransaction($register, $row)) {
-                    $errors++;
-                    continue;
+            if ($extension === 'json') {
+                $content = json_decode(file_get_contents($file->getRealPath()), true);
+                if (!is_array($content)) {
+                    return ['invalid_json' => true, 'created' => 0, 'errors' => 0];
                 }
-                $created++;
-            }
-        } else {
-            if (($handle = fopen($file->getRealPath(), 'r')) !== false) {
-                $header = fgetcsv($handle);
+                foreach ($content as $row) {
+                    if (!is_array($row) || !$this->createCashTransaction($lockedRegister, $row)) {
+                        $errors++;
+                        continue;
+                    }
+                    $created++;
+                }
+            } elseif (($handle = fopen($file->getRealPath(), 'r')) !== false) {
+                fgetcsv($handle);
                 while (($row = fgetcsv($handle)) !== false) {
                     if (!$row) { $errors++; continue; }
                     $payload = [
@@ -208,7 +259,7 @@ class CashController extends Controller
                         'type' => $row[3] ?? null,
                         'amount' => $row[4] ?? null,
                     ];
-                    if (!$this->createCashTransaction($register, $payload)) {
+                    if (!$this->createCashTransaction($lockedRegister, $payload)) {
                         $errors++;
                         continue;
                     }
@@ -216,9 +267,14 @@ class CashController extends Controller
                 }
                 fclose($handle);
             }
-        }
 
-        return back()->with('success', "$created transaction(s) importée(s), $errors erreur(s).");
+            return ['created' => $created, 'errors' => $errors];
+        });
+
+        if (($result['closed'] ?? false) === true) return back()->with('error', 'Impossible d’importer des transactions dans une session clôturée.');
+        if (($result['invalid_json'] ?? false) === true) return back()->with('error', 'Le fichier JSON est invalide.');
+
+        return back()->with('success', "{$result['created']} transaction(s) importée(s), {$result['errors']} erreur(s).");
     }
 
     public function exportTransactions(Request $request, string $format)
@@ -279,6 +335,9 @@ class CashController extends Controller
 
     protected function createCashTransaction(CashRegister $register, array $row): bool
     {
+        if ($register->status === 'closed') {
+            return false;
+        }
         $date = trim((string) ($row['transaction_date'] ?? ''));
         $type = Str::lower(trim((string) ($row['type'] ?? '')));
         $amount = isset($row['amount']) ? (float) $row['amount'] : 0;
@@ -305,6 +364,10 @@ class CashController extends Controller
         }
 
         $transactionDate = date('Y-m-d', $timestamp);
+        if ($transactionDate < $register->period_start->toDateString()
+            || $transactionDate > $register->period_end->toDateString()) {
+            return false;
+        }
 
         CashTransaction::create([
             'cash_register_id' => $register->id,
@@ -349,5 +412,10 @@ class CashController extends Controller
         }
 
         return $value;
+    }
+
+    private function authorizeModulePermission(Request $request, string $permission): void
+    {
+        abort_unless($request->user()->hasModulePermission('cash', $permission), 403);
     }
 }

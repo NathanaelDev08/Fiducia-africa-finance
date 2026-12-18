@@ -10,6 +10,7 @@ use App\Modules\Purchasing\Services\PurchasingAccountingService;
 use App\Support\CustomFieldService;
 use App\Support\DocumentWorkflowService;
 use App\Modules\Inventory\Models\StockItem;
+use App\Modules\Inventory\Models\Warehouse;
 use Illuminate\Http\Request;
 use Illuminate\Validation\Rule;
 use Inertia\Inertia;
@@ -46,14 +47,15 @@ class PurchasingController extends Controller
         $orders = PurchaseOrder::where('company_id', $company->id)->with('supplier')->orderByDesc('order_date')->get()
             ->map(fn ($o) => ['id'=>$o->id,'reference'=>$o->reference,'supplier'=>['id'=>$o->supplier->id,'name'=>$o->supplier->name],'order_date'=>$o->order_date->toDateString(),'expected_date'=>$o->expected_date?->toDateString(),'status'=>$o->status,'total_ttc'=>(float)$o->total_ttc]);
 
-        $invoices = PurchaseInvoice::where('company_id', $company->id)->with('supplier')->orderByDesc('invoice_date')->get()
-            ->map(fn ($i) => ['id'=>$i->id,'reference'=>$i->reference,'supplier_invoice_number'=>$i->supplier_invoice_number,'supplier'=>['id'=>$i->supplier->id,'name'=>$i->supplier->name],'invoice_date'=>$i->invoice_date->toDateString(),'due_date'=>$i->due_date?->toDateString(),'status'=>$i->status,'approval_status'=>$i->approval_status,'total_ttc'=>(float)$i->total_ttc,'amount_paid'=>(float)$i->amount_paid,'remaining'=>(float)$i->total_ttc-(float)$i->amount_paid,'is_posted'=>!is_null($i->accounting_entry_id),'accounting_entry_id'=>$canViewAccounting ? $i->accounting_entry_id : null]);
+        $invoices = PurchaseInvoice::where('company_id', $company->id)->with('supplier')->withCount(['creditNotes as active_credit_notes_count' => fn ($query) => $query->where('status', '!=', 'cancelled')])->orderByDesc('invoice_date')->get()
+            ->map(fn ($i) => ['id'=>$i->id,'reference'=>$i->reference,'supplier_invoice_number'=>$i->supplier_invoice_number,'supplier'=>['id'=>$i->supplier->id,'name'=>$i->supplier->name],'invoice_date'=>$i->invoice_date->toDateString(),'due_date'=>$i->due_date?->toDateString(),'status'=>$i->status,'approval_status'=>$i->approval_status,'credit_note_of_id'=>$i->credit_note_of_id,'has_credit_note'=>$i->active_credit_notes_count > 0,'total_ttc'=>(float)$i->total_ttc,'amount_paid'=>(float)$i->amount_paid,'remaining'=>(float)$i->total_ttc-(float)$i->amount_paid,'is_posted'=>!is_null($i->accounting_entry_id),'accounting_entry_id'=>$canViewAccounting ? $i->accounting_entry_id : null]);
 
         $payments = SupplierPayment::where('company_id', $company->id)->with(['supplier','purchaseInvoice'])->orderByDesc('payment_date')->get()
             ->map(fn ($p) => ['id'=>$p->id,'reference'=>$p->reference,'supplier'=>['id'=>$p->supplier->id,'name'=>$p->supplier->name],'invoice_id'=>$p->purchase_invoice_id,'invoice_reference'=>$p->purchaseInvoice->reference ?? '—','payment_date'=>$p->payment_date->toDateString(),'payment_method'=>$p->payment_method,'amount'=>(float)$p->amount,'is_posted'=>!is_null($p->accounting_entry_id),'accounting_entry_id'=>$canViewAccounting ? $p->accounting_entry_id : null]);
 
         $expenseAccounts = Account::where('company_id', $company->id)->whereIn('class_number', [6])->where('is_active', true)->orderBy('number')->get(['id','number','name']);
         $stockItems = StockItem::where('company_id', $company->id)->where('is_active', true)->orderBy('name')->get(['id','code','name','unit','quantity_on_hand','barcode']);
+        $warehouses = Warehouse::where('company_id', $company->id)->where('is_active', true)->orderBy('name')->get(['id','code','name']);
 
         $stats = [
             'suppliers_count' => $suppliers->count(),
@@ -69,6 +71,7 @@ class PurchasingController extends Controller
             'payments' => $payments,
             'expenseAccounts' => $expenseAccounts,
             'stockItems' => $stockItems,
+            'warehouses' => $warehouses,
             'stats' => $stats,
             'customFieldDefinitions' => app(CustomFieldService::class)->definitions($company->id, 'supplier'),
             'canViewAccounting' => $canViewAccounting,
@@ -182,6 +185,8 @@ class PurchasingController extends Controller
             'items.*.description' => 'required|string',
             'items.*.account_id' => ['nullable', Rule::exists('accounts', 'id')->where('company_id', $company->id)],
             'items.*.stock_item_id' => ['nullable', Rule::exists('stock_items', 'id')->where('company_id', $company->id)],
+            'items.*.warehouse_id' => ['nullable', Rule::exists('warehouses', 'id')->where('company_id', $company->id)],
+            'items.*.lot_number' => 'nullable|string|max:100',
             'items.*.quantity' => 'required|numeric|min:0.01',
             'items.*.unit_price' => 'required|numeric|min:0',
             'items.*.tax_rate' => 'required|numeric|min:0',
@@ -211,6 +216,8 @@ class PurchasingController extends Controller
                 'purchase_invoice_id' => $invoice->id,
                 'account_id' => $it['account_id'] ?? null,
                 'stock_item_id' => $it['stock_item_id'] ?? null,
+                'warehouse_id' => $it['warehouse_id'] ?? null,
+                'lot_number' => $it['lot_number'] ?? null,
                 'description' => $it['description'],
                 'quantity' => $it['quantity'],
                 'unit_price' => $it['unit_price'],
@@ -241,6 +248,17 @@ class PurchasingController extends Controller
         if ($invoice->credit_note_of_id) return back()->with('error', 'Cet avoir est déjà lié à une facture.');
 
         return \DB::transaction(function () use ($invoice): \Illuminate\Http\RedirectResponse {
+            $invoice = PurchaseInvoice::query()->lockForUpdate()->findOrFail($invoice->id);
+            if ($invoice->status === 'cancelled' || ! $invoice->accounting_entry_id) {
+                return back()->with('error', 'Un avoir ne peut être créé que pour une facture comptabilisée et non annulée.');
+            }
+            if ($invoice->payments()->exists() || (float) $invoice->amount_paid > 0) {
+                return back()->with('error', 'Cette facture a déjà été payée. Traitez d’abord le remboursement du règlement.');
+            }
+            if ($invoice->creditNotes()->where('status', '!=', 'cancelled')->exists()) {
+                return back()->with('error', 'Un avoir intégral existe déjà pour cette facture.');
+            }
+
             $invoice->load('items');
             $credit = PurchaseInvoice::create([
                 'company_id' => $invoice->company_id,
@@ -260,6 +278,8 @@ class PurchasingController extends Controller
                     'purchase_invoice_id' => $credit->id,
                     'account_id' => $item->account_id,
                     'stock_item_id' => $item->stock_item_id,
+                    'warehouse_id' => $item->warehouse_id,
+                    'lot_number' => $item->lot_number,
                     'description' => $item->description,
                     'quantity' => $item->quantity,
                     'unit_price' => $item->unit_price,

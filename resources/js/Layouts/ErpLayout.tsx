@@ -7,8 +7,9 @@ import { PageProps } from '@/types';
 import {
     LayoutDashboard, BookOpen, Users, Wallet, Landmark, BarChart3, User, Building2,
     LogOut, Menu, X, ChevronDown, ShoppingCart, ShoppingBag, Package, Boxes, Banknote,
-    Bell, Search, Check, Settings, FileText, MessageSquare, Grid3X3, ArrowLeft
+    Bell, Search, Check, Settings, FileText, MessageSquare, Grid3X3, ArrowLeft, Star
 } from 'lucide-react';
+import type { LucideIcon } from 'lucide-react';
 
 interface Company { id: number; name: string; role: string; }
 type ErpPageProps = PageProps & {
@@ -25,6 +26,9 @@ export default function ErpLayout({ children }: PropsWithChildren) {
     const [showingNavigationDropdown, setShowingNavigationDropdown] = useState(false);
     const [companies, setCompanies] = useState<Company[]>([]);
     const [notifCount, setNotifCount] = useState(0);
+    const [favoriteCodes, setFavoriteCodes] = useState<string[]>([]);
+    const [favoriteStorageWarning, setFavoriteStorageWarning] = useState(false);
+    const favoriteStorageKey = `fiducia-launcher:${auth.user.id}:${currentCompany?.id ?? 'none'}:favorites`;
     const avatar = (auth.user as any).avatar_url as string | undefined;
     const goBack = () => {
         if (window.history.length > 1) {
@@ -57,21 +61,64 @@ export default function ErpLayout({ children }: PropsWithChildren) {
         return () => window.removeEventListener('keydown', handleEscape);
     }, [showingNavigationDropdown]);
 
-    const menuItems = [
+    useEffect(() => {
+        try {
+            const stored = window.localStorage.getItem(favoriteStorageKey);
+            const parsed: unknown = stored ? JSON.parse(stored) : [];
+            setFavoriteCodes(Array.isArray(parsed) ? parsed.filter((code): code is string => typeof code === 'string') : []);
+            setFavoriteStorageWarning(false);
+        } catch (error) {
+            if (error instanceof DOMException || error instanceof SyntaxError) {
+                setFavoriteStorageWarning(true);
+                return;
+            }
+            throw error;
+        }
+    }, [favoriteStorageKey]);
+
+    const toggleFavorite = (code: string) => {
+        const next = favoriteCodes.includes(code)
+            ? favoriteCodes.filter((favorite) => favorite !== code)
+            : [...favoriteCodes, code];
+        setFavoriteCodes(next);
+        try {
+            window.localStorage.setItem(favoriteStorageKey, JSON.stringify(next));
+            setFavoriteStorageWarning(false);
+        } catch (error) {
+            if (error instanceof DOMException) {
+                setFavoriteStorageWarning(true);
+                return;
+            }
+            throw error;
+        }
+    };
+
+    const changeDisplayMode = () => {
+        const homeView = isGridWorkspace ? 'dashboard' : 'launcher';
+        router.patch(route('dashboard.preferences'), { home_view: homeView }, {
+            preserveScroll: true,
+            onSuccess: () => router.visit(homeView === 'launcher'
+                ? route('applications.index')
+                : route('dashboard', { view: 'dashboard' })),
+        });
+    };
+
+    const menuItems: Array<{ name: string; href: string; icon: LucideIcon; code?: string }> = [
         { name: 'Applications', href: route('applications.index'), icon: Grid3X3 },
-        { name: 'Tableau de bord', href: route('dashboard', { view: 'dashboard' }), icon: LayoutDashboard },
-        { name: 'Comptabilité', href: route('accounting.index'), icon: BookOpen },
-        { name: 'Ressources Humaines', href: route('hr.index'), icon: Users },
-        { name: 'Paie', href: route('payroll.index'), icon: Wallet },
-        { name: 'Fiscalité', href: route('tax.index'), icon: Landmark },
-        { name: 'Rapports', href: route('reporting.index'), icon: BarChart3 },
-        { name: 'Achats', href: route('purchasing.index'), icon: ShoppingCart },
-        { name: 'Ventes', href: route('sales.index'), icon: ShoppingBag },
-        { name: 'Stock & Inventaire', href: route('inventory.index'), icon: Boxes },
-        { name: 'Immobilisations', href: route('assets.index'), icon: Package },
-        { name: 'Trésorerie', href: route('treasury.index'), icon: Banknote },
-        { name: 'Documents', href: route('documents.index'), icon: FileText },
-        { name: 'Paramétrage', href: route('settings.index'), icon: Settings },
+        { name: 'Tableau de bord', href: route('dashboard', { view: 'dashboard' }), icon: LayoutDashboard, code: 'dashboard' },
+        { name: 'Comptabilité', href: route('accounting.index'), icon: BookOpen, code: 'accounting' },
+        { name: 'Ressources Humaines', href: route('hr.index'), icon: Users, code: 'hr' },
+        { name: 'Paie', href: route('payroll.index'), icon: Wallet, code: 'payroll' },
+        { name: 'Fiscalité', href: route('tax.index'), icon: Landmark, code: 'tax' },
+        { name: 'Rapports', href: route('reporting.index'), icon: BarChart3, code: 'reports' },
+        { name: 'Achats', href: route('purchasing.index'), icon: ShoppingCart, code: 'purchasing' },
+        { name: 'Ventes', href: route('sales.index'), icon: ShoppingBag, code: 'sales' },
+        { name: 'Stock & Inventaire', href: route('inventory.index'), icon: Boxes, code: 'inventory' },
+        { name: 'Immobilisations', href: route('assets.index'), icon: Package, code: 'assets' },
+        { name: 'Trésorerie', href: route('treasury.index'), icon: Banknote, code: 'treasury' },
+        { name: 'Caisse', href: route('cash.index'), icon: Banknote, code: 'cash' },
+        { name: 'Documents', href: route('documents.index'), icon: FileText, code: 'documents' },
+        { name: 'Paramétrage', href: route('settings.index'), icon: Settings, code: 'settings' },
         { name: 'Historique d’audit', href: route('audit.index'), icon: FileText },
         { name: 'Donner mon avis', href: route('feedback.index'), icon: MessageSquare },
     ];
@@ -101,6 +148,30 @@ export default function ErpLayout({ children }: PropsWithChildren) {
                         </p>
                     </div>
                     <nav aria-label="Navigation principale" className="erp-sidebar-nav flex-1 space-y-1 overflow-y-auto px-3 py-5">
+                        {favoriteStorageWarning && (
+                            <p className="mb-3 rounded-lg bg-amber-50 px-3 py-2 text-xs text-amber-800" role="status">
+                                Les favoris ne peuvent pas être enregistrés dans ce navigateur.
+                            </p>
+                        )}
+                        {favoriteCodes.length > 0 && (
+                            <div className="mb-4 border-b border-slate-200 pb-4 dark:border-gray-700">
+                                <p className="px-3 pb-2 text-xs font-semibold uppercase tracking-wide text-slate-400">Favoris</p>
+                                {favoriteCodes.map((code) => menuItems.find((item) => item.code === code)).filter((item) => item !== undefined).map((item) => {
+                                    const Icon = item.icon;
+                                    return (
+                                        <div key={`favorite-${item.code}`} className="group flex items-center">
+                                            <Link href={item.href} className={`${menuLinkClass(false)} min-w-0 flex-1`}>
+                                                <span className={menuIconContainerClass(false)}><Icon aria-hidden="true" className="h-5 w-5" /></span>
+                                                <span className="truncate">{item.name}</span>
+                                            </Link>
+                                            <button type="button" onClick={() => toggleFavorite(item.code!)} aria-label={`Retirer ${item.name} des favoris`} title="Retirer des favoris" className="rounded p-2 text-amber-500 hover:bg-amber-50">
+                                                <Star aria-hidden="true" className="h-4 w-4 fill-current" />
+                                            </button>
+                                        </div>
+                                    );
+                                })}
+                            </div>
+                        )}
                         {menuItems.map((item) => {
                             const itemPath = new URL(item.href, window.location.origin).pathname;
                             const isActive = itemPath === '/dashboard'
@@ -108,17 +179,23 @@ export default function ErpLayout({ children }: PropsWithChildren) {
                                 : window.location.pathname === itemPath || window.location.pathname.startsWith(itemPath + '/');
                             const Icon = item.icon;
                             return (
-                                <Link
-                                    key={item.name}
-                                    href={item.href}
-                                    aria-current={isActive ? 'page' : undefined}
-                                    className={menuLinkClass(isActive)}
-                                >
-                                    <span className={menuIconContainerClass(isActive)}>
-                                        <Icon aria-hidden="true" className="h-5 w-5" />
-                                    </span>
-                                    <span className="truncate">{item.name}</span>
-                                </Link>
+                                <div key={item.name} className="group flex items-center">
+                                    <Link href={item.href} aria-current={isActive ? 'page' : undefined} className={`${menuLinkClass(isActive)} min-w-0 flex-1`}>
+                                        <span className={menuIconContainerClass(isActive)}><Icon aria-hidden="true" className="h-5 w-5" /></span>
+                                        <span className="truncate">{item.name}</span>
+                                    </Link>
+                                    {item.code && (
+                                        <button
+                                            type="button"
+                                            onClick={() => toggleFavorite(item.code!)}
+                                            aria-label={`${favoriteCodes.includes(item.code) ? 'Retirer' : 'Ajouter'} ${item.name} ${favoriteCodes.includes(item.code) ? 'des' : 'aux'} favoris`}
+                                            title={favoriteCodes.includes(item.code) ? 'Retirer des favoris' : 'Ajouter aux favoris'}
+                                            className={`rounded p-2 ${favoriteCodes.includes(item.code) ? 'text-amber-500' : 'text-slate-300 opacity-0 group-hover:opacity-100 focus:opacity-100'} hover:bg-amber-50`}
+                                        >
+                                            <Star aria-hidden="true" className={`h-4 w-4 ${favoriteCodes.includes(item.code) ? 'fill-current' : ''}`} />
+                                        </button>
+                                    )}
+                                </div>
                             );
                         })}
                     </nav>
@@ -236,6 +313,18 @@ export default function ErpLayout({ children }: PropsWithChildren) {
                                 )}
 
                                 <div className="flex shrink-0 items-center gap-1 sm:gap-3 lg:gap-6">
+                                <button
+                                    type="button"
+                                    onClick={changeDisplayMode}
+                                    title={isGridWorkspace ? 'Passer au mode classique' : 'Passer au mode grille'}
+                                    aria-label={isGridWorkspace ? 'Passer au mode classique' : 'Passer au mode grille'}
+                                    className="inline-flex h-10 items-center justify-center gap-2 rounded-lg px-2 text-slate-600 transition-colors hover:bg-slate-100 hover:text-slate-900 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-navy/30 dark:text-gray-300 dark:hover:bg-gray-700 dark:hover:text-white sm:px-3"
+                                >
+                                    {isGridWorkspace
+                                        ? <LayoutDashboard aria-hidden="true" className="h-5 w-5" />
+                                        : <Grid3X3 aria-hidden="true" className="h-5 w-5" />}
+                                    <span className="hidden text-sm font-medium md:inline">{isGridWorkspace ? 'Mode classique' : 'Mode grille'}</span>
+                                </button>
                                 <Link
                                     href={route('applications.index')}
                                     title="Applications"

@@ -14,11 +14,12 @@ import useModulePermissions from '@/Components/useModulePermissions';
 
 interface Client { id:number; code:string; name:string; contact_name:string|null; email:string|null; phone:string|null; tax_number:string|null; account_number:string|null; is_active:boolean; custom_fields:Record<string,string|number|boolean|null>; }
 interface Order { id:number; reference:string; client:{id:number;name:string}; order_date:string; validity_date:string|null; status:string; total_ttc:number; }
-interface Invoice { id:number; reference:string; client:{id:number;name:string}; invoice_date:string; due_date:string|null; status:string; approval_status?:string; recurring_interval?:string|null; next_invoice_date?:string|null; sent_at?:string|null; viewed_at?:string|null; total_ttc:number; amount_paid:number; remaining:number; is_posted:boolean; accounting_entry_id:number|null; }
+interface Invoice { id:number; reference:string; client:{id:number;name:string}; invoice_date:string; due_date:string|null; status:string; approval_status?:string; credit_note_of_id?:number|null; has_credit_note?:boolean; recurring_interval?:string|null; next_invoice_date?:string|null; sent_at?:string|null; viewed_at?:string|null; total_ttc:number; amount_paid:number; remaining:number; is_posted:boolean; accounting_entry_id:number|null; }
 interface Payment { id:number; reference:string; client:{id:number;name:string}; invoice_id:number|null; invoice_reference:string; payment_date:string; payment_method:string; amount:number; is_posted:boolean; accounting_entry_id:number|null; }
 interface Account { id:number; number:string; name:string; }
 interface StockItem { id:number; code:string; name:string; unit:string; quantity_on_hand:number; barcode:string|null; }
-interface Props { clients:Client[]; orders:Order[]; invoices:Invoice[]; payments:Payment[]; revenueAccounts:Account[]; stockItems:StockItem[]; stats:any; initialTab:string; customFieldDefinitions:CustomFieldDefinition[]; canViewAccounting:boolean; canPostAccounting:boolean; }
+interface Warehouse { id:number; code:string; name:string; }
+interface Props { clients:Client[]; orders:Order[]; invoices:Invoice[]; payments:Payment[]; revenueAccounts:Account[]; stockItems:StockItem[]; warehouses:Warehouse[]; stats:any; initialTab:string; customFieldDefinitions:CustomFieldDefinition[]; canViewAccounting:boolean; canPostAccounting:boolean; }
 
 type TabKey='clients'|'orders'|'invoices'|'payments';
 const formatMoney=(v:number)=>(v||0).toLocaleString('fr-FR')+' FCFA';
@@ -54,7 +55,7 @@ export default function Index(p:Props){
         <div className="bg-white rounded-b-lg shadow-sm p-6">
           {tab==='clients'&&<ClientsTab clients={p.clients} initialSearch={relatedClientSearch} customFieldDefinitions={p.customFieldDefinitions}/>}
           {tab==='orders'&&<OrdersTab orders={p.orders} clients={p.clients} onClientOpen={openClient}/>}
-          {tab==='invoices'&&<InvoicesTab invoices={p.invoices} clients={p.clients} revenueAccounts={p.revenueAccounts} stockItems={p.stockItems} onClientOpen={openClient} initialSearch={relatedInvoiceSearch} canViewAccounting={p.canViewAccounting} canPostAccounting={p.canPostAccounting}/>}
+          {tab==='invoices'&&<InvoicesTab invoices={p.invoices} clients={p.clients} revenueAccounts={p.revenueAccounts} stockItems={p.stockItems} warehouses={p.warehouses} onClientOpen={openClient} initialSearch={relatedInvoiceSearch} canViewAccounting={p.canViewAccounting} canPostAccounting={p.canPostAccounting}/>}
           {tab==='payments'&&<PaymentsTab payments={p.payments} clients={p.clients} invoices={p.invoices} onClientOpen={openClient} onInvoiceOpen={openInvoice} canViewAccounting={p.canViewAccounting} canPostAccounting={p.canPostAccounting}/>}
         </div>
       </div></div>
@@ -177,7 +178,7 @@ function OrderModal({clients,onClose}:{clients:Client[];onClose:()=>void}){
     <ModalFooter onClose={onClose}/></form></ModalShell>);
 }
 
-function InvoicesTab({invoices,clients,revenueAccounts,stockItems,onClientOpen,initialSearch,canViewAccounting,canPostAccounting}:{invoices:Invoice[];clients:Client[];revenueAccounts:Account[];stockItems:StockItem[];onClientOpen:(name:string)=>void;initialSearch:string;canViewAccounting:boolean;canPostAccounting:boolean}){
+function InvoicesTab({invoices,clients,revenueAccounts,stockItems,warehouses,onClientOpen,initialSearch,canViewAccounting,canPostAccounting}:{invoices:Invoice[];clients:Client[];revenueAccounts:Account[];stockItems:StockItem[];warehouses:Warehouse[];onClientOpen:(name:string)=>void;initialSearch:string;canViewAccounting:boolean;canPostAccounting:boolean}){
   const {canCreate,canEdit,canDelete}=useModulePermissions('sales');
   const [modal,setModal]=useState(false);const [del,setDel]=useState<Invoice|null>(null);
   const [view,setView]=useState<ViewMode>('list');
@@ -202,7 +203,7 @@ function InvoicesTab({invoices,clients,revenueAccounts,stockItems,onClientOpen,i
       searchPlaceholder="Rechercher une facture..."
       defaultSort={{key:'invoice_date',dir:'desc'}}
       columns={[
-        {key:'reference',label:'Référence'},
+        {key:'reference',label:'Référence',render:(invoice)=><span>{invoice.credit_note_of_id?'Avoir · ':''}{invoice.reference}</span>},
         {key:'client.name',label:'Client',render:(invoice)=><button type="button" onClick={()=>onClientOpen(invoice.client.name)} className="text-left font-medium text-indigo-700 hover:underline">{invoice.client.name}</button>},
         {key:'invoice_date',label:'Date'},
         {key:'total_ttc',label:'Total TTC',align:'right',render:(invoice)=>formatMoney(invoice.total_ttc)},
@@ -220,8 +221,8 @@ function InvoicesTab({invoices,clients,revenueAccounts,stockItems,onClientOpen,i
             {canEdit&&invoice.status==='draft'&&invoice.approval_status==='draft'&&<button onClick={()=>router.post(route('sales.invoices.submit',invoice.id))} className="mr-2 text-xs text-blue-600 hover:underline">Soumettre</button>}
             {canEdit&&invoice.approval_status==='pending'&&<button onClick={()=>router.post(route('sales.invoices.approve',invoice.id))} className="mr-2 text-xs text-green-600 hover:underline">Approuver</button>}
             {canEdit&&invoice.approval_status==='pending'&&<button onClick={()=>router.post(route('sales.invoices.reject',invoice.id))} className="mr-2 text-xs text-amber-600 hover:underline">Rejeter</button>}
-            {canEdit&&invoice.approval_status==='validated'&&<button onClick={()=>router.post(route('sales.invoices.credit-note',invoice.id))} className="mr-2 text-xs text-indigo-600 hover:underline">Avoir</button>}
-            {canEdit&&!invoice.is_posted&&invoice.status!=='cancelled'&&<button onClick={()=>router.post(route('sales.invoices.cancel',invoice.id))} className="mr-2 text-xs text-red-600 hover:underline">Annuler</button>}
+            {canEdit&&invoice.is_posted&&!invoice.credit_note_of_id&&!invoice.has_credit_note&&invoice.amount_paid===0&&<button onClick={()=>router.post(route('sales.invoices.credit-note',invoice.id))} className="mr-2 text-xs text-indigo-600 hover:underline">Avoir</button>}
+            {canEdit&&invoice.status!=='cancelled'&&invoice.amount_paid===0&&(invoice.credit_note_of_id||!invoice.has_credit_note)&&<button onClick={()=>router.post(route('sales.invoices.cancel',invoice.id))} className="mr-2 text-xs text-red-600 hover:underline" title="Annuler et contrepasser l’écriture si elle est comptabilisée">Annuler</button>}
             {canEdit&&canPostAccounting&&!invoice.is_posted&&invoice.status==='draft'&&<button onClick={()=>router.post(route('sales.invoices.post',invoice.id))} className="mr-2 text-xs text-purple-600 hover:underline" title="Comptabiliser">Comptabiliser</button>}
             {canDelete&&!invoice.is_posted&&invoice.status==='draft'&&<button onClick={()=>setDel(invoice)} className="text-xs text-red-600 hover:underline">Supprimer</button>}
         </div>},
@@ -258,17 +259,17 @@ function InvoicesTab({invoices,clients,revenueAccounts,stockItems,onClientOpen,i
       )}
     />
     )}
-    {modal&&<InvoiceModal clients={clients} revenueAccounts={revenueAccounts} stockItems={stockItems} onClose={()=>setModal(false)}/>}
+    {modal&&<InvoiceModal clients={clients} revenueAccounts={revenueAccounts} stockItems={stockItems} warehouses={warehouses} onClose={()=>setModal(false)}/>}
     {del&&<ConfirmDelete label={del.reference} onClose={()=>setDel(null)} onConfirm={()=>router.delete(route('sales.invoices.destroy',del.id))}/>}
   </div>);
 }
-function InvoiceModal({clients,revenueAccounts,stockItems,onClose}:{clients:Client[];revenueAccounts:Account[];stockItems:StockItem[];onClose:()=>void}){
+function InvoiceModal({clients,revenueAccounts,stockItems,warehouses,onClose}:{clients:Client[];revenueAccounts:Account[];stockItems:StockItem[];warehouses:Warehouse[];onClose:()=>void}){
   const [clientId,setClientId]=useState('');const [invoiceDate,setInvoiceDate]=useState(new Date().toISOString().slice(0,10));const [dueDate,setDueDate]=useState('');
   const [recurringInterval,setRecurringInterval]=useState('');
   const [nextInvoiceDate,setNextInvoiceDate]=useState('');
-  const [items,setItems]=useState([{description:'',account_id:'',stock_item_id:'',quantity:1,unit_price:0,tax_rate:18}]);
+  const [items,setItems]=useState([{description:'',account_id:'',stock_item_id:'',warehouse_id:'',quantity:1,unit_price:0,tax_rate:18}]);
   const [errors,setErrors]=useState<any>({});
-  const addItem=()=>setItems([...items,{description:'',account_id:'',stock_item_id:'',quantity:1,unit_price:0,tax_rate:18}]);
+  const addItem=()=>setItems([...items,{description:'',account_id:'',stock_item_id:'',warehouse_id:'',quantity:1,unit_price:0,tax_rate:18}]);
   const removeItem=(i:number)=>setItems(items.filter((_,idx)=>idx!==i));
   const updateItem=(i:number,k:string,v:any)=>setItems(items.map((it,idx)=>idx===i?{...it,[k]:v}:it));
   const total=items.reduce((s,it)=>s+(it.quantity*it.unit_price*(1+it.tax_rate/100)),0);
@@ -282,7 +283,7 @@ function InvoiceModal({clients,revenueAccounts,stockItems,onClose}:{clients:Clie
       <Field label="Récurrence"><select value={recurringInterval} onChange={e=>setRecurringInterval(e.target.value)} className="w-full rounded-md border-gray-300 text-sm"><option value="">Aucune</option><option value="monthly">Mensuelle</option><option value="quarterly">Trimestrielle</option><option value="yearly">Annuelle</option></select></Field>
       <Field label="Prochaine génération"><input type="date" value={nextInvoiceDate} onChange={e=>setNextInvoiceDate(e.target.value)} disabled={!recurringInterval} className="w-full rounded-md border-gray-300 text-sm disabled:bg-gray-100"/></Field>
     </div>
-    <ItemsEditor items={items} addItem={addItem} removeItem={removeItem} updateItem={updateItem} accounts={revenueAccounts} stockItems={stockItems} accountLabel="Compte produit"/>
+    <ItemsEditor items={items} addItem={addItem} removeItem={removeItem} updateItem={updateItem} accounts={revenueAccounts} stockItems={stockItems} warehouses={warehouses} accountLabel="Compte produit"/>
     <div className="text-right font-bold text-lg border-t pt-2">Total TTC : {formatMoney(total)}</div>
     <ModalFooter onClose={onClose}/></form></ModalShell>);
 }
@@ -340,7 +341,7 @@ function PaymentModal({clients,unpaid,onClose}:{clients:Client[];unpaid:Invoice[
 }
 
 /* Éditeur de lignes partagé (devis + factures) */
-function ItemsEditor({items,addItem,removeItem,updateItem,accounts,stockItems,accountLabel}:{items:any[];addItem:()=>void;removeItem:(i:number)=>void;updateItem:(i:number,k:string,v:any)=>void;accounts?:Account[];stockItems?:StockItem[];accountLabel?:string}){
+function ItemsEditor({items,addItem,removeItem,updateItem,accounts,stockItems,warehouses,accountLabel}:{items:any[];addItem:()=>void;removeItem:(i:number)=>void;updateItem:(i:number,k:string,v:any)=>void;accounts?:Account[];stockItems?:StockItem[];warehouses?:Warehouse[];accountLabel?:string}){
   return (<div>
     <div className="flex justify-between items-center mb-2">
       <label className="block text-sm font-medium text-gray-700">Lignes *</label>
@@ -355,6 +356,9 @@ function ItemsEditor({items,addItem,removeItem,updateItem,accounts,stockItems,ac
           <input type="number" step="0.01" min="0" value={it.unit_price} onChange={e=>updateItem(i,'unit_price',+e.target.value)} placeholder="PU" className="col-span-2 rounded-md border-gray-300 text-sm" required/>
           <select value={it.tax_rate} onChange={e=>updateItem(i,'tax_rate',+e.target.value)} className="col-span-2 rounded-md border-gray-300 text-sm"><option value="0">0%</option><option value="9">9%</option><option value="18">18%</option></select>
           <button type="button" onClick={()=>removeItem(i)} aria-label="Retirer cette ligne" className="col-span-1 text-red-600 hover:text-red-800">×</button>
+          {warehouses&&warehouses.length>0&&it.stock_item_id&&<select value={it.warehouse_id||''} onChange={e=>updateItem(i,'warehouse_id',e.target.value||null)} aria-label="Entrepôt de sortie" className="col-span-12 rounded-md border-gray-300 text-xs">
+            <option value="">Tous les entrepôts (FIFO)</option>{warehouses.map(warehouse=><option key={warehouse.id} value={warehouse.id}>{warehouse.code} · {warehouse.name}</option>)}
+          </select>}
         </div>))}
     </div>
   </div>);
