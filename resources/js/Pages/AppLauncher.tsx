@@ -266,7 +266,7 @@ export default function AppLauncher() {
 
                                 return (
                                     <li key={app.code} className="min-w-0">
-                                        <article className="group relative mx-auto flex w-full max-w-36 flex-col items-center text-center">
+                                        <article className="group relative mx-auto flex w-full max-w-40 flex-col items-center text-center">
                                             <button
                                                 type="button"
                                                 aria-label={isFavorite ? `Retirer ${app.name} des favoris` : `Ajouter ${app.name} aux favoris`}
@@ -282,8 +282,8 @@ export default function AppLauncher() {
                                                 onClick={() => recordRecent(app.code)}
                                                 className="flex w-full flex-col items-center rounded-lg px-2 py-3 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-navy focus-visible:ring-offset-2"
                                             >
-                                                <span className={`flex h-16 w-16 shrink-0 items-center justify-center rounded-md ${color.tile} shadow-sm ring-1 ring-slate-900/5 transition-transform duration-150 group-hover:-translate-y-1 group-hover:shadow-md sm:h-20 sm:w-20`}>
-                                                    <Icon aria-hidden="true" className={`h-8 w-8 sm:h-10 sm:w-10 ${color.icon}`} strokeWidth={1.65} />
+                                                <span className={`flex h-20 w-20 shrink-0 items-center justify-center rounded-md ${color.tile} shadow-sm ring-1 ring-slate-900/5 transition-transform duration-150 group-hover:-translate-y-1 group-hover:shadow-md sm:h-24 sm:w-24`}>
+                                                    <Icon aria-hidden="true" className={`h-10 w-10 sm:h-12 sm:w-12 ${color.icon}`} strokeWidth={1.65} />
                                                 </span>
                                                 <span className="mt-2 max-w-full text-xs font-semibold leading-4 text-slate-800 group-hover:text-brand-navy sm:text-sm">
                                                     {app.name}
