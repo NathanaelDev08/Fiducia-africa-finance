@@ -5,6 +5,7 @@ import { Head, Link, router } from '@inertiajs/react';
 import { useRef, useState } from 'react';
 import useModulePermissions from '@/Components/useModulePermissions';
 import FormSections from '@/Components/FormSections';
+import { notifyPayrollDataUpdated } from '@/lib/payroll-data-sync';
 
 interface Contract { id: number; contract_number: string; contract_type: string; start_date: string; end_date: string | null; base_salary: number; status: string; }
 interface Document { id: number; document_type: string; name: string; file_url: string | null; status: string; expires_at: string | null; }
@@ -315,13 +316,17 @@ function EmployeeChildrenSection({ employeeId, items }: { employeeId: number; it
         setProcessing(true);
         router.post(route('hr.children.store'), { employee_id: employeeId, name, birth_date: birthDate || null }, {
             preserveScroll: true,
-            onSuccess: () => { setName(''); setBirthDate(''); },
+            onSuccess: () => { setName(''); setBirthDate(''); notifyPayrollDataUpdated(); },
             onFinish: () => setProcessing(false),
         });
     };
 
     const removeChild = (id: number) => {
-        router.delete(route('hr.children.destroy', id), { preserveScroll: true, onFinish: () => setConfirmDeleteId(null) });
+        router.delete(route('hr.children.destroy', id), {
+            preserveScroll: true,
+            onSuccess: () => notifyPayrollDataUpdated(),
+            onFinish: () => setConfirmDeleteId(null),
+        });
     };
 
     return (
@@ -424,7 +429,7 @@ function EmployeeEditModal({ employee, departments, onClose }: { employee: any; 
         setProcessing(true); setErrors({});
         router.put(route('hr.employees.update', employee.id), form, {
             onError: (errs: any) => { setErrors(errs); setProcessing(false); },
-            onSuccess: () => onClose(),
+            onSuccess: () => { notifyPayrollDataUpdated(); onClose(); },
             onFinish: () => setProcessing(false),
         });
     };

@@ -8,6 +8,7 @@ import SummaryCard from '@/Components/SummaryCard';
 import { downloadCsv } from '@/lib/export-csv';
 import useModulePermissions from '@/Components/useModulePermissions';
 import FormSections from '@/Components/FormSections';
+import { notifyPayrollDataUpdated } from '@/lib/payroll-data-sync';
 
 interface Employee {
     id: number;
@@ -303,7 +304,10 @@ function EmployeeModal({ mode, employee, departments, onClose }: {
         setProcessing(true); setErrors({});
         const options = {
             onError: (errs: any) => { setErrors(errs); setProcessing(false); },
-            onSuccess: () => onClose(),
+            onSuccess: () => {
+                if (mode === 'edit') notifyPayrollDataUpdated();
+                onClose();
+            },
             onFinish: () => setProcessing(false),
         };
         if (mode === 'create') {

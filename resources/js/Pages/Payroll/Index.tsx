@@ -1,6 +1,6 @@
 import ErpLayout from '@/Layouts/ErpLayout';
 import { Head, Link, router } from '@inertiajs/react';
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import ViewSwitcher, { ViewMode } from '@/Components/ViewSwitcher';
 import KanbanBoard from '@/Components/KanbanBoard';
 import TabBar from '@/Components/TabBar';
@@ -8,6 +8,7 @@ import { CalendarDays, Users } from 'lucide-react';
 import SummaryCard from '@/Components/SummaryCard';
 import useModulePermissions from '@/Components/useModulePermissions';
 import FormSections from '@/Components/FormSections';
+import { subscribeToPayrollDataUpdates } from '@/lib/payroll-data-sync';
 
 interface PayRun { id: number; name: string; reference: string; period_start: string; period_end: string; status: string; payslips_count: number; total_net: number; total_gross: number; total_employer: number; accounting_entry: { id: number; reference: string } | null; }
 interface Payslip { id: number; employee: { full_name: string; matricule: string }; pay_run: { name: string }; gross_salary: number; total_deductions: number; net_salary: number; }
@@ -36,6 +37,14 @@ const formatMoney = (v: number) => (v || 0).toLocaleString('fr-FR') + ' FCFA';
 export default function Index({ activeTab, payRuns = [], payslips = [], payItems = [], contributions = [], stats }: Props) {
     const { canCreate } = useModulePermissions('payroll');
     const [showCreateModal, setShowCreateModal] = useState(false);
+
+    useEffect(() => {
+        if (activeTab !== 'bulletins') return;
+
+        return subscribeToPayrollDataUpdates(() => {
+            router.reload({ only: ['payslips'] });
+        });
+    }, [activeTab]);
 
     const tabs = [
         { key: 'periodes', label: 'Périodes de paie', href: route('payroll.index') },

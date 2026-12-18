@@ -4,6 +4,7 @@ import { Head, Link, router, usePage } from '@inertiajs/react';
 import { useState } from 'react';
 import useModulePermissions from '@/Components/useModulePermissions';
 import FormSections from '@/Components/FormSections';
+import { notifyPayrollDataUpdated } from '@/lib/payroll-data-sync';
 
 interface Dept { id:number; name:string; }
 interface Pos { id:number; name:string; department_id:number|null; }
@@ -50,7 +51,11 @@ export default function Form({employee,departments,positions,customFieldDefiniti
     e.preventDefault(); setProcessing(true); setErrors({});
     const payload={...form, custom_fields:customFields, department_id:form.department_id||null, position_id:form.position_id||null,
       seniority_date:form.seniority_date||null, birth_date:form.birth_date||null};
-    const opts={ onError:(er:any)=>{setErrors(er);setProcessing(false);}, onFinish:()=>setProcessing(false) };
+    const opts={
+      onSuccess:()=>{if(isEdit)notifyPayrollDataUpdated();},
+      onError:(er:any)=>{setErrors(er);setProcessing(false);},
+      onFinish:()=>setProcessing(false),
+    };
     if(isEdit) router.put(route('hr.employees.update',employee.id),payload,opts);
     else router.post(route('hr.employees.store'),payload,opts);
   };

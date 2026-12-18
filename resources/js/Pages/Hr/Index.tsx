@@ -6,6 +6,7 @@ import SummaryCard from '@/Components/SummaryCard';
 import TabBar from '@/Components/TabBar';
 import useModulePermissions from '@/Components/useModulePermissions';
 import FormSections from '@/Components/FormSections';
+import { notifyPayrollDataUpdated } from '@/lib/payroll-data-sync';
 
 interface Employee { id:number; matricule:string; full_name:string; email:string|null; phone:string|null; sex:string|null; hire_date:string; status:string; department:{id:number;name:string}|null; position:{id:number;name:string}|null; }
 interface Department { id:number; code:string; name:string; is_active:boolean; positions_count:number; employees_count:number; }
@@ -170,8 +171,9 @@ function ContractModal({mode,item,allEmployees,contractTypes,cnpsEmployeeRate,on
   const submit=(e:React.FormEvent)=>{e.preventDefault();
     const payload={employee_id:employeeId,contract_type_id:typeId||null,contract_number:number,start_date:start,end_date:end||null,
       base_salary:salary,salaire_categoriel:categoriel||null,sursalaire:String(sursalaire),has_cmu:hasCmu,has_cnps:hasCnps};
-    if(mode==='create')router.post(route('hr.contracts.store'),payload,{onSuccess:onClose});
-    else router.put(route('hr.contracts.update',item!.id),{...payload,employee_id:undefined},{onSuccess:onClose});};
+    const onSuccess=()=>{notifyPayrollDataUpdated();onClose();};
+    if(mode==='create')router.post(route('hr.contracts.store'),payload,{onSuccess});
+    else router.put(route('hr.contracts.update',item!.id),{...payload,employee_id:undefined},{onSuccess});};
   return (<ModalShell title={mode==='create'?' Contrat':' Contrat'} onClose={onClose}><form onSubmit={submit} className="space-y-3">
     <FormSections sections={[
       { title: 'Employé et période', description: 'Affectation et dates du contrat', content: (
@@ -618,7 +620,7 @@ function EmployeeModal({mode,item,departments,onClose}:{mode:'create'|'edit';ite
   const [form,setForm]=useState({first_name:item?.full_name.split(' ')[0]||'',last_name:item?.full_name.split(' ').slice(1).join(' ')||'',email:item?.email||'',phone:item?.phone||'',sex:item?.sex||'',hire_date:item?.hire_date||new Date().toISOString().slice(0,10),department_id:item?.department?.id||'',position_id:item?.position?.id||''});
   const submit=(e:React.FormEvent)=>{e.preventDefault();
     if(mode==='create')router.post(route('hr.employees.store'),form,{onSuccess:onClose});
-    else router.put(route('hr.employees.update',item!.id),form,{onSuccess:onClose});};
+    else router.put(route('hr.employees.update',item!.id),form,{onSuccess:()=>{notifyPayrollDataUpdated();onClose();}});};
   const set=(k:string,v:any)=>setForm(f=>({...f,[k]:v}));
   return (<ModalShell title="Employé" onClose={onClose}><form onSubmit={submit} className="space-y-4">
     <FormSections sections={[

@@ -6,6 +6,7 @@ import SummaryCard from '@/Components/SummaryCard';
 import TabBar from '@/Components/TabBar';
 import useModulePermissions from '@/Components/useModulePermissions';
 import FormSections from '@/Components/FormSections';
+import { subscribeToPayrollDataUpdates } from '@/lib/payroll-data-sync';
 
 interface Payslip {
     id: number;
@@ -132,6 +133,10 @@ export default function Show({ payRun, initialTab, employees, payItems, payrollV
         url.searchParams.set('tab', activeTab);
         window.history.replaceState({}, '', url.toString());
     }, [activeTab]);
+
+    useEffect(() => subscribeToPayrollDataUpdates(() => {
+        router.reload({ only: ['payRun'] });
+    }), []);
 
     const executeAction = () => {
         if (!confirmAction) return;
