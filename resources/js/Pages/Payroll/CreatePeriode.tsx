@@ -43,7 +43,7 @@ export default function CreatePeriode({ activeTab, errors }: any) {
                 <h1 className="text-2xl font-bold text-gray-900 dark:text-gray-100 mb-6">Nouvelle Période de Paie</h1>
                 <Tabs tabs={tabs} />
 
-                <form onSubmit={handleSubmit} className="max-w-3xl space-y-5">
+                <form onSubmit={handleSubmit} className="w-full space-y-5">
                     <FormSections sections={[
                       { title: 'Période de paie', description: 'Référence et dates de la période concernée', content: (
                         <>

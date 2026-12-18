@@ -27,7 +27,7 @@ function UploadCard({title,desc,routeName,format,template}:{title:string;desc:st
 }
 export default function Import(){
   return (<ErpLayout><Head title="Imports"/>
-    <div className="py-6"><div className="max-w-5xl mx-auto px-4 sm:px-6 lg:px-8">
+    <div className="py-6"><div className="w-full px-4 sm:px-6 lg:px-8">
       <div className="mb-6"><h1 className="text-2xl font-bold text-gray-900"> Imports en masse</h1><p className="text-sm text-gray-500 mt-1">Chargez vos données via CSV</p></div>
       <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
         <UploadCard title="Employés" desc="Importez plusieurs employés d'un coup." routeName="import.employees" format="first_name,last_name,email,phone,hire_date" template="employees"/>

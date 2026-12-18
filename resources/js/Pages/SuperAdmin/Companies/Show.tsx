@@ -31,7 +31,7 @@ export default function Show({ company, stats, subscription, plans }: { company:
     return (
         <ErpLayout>
             <Head title={`${company.name} — Super Admin`} />
-            <div className="py-8 px-6 max-w-5xl mx-auto">
+            <div className="w-full px-4 py-8 sm:px-6 lg:px-8">
                 <div className="mb-6">
                     <Link href="/super-admin/companies" className="text-sm text-blue-600 hover:underline">← Toutes les entreprises</Link>
                 </div>

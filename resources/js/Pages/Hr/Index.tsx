@@ -642,8 +642,8 @@ function EmployeeModal({mode,item,departments,onClose}:{mode:'create'|'edit';ite
 
 /* ===== GÉNÉRIQUES ===== */
 function ModalShell({title,children,onClose}:{title:string;children:React.ReactNode;onClose:()=>void}){
-  return (<div className="fixed inset-0 z-50 flex items-center justify-center bg-gray-950/60 p-4 backdrop-blur-sm" onClick={onClose}>
-    <div role="dialog" aria-modal="true" aria-label={title} className="max-h-[90vh] w-full max-w-md overflow-y-auto rounded-2xl border border-gray-200 bg-white shadow-2xl dark:border-gray-700 dark:bg-gray-800" onClick={e=>e.stopPropagation()}>
+  return (<div className="fixed inset-0 z-50 overflow-y-auto bg-gray-950/60 p-2 backdrop-blur-sm sm:p-4" onClick={onClose}>
+    <div role="dialog" aria-modal="true" aria-label={title} className="min-h-[calc(100dvh-1rem)] w-full max-w-none rounded-2xl border border-gray-200 bg-white shadow-2xl dark:border-gray-700 dark:bg-gray-800 sm:min-h-[calc(100dvh-2rem)]" onClick={e=>e.stopPropagation()}>
       <div className="sticky top-0 z-10 border-b border-gray-200 bg-white px-6 py-5 dark:border-gray-700 dark:bg-gray-800"><h2 className="text-lg font-semibold text-gray-900 dark:text-gray-100">{title}</h2></div>
       <div className="p-6">{children}</div></div></div>);
 }

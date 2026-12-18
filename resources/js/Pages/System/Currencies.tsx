@@ -12,7 +12,7 @@ export default function Currencies({rates}:{rates:Rate[]}){
   const [code,setCode]=useState('EUR');const [name,setName]=useState('Euro');const [rate,setRate]=useState(655);const [from,setFrom]=useState(new Date().toISOString().slice(0,10));
   const submit=(e:React.FormEvent)=>{e.preventDefault();router.post(route('currencies.store'),{currency_code:code,currency_name:name,rate_to_base:rate,effective_from:from},{onSuccess:()=>setModal(false)});};
   return (<ErpLayout><Head title="Devises"/>
-    <div className="py-6"><div className="max-w-5xl mx-auto px-4 sm:px-6 lg:px-8">
+    <div className="py-6"><div className="w-full px-4 sm:px-6 lg:px-8">
       <div className="mb-6 flex justify-between items-center"><div><h1 className="text-2xl font-bold text-gray-900"> Multi-devises</h1><p className="text-sm text-gray-500 mt-1">Taux de change vers la devise de base (XOF)</p></div>
       <div className="flex items-center gap-3"><ViewSwitcher value={view} onChange={setView}/><button onClick={()=>setModal(true)} className="bg-indigo-600 hover:bg-indigo-700 text-white text-sm py-2 px-4 rounded-md">+ Taux</button></div></div>
       {view==='list' ? (
@@ -44,7 +44,7 @@ export default function Currencies({rates}:{rates:Rate[]}){
         )}
       />
       )}
-      {modal&&<div className="fixed inset-0 bg-black/50 flex items-center justify-center z-50 p-4" onClick={()=>setModal(false)}><div className="bg-white rounded-lg shadow-2xl max-w-md w-full p-6" onClick={e=>e.stopPropagation()}>
+      {modal&&<div className="fixed inset-0 z-50 overflow-y-auto bg-black/50 p-2 sm:p-4" onClick={()=>setModal(false)}><div className="min-h-[calc(100dvh-1rem)] w-full max-w-none rounded-lg bg-white p-4 shadow-2xl sm:min-h-[calc(100dvh-2rem)] sm:rounded-xl sm:p-6" onClick={e=>e.stopPropagation()}>
         <h2 className="text-lg font-bold mb-4"> Nouveau taux</h2>
         <FormSections sections={[{
           title: 'Nouveau taux de change',

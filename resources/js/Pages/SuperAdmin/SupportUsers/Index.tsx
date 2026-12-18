@@ -21,7 +21,7 @@ export default function SupportUsersIndex({ users }: { users: SupportUser[] }) {
     return (
         <ErpLayout>
             <Head title="Comptes Support" />
-            <main className="mx-auto max-w-5xl space-y-6 px-4 py-8 sm:px-6">
+            <main className="w-full space-y-6 px-4 py-8 sm:px-6 lg:px-8">
                 <div>
                     <h1 className="text-2xl font-bold text-gray-900">Comptes Support</h1>
                     <p className="mt-1 text-sm text-gray-600">Comptes nominatifs sans accès tenant permanent. Chaque session nécessite l’accord du tenant.</p>

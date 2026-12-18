@@ -346,8 +346,8 @@ function ContractTypeModal({ mode, item, onClose }: { mode: 'create' | 'edit'; i
 /* ===== COMPOSANTS GÉNÉRIQUES ===== */
 function ModalShell({ title, children, onClose }: { title: string; children: React.ReactNode; onClose: () => void }) {
     return (
-        <div className="fixed inset-0 bg-black/50 flex items-center justify-center z-50 p-4" onClick={onClose}>
-            <div className="bg-white rounded-lg shadow-2xl max-w-md w-full" onClick={(e) => e.stopPropagation()}>
+        <div className="fixed inset-0 z-50 overflow-y-auto bg-black/50 p-2 sm:p-4" onClick={onClose}>
+            <div className="min-h-[calc(100dvh-1rem)] w-full max-w-none rounded-lg bg-white shadow-2xl sm:min-h-[calc(100dvh-2rem)] sm:rounded-xl" onClick={(e) => e.stopPropagation()}>
                 <div className="p-5 border-b"><h2 className="text-lg font-bold text-gray-900">{title}</h2></div>
                 <div className="p-5">{children}</div>
             </div>

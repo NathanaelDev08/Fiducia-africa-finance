@@ -37,7 +37,7 @@ export default function Edit({ company, taxRegimes = [] }: { company: Company; t
     return (
         <ErpLayout>
             <Head title={`Éditer ${company.name}`} />
-            <div className="mx-auto max-w-3xl py-8">
+            <div className="w-full px-4 py-8 sm:px-6 lg:px-8">
                 <h1 className="mb-6 text-2xl font-bold"> Éditer {company.name}</h1>
 
                 <FormSections sections={[{

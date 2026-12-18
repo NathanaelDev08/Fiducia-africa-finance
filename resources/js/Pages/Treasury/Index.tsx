@@ -465,9 +465,9 @@ function MatchModal({line,items,onClose}: Readonly<{line:Line;items:BankItem[];o
 }
 
 function ModalShell({title,children,onClose}: Readonly<{title:string;children:React.ReactNode;onClose:()=>void}>){
-  return (<div className="fixed inset-0 z-50 flex items-center justify-center p-4">
+  return (<div className="fixed inset-0 z-50 overflow-y-auto p-2 sm:p-4">
     <button type="button" className="absolute inset-0 bg-black/50" onClick={onClose} aria-label="Fermer la fenêtre" />
-    <div className="relative z-10 bg-white rounded-lg shadow-2xl max-w-md w-full max-h-[90vh] overflow-y-auto">
+    <div className="relative z-10 min-h-[calc(100dvh-1rem)] w-full max-w-none rounded-lg bg-white shadow-2xl sm:min-h-[calc(100dvh-2rem)] sm:rounded-xl">
       <div className="sticky top-0 z-10 p-5 bg-white border-b"><h2 className="text-lg font-bold text-gray-900">{title}</h2></div>
       <div className="p-5">{children}</div></div></div>);
 }

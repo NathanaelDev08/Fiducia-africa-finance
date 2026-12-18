@@ -124,9 +124,9 @@ function ImportAccountsModal({ onClose }: Readonly<{ onClose: () => void }>) {
     };
 
     return (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4">
+        <div className="fixed inset-0 z-50 overflow-y-auto p-2 sm:p-4">
             <button type="button" className="absolute inset-0 bg-black/50" onClick={onClose} aria-label="Fermer la fenêtre" />
-            <div className="relative z-10 w-full max-w-lg rounded-lg bg-white shadow-2xl dark:bg-gray-800">
+            <div className="relative z-10 min-h-[calc(100dvh-1rem)] w-full max-w-none rounded-lg bg-white shadow-2xl dark:bg-gray-800 sm:min-h-[calc(100dvh-2rem)] sm:rounded-xl">
                 <div className="border-b border-gray-200 p-5 dark:border-gray-700">
                     <h2 className="text-lg font-bold text-gray-900 dark:text-gray-100">Importer le plan comptable (CSV)</h2>
                 </div>

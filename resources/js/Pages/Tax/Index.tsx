@@ -696,8 +696,8 @@ function EcheancesTab({ deadlines }: { deadlines: DeadlineRow[] }) {
 /* ═══════════ COMPOSANTS COMMUNS ═══════════ */
 function Modal({ title, onClose, children }: { title: string; onClose: () => void; children: ReactNode }) {
     return (
-        <div className="fixed inset-0 bg-black/50 flex items-center justify-center z-50 p-4" onClick={onClose}>
-            <div className="bg-white dark:bg-gray-800 rounded-lg shadow-2xl max-w-lg w-full max-h-[90vh] overflow-y-auto" onClick={(e) => e.stopPropagation()}>
+        <div className="fixed inset-0 z-50 overflow-y-auto bg-black/50 p-2 sm:p-4" onClick={onClose}>
+            <div className="min-h-[calc(100dvh-1rem)] w-full max-w-none rounded-lg bg-white shadow-2xl dark:bg-gray-800 sm:min-h-[calc(100dvh-2rem)] sm:rounded-xl" onClick={(e) => e.stopPropagation()}>
                 <div className="flex items-center justify-between px-5 py-4 border-b border-gray-200 dark:border-gray-700">
                     <h3 className="font-bold text-gray-900 dark:text-gray-100">{title}</h3>
                     <button type="button" onClick={onClose} aria-label="Fermer" className="text-gray-400 hover:text-gray-600">×</button>

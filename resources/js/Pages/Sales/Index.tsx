@@ -480,10 +480,9 @@ function ItemsEditor({items,addItem,removeItem,updateItem,accounts,stockItems,wa
   </div>);
 }
 
-function ModalShell({title,children,onClose,size='md'}:{title:string;children:React.ReactNode;onClose:()=>void;size?:'md'|'lg'}){
-  const maxW=size==='lg'?'max-w-4xl':'max-w-md';
-  return (<div className="fixed inset-0 bg-black/50 flex items-center justify-center z-50 p-4" onClick={onClose}>
-    <div className={'bg-white rounded-lg shadow-2xl '+maxW+' w-full max-h-[90vh] overflow-y-auto'} onClick={e=>e.stopPropagation()}>
+function ModalShell({title,children,onClose}:{title:string;children:React.ReactNode;onClose:()=>void;size?:'md'|'lg'}){
+  return (<div className="fixed inset-0 z-50 overflow-y-auto bg-black/50 p-2 sm:p-4" onClick={onClose}>
+    <div className="min-h-[calc(100dvh-1rem)] w-full max-w-none rounded-lg bg-white shadow-2xl sm:min-h-[calc(100dvh-2rem)] sm:rounded-xl" onClick={e=>e.stopPropagation()}>
       <div className="p-5 border-b sticky top-0 bg-white z-10"><h2 className="text-lg font-bold text-gray-900">{title}</h2></div>
       <div className="p-5">{children}</div></div></div>);
 }

@@ -97,7 +97,7 @@ export default function Advanced({ forecast, refunds, approvalRules, delegations
     return (
         <ErpLayout>
             <Head title="Fonctions avancées" />
-            <div className="mx-auto max-w-6xl p-4 sm:p-6">
+            <div className="w-full px-4 py-6 sm:px-6 lg:px-8">
                 <div className="mb-6">
                     <p className="text-xs font-semibold uppercase tracking-widest text-slate-400">ERP avancé</p>
                     <h1 className="mt-1 text-2xl font-bold text-slate-900">Opérations avancées</h1>

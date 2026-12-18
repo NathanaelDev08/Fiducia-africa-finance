@@ -58,7 +58,7 @@ export default function Form({employee,departments,positions,customFieldDefiniti
   return (
     <ErpLayout>
       <Head title={isEdit?'Modifier employé':'Nouvel employé'}/>
-      <div className="py-6"><div className="max-w-5xl mx-auto px-4 sm:px-6 lg:px-8">
+      <div className="py-6"><div className="w-full px-4 sm:px-6 lg:px-8">
         <Link href={route('hr.index',{tab:'employes'})} className="text-sm text-indigo-600 hover:underline">← Retour</Link>
         <div className="mt-2 mb-6"><h1 className="text-2xl font-bold text-gray-900">{isEdit?' Modifier '+employee.full_name:' Nouvel employé'}</h1>
         {isEdit&&<p className="text-sm text-gray-500 font-mono mt-1">{employee.matricule}</p>}</div>

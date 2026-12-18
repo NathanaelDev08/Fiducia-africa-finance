@@ -26,7 +26,7 @@ export default function Create({ companies, modules, roles }: { companies: Compa
     return (
         <ErpLayout>
             <Head title="Nouvel utilisateur" />
-            <div className="mx-auto max-w-2xl py-8 px-6">
+            <div className="w-full px-4 py-8 sm:px-6 lg:px-8">
                 <h1 className="mb-1 text-2xl font-bold"> Créer un utilisateur</h1>
                 <p className="mb-6 text-sm text-gray-500">
                     Un lien d’activation temporaire sera envoyé par e-mail pour définir son mot de passe.
