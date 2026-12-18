@@ -1212,7 +1212,7 @@ function UserManagementSection({ users, company, modules }: any) {
                             <p className="leading-6">
                                 {editingUserId
                                     ? 'Le rôle Super Admin ne peut pas être attribué depuis cette interface. Les modifications remplacent les accès actuels et réactivent l’accès de l’utilisateur à cette entreprise.'
-                                    : 'L’utilisateur recevra un lien d’activation temporaire pour définir son mot de passe, puis un code e-mail lors de sa première connexion.'}
+                                    : 'Un lien d’activation sera envoyé par e-mail. Si l’envoi échoue, un lien de secours à copier sera affiché; il expire après 24 heures. Un code e-mail sera demandé lors de la première connexion.'}
                             </p>
                         </div>
 

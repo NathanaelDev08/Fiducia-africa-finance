@@ -70,12 +70,16 @@ class UserManagementController extends Controller
         $validated = $request->validate($this->userRules(true));
         $result = $this->service->createUser($validated, $request->user());
 
-        return back()->with(
-            $result['email_sent'] ? 'success' : 'error',
-            $result['email_sent']
+        $flash = [
+            $result['email_sent'] ? 'success' : 'error' => $result['email_sent']
                 ? "Utilisateur créé. Le lien d’activation a été envoyé à {$result['user']->email}."
-                : "Utilisateur créé, mais le lien d’activation n’a pas pu être envoyé à {$result['user']->email}. Renvoyez l’invitation après avoir vérifié la configuration e-mail.",
-        );
+                : "Utilisateur créé, mais l’e-mail d’activation n’a pas été envoyé. Copiez et transmettez le lien de secours ci-dessous.",
+        ];
+        if (! $result['email_sent']) {
+            $flash['activation_url'] = $result['activation_url'];
+        }
+
+        return back()->with($flash);
     }
 
     public function storeForCompany(Request $request)
@@ -87,12 +91,16 @@ class UserManagementController extends Controller
 
         $result = $this->service->createUser($validated, $request->user());
 
-        return back()->with(
-            $result['email_sent'] ? 'success' : 'error',
-            $result['email_sent']
+        $flash = [
+            $result['email_sent'] ? 'success' : 'error' => $result['email_sent']
                 ? "Utilisateur créé. Le lien d’activation a été envoyé à {$result['user']->email}."
-                : "Utilisateur créé, mais le lien d’activation n’a pas pu être envoyé. Vérifiez la configuration e-mail puis renvoyez l’invitation.",
-        );
+                : "Utilisateur créé, mais l’e-mail d’activation n’a pas été envoyé. Copiez et transmettez le lien de secours ci-dessous.",
+        ];
+        if (! $result['email_sent']) {
+            $flash['activation_url'] = $result['activation_url'];
+        }
+
+        return back()->with($flash);
     }
 
     public function updateForCompany(Request $request, User $user)
@@ -128,12 +136,17 @@ class UserManagementController extends Controller
     {
         abort_if($user->email_verified_at, 409, 'Ce compte est déjà activé.');
 
-        $sent = $this->service->resendInvitation($user, request()->user()->name);
+        $result = $this->service->resendInvitation($user, request()->user()->name);
+        $flash = [
+            $result['email_sent'] ? 'success' : 'error' => $result['email_sent']
+                ? "Invitation renvoyée à {$user->email}."
+                : 'L’invitation n’a pas pu être envoyée. Copiez et transmettez le lien de secours ci-dessous.',
+        ];
+        if (! $result['email_sent']) {
+            $flash['activation_url'] = $result['activation_url'];
+        }
 
-        return back()->with(
-            $sent ? 'success' : 'error',
-            $sent ? "Invitation renvoyée à {$user->email}." : 'L’invitation n’a pas pu être envoyée. Vérifiez la configuration e-mail.',
-        );
+        return back()->with($flash);
     }
 
     public function resendActivationForCompany(Request $request, User $user)
@@ -143,12 +156,17 @@ class UserManagementController extends Controller
         $this->assertCompanyMember($user, $company);
         abort_if($user->email_verified_at, 409, 'Ce compte est déjà activé.');
 
-        $sent = $this->service->resendInvitation($user, $request->user()->name);
+        $result = $this->service->resendInvitation($user, $request->user()->name);
+        $flash = [
+            $result['email_sent'] ? 'success' : 'error' => $result['email_sent']
+                ? "Invitation renvoyée à {$user->email}."
+                : 'L’invitation n’a pas pu être envoyée. Copiez et transmettez le lien de secours ci-dessous.',
+        ];
+        if (! $result['email_sent']) {
+            $flash['activation_url'] = $result['activation_url'];
+        }
 
-        return back()->with(
-            $sent ? 'success' : 'error',
-            $sent ? "Invitation renvoyée à {$user->email}." : 'L’invitation n’a pas pu être envoyée. Vérifiez la configuration e-mail.',
-        );
+        return back()->with($flash);
     }
 
     public function resetPassword(User $user)

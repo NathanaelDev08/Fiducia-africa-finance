@@ -6,6 +6,7 @@ use App\Mail\UserActivationMail;
 use App\Models\Company;
 use App\Models\SystemModule;
 use App\Models\User;
+use App\Services\UserActivationService;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Mail;
 use Spatie\Permission\Models\Role;
@@ -157,6 +158,7 @@ class CompanyUserManagementAuthorizationTest extends TestCase
         ]);
 
         $response->assertRedirect();
+        $response->assertSessionMissing('activation_url');
         $user = User::where('email', 'tenant-employee@example.com')->firstOrFail();
         $this->assertTrue($user->companies()->where('companies.id', $company->id)->exists());
         $this->assertNull($user->email_verified_at);
@@ -172,6 +174,70 @@ class CompanyUserManagementAuthorizationTest extends TestCase
                 && str_contains($html, 'Employé')
                 && str_contains($html, 'Hr');
         });
+    }
+
+    public function test_company_admin_receives_a_copyable_activation_link_when_invitation_email_fails(): void
+    {
+        $company = $this->makeCompany('acme-admin-mail-failure');
+        $companyAdmin = User::factory()->create(['email' => 'tenant-admin-mail@example.com']);
+        $companyAdmin->companies()->attach($company->id, ['role' => 'admin', 'is_active' => true]);
+        $companyAdmin->assignRole('admin-company');
+        $module = $this->makeModule('hr');
+
+        $activation = \Mockery::mock(UserActivationService::class)->makePartial();
+        $activation->shouldReceive('send')->once()->andReturn(false);
+        $this->app->instance(UserActivationService::class, $activation);
+
+        $response = $this->actingAs($companyAdmin)->post('/parametrage/users', [
+            'name' => 'Invitee after mail failure',
+            'email' => 'invitee-mail-failure@example.com',
+            'role' => 'employee',
+            'modules' => [$module->id],
+        ]);
+
+        $response->assertRedirect()->assertSessionHas('error');
+        $user = User::where('email', 'invitee-mail-failure@example.com')->firstOrFail();
+        $activationUrl = $response->getSession()->get('activation_url');
+
+        $this->assertIsString($activationUrl);
+        $path = parse_url($activationUrl, PHP_URL_PATH);
+        $this->assertIsString($path);
+        $this->assertMatchesRegularExpression(
+            '#^/activation/'.$user->id.'/[A-Za-z0-9]{64}$#',
+            $path
+        );
+        $token = basename($path);
+        $this->assertTrue($activation->isValid($user, $token));
+    }
+
+    public function test_company_admin_receives_a_new_copyable_link_when_resending_invitation_fails(): void
+    {
+        $company = $this->makeCompany('acme-admin-resend-mail-failure');
+        $companyAdmin = User::factory()->create(['email' => 'tenant-admin-resend@example.com']);
+        $companyAdmin->companies()->attach($company->id, ['role' => 'admin', 'is_active' => true]);
+        $companyAdmin->assignRole('admin-company');
+        $user = User::factory()->create([
+            'email' => 'invitee-resend-failure@example.com',
+            'email_verified_at' => null,
+        ]);
+        $user->companies()->attach($company->id, ['role' => 'employee', 'is_active' => true]);
+
+        $activation = \Mockery::mock(UserActivationService::class)->makePartial();
+        $activation->shouldReceive('send')->once()->andReturn(false);
+        $this->app->instance(UserActivationService::class, $activation);
+
+        $response = $this->actingAs($companyAdmin)->post("/parametrage/users/{$user->id}/resend-activation");
+
+        $response->assertRedirect()->assertSessionHas('error');
+        $activationUrl = $response->getSession()->get('activation_url');
+        $this->assertIsString($activationUrl);
+        $path = parse_url($activationUrl, PHP_URL_PATH);
+        $this->assertIsString($path);
+        $this->assertMatchesRegularExpression(
+            '#^/activation/'.$user->id.'/[A-Za-z0-9]{64}$#',
+            $path
+        );
+        $this->assertTrue($activation->isValid($user->fresh(), basename($path)));
     }
 
     public function test_company_admin_cannot_choose_another_tenant_or_privileged_role(): void

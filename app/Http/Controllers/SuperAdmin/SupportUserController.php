@@ -56,6 +56,10 @@ class SupportUserController extends Controller
             return $user;
         });
 
+        $activationUrl = route('activation.show', [
+            'user' => $user->id,
+            'token' => $user->activation_token,
+        ]);
         $sent = $activation->send($user, $user->activation_token, $request->user()->name);
         $user->offsetUnset('activation_token');
 
@@ -63,12 +67,16 @@ class SupportUserController extends Controller
             Log::warning('Compte Support créé sans e-mail d’activation.', ['user_id' => $user->id]);
         }
 
-        return back()->with(
-            $sent ? 'success' : 'error',
-            $sent
+        $flash = [
+            $sent ? 'success' : 'error' => $sent
                 ? "Compte Support créé. Le lien d’activation a été envoyé à {$user->email}."
-                : "Compte Support créé, mais l’e-mail n’a pas pu être envoyé. Renvoyez l’invitation après avoir vérifié la configuration e-mail.",
-        );
+                : "Compte Support créé, mais l’e-mail n’a pas été envoyé. Copiez et transmettez le lien de secours ci-dessous.",
+        ];
+        if (! $sent) {
+            $flash['activation_url'] = $activationUrl;
+        }
+
+        return back()->with($flash);
     }
 
     public function toggle(Request $request, User $user, SupportAccessService $support)
@@ -94,11 +102,18 @@ class SupportUserController extends Controller
         abort_if($user->email_verified_at, 409, 'Ce compte est déjà activé.');
 
         $token = $activation->issue($user);
+        $activationUrl = route('activation.show', ['user' => $user->id, 'token' => $token]);
         $sent = $activation->send($user, $token, request()->user()->name);
 
-        return back()->with(
-            $sent ? 'success' : 'error',
-            $sent ? "Invitation renvoyée à {$user->email}." : 'L’invitation n’a pas pu être envoyée.',
-        );
+        $flash = [
+            $sent ? 'success' : 'error' => $sent
+                ? "Invitation renvoyée à {$user->email}."
+                : 'L’invitation n’a pas pu être envoyée. Copiez et transmettez le lien de secours ci-dessous.',
+        ];
+        if (! $sent) {
+            $flash['activation_url'] = $activationUrl;
+        }
+
+        return back()->with($flash);
     }
 }

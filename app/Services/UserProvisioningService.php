@@ -28,9 +28,17 @@ class UserProvisioningService
     public function createUser(array $data, User $invitedBy): array
     {
         $provisioned = DB::transaction(fn () => $this->provisionUser($data, $invitedBy));
+        $activationUrl = route('activation.show', [
+            'user' => $provisioned['user']->id,
+            'token' => $provisioned['activation_token'],
+        ]);
         $emailSent = $this->sendInvitation($provisioned, $invitedBy->name);
 
-        return ['user' => $provisioned['user'], 'email_sent' => $emailSent];
+        return [
+            'user' => $provisioned['user'],
+            'email_sent' => $emailSent,
+            'activation_url' => $emailSent ? null : $activationUrl,
+        ];
     }
 
     public function provisionUser(array $data, User $invitedBy): array
@@ -123,11 +131,16 @@ class UserProvisioningService
         );
     }
 
-    public function resendInvitation(User $user, string $invitedBy): bool
+    public function resendInvitation(User $user, string $invitedBy): array
     {
         $token = $this->activation->issue($user);
+        $activationUrl = route('activation.show', ['user' => $user->id, 'token' => $token]);
+        $emailSent = $this->activation->send($user, $token, $invitedBy);
 
-        return $this->activation->send($user, $token, $invitedBy);
+        return [
+            'email_sent' => $emailSent,
+            'activation_url' => $emailSent ? null : $activationUrl,
+        ];
     }
 
     private function buildModuleSync(array $moduleIds, array $modulePermissions): array

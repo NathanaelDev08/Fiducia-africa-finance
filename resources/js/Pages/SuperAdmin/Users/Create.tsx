@@ -29,8 +29,8 @@ export default function Create({ companies, modules, roles }: { companies: Compa
             <div className="w-full px-4 py-8 sm:px-6 lg:px-8">
                 <h1 className="mb-1 text-2xl font-bold"> Créer un utilisateur</h1>
                 <p className="mb-6 text-sm text-gray-500">
-                    Un lien d’activation temporaire sera envoyé par e-mail pour définir son mot de passe.
-                    Un code e-mail sera demandé lors de sa première connexion.
+                    Un lien d’activation sera envoyé par e-mail pour définir son mot de passe.
+                    Si l’envoi échoue, un lien de secours à copier sera affiché. Un code e-mail sera demandé lors de sa première connexion.
                 </p>
 
                 <FormSections sections={[{

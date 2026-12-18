@@ -39,26 +39,57 @@ function patchConfirm() {
 }
 patchConfirm();
 
-interface Toast { id: number; type: 'success' | 'error' | 'info'; text: string; }
+interface Toast {
+    id: number;
+    type: 'success' | 'error' | 'info';
+    text: string;
+    activationUrl?: string;
+    copyMessage?: string;
+}
 
 // ═══════════ POP-UPS (TOASTS) APRÈS CHAQUE ACTION ═══════════
 export default function SystemFeedback() {
     const [toasts, setToasts] = useState<Toast[]>([]);
     const flash: any = (usePage().props as any).flash || {};
 
+    const copyActivationLink = async (id: number, url: string) => {
+        if (!navigator.clipboard?.writeText) {
+            setToasts((items) => items.map((item) => item.id === id
+                ? { ...item, copyMessage: 'Copiez le lien affiché ci-dessus manuellement.' }
+                : item));
+            return;
+        }
+
+        try {
+            await navigator.clipboard.writeText(url);
+            setToasts((items) => items.map((item) => item.id === id
+                ? { ...item, copyMessage: 'Lien copié.' }
+                : item));
+        } catch {
+            setToasts((items) => items.map((item) => item.id === id
+                ? { ...item, copyMessage: 'Copie impossible; sélectionnez le lien et copiez-le manuellement.' }
+                : item));
+        }
+    };
+
     useEffect(() => {
         patchConfirm();
         const items: Toast[] = [];
         if (flash.success) items.push({ id: Date.now() + 1, type: 'success', text: flash.success });
-        if (flash.error) items.push({ id: Date.now() + 2, type: 'error', text: flash.error });
+        if (flash.error) items.push({
+            id: Date.now() + 2,
+            type: 'error',
+            text: flash.error,
+            activationUrl: flash.activation_url || undefined,
+        });
         if (flash.info) items.push({ id: Date.now() + 3, type: 'info', text: flash.info });
         if (items.length) {
             setToasts((t) => [...t, ...items]);
-            items.forEach((it) =>
-                setTimeout(() => setToasts((t) => t.filter((x) => x.id !== it.id)), 5000)
+            items.filter((item) => !item.activationUrl).forEach((item) =>
+                setTimeout(() => setToasts((t) => t.filter((x) => x.id !== item.id)), 5000)
             );
         }
-    }, [flash.success, flash.error, flash.info]);
+    }, [flash.success, flash.error, flash.info, flash.activation_url]);
 
     if (toasts.length === 0) return null;
 
@@ -74,7 +105,7 @@ export default function SystemFeedback() {
     };
 
     return (
-        <div className="fixed top-5 right-5 z-[999] flex flex-col gap-3 max-w-sm w-full pointer-events-none">
+        <div className="fixed top-5 right-5 z-[999] flex w-full max-w-md flex-col gap-3 pointer-events-none">
             {toasts.map((t) => {
                 const Icon = icons[t.type];
 
@@ -85,7 +116,28 @@ export default function SystemFeedback() {
                         style={{ animation: 'sf-slidein .3s ease' }}
                     >
                         <Icon className="h-5 w-5 shrink-0" aria-hidden="true" />
-                        <span className="flex-1">{t.text}</span>
+                        {t.activationUrl ? (
+                            <div className="min-w-0 flex-1 space-y-2">
+                                <p>{t.text}</p>
+                                <input
+                                    aria-label="Lien d’activation de secours"
+                                    readOnly
+                                    value={t.activationUrl}
+                                    onFocus={(event) => event.currentTarget.select()}
+                                    className="w-full rounded-md border border-white/30 bg-black/10 px-2 py-1 text-xs text-white"
+                                />
+                                <div className="flex flex-wrap items-center gap-2">
+                                    <button
+                                        type="button"
+                                        onClick={() => copyActivationLink(t.id, t.activationUrl!)}
+                                        className="rounded-md bg-white/15 px-3 py-1.5 text-xs font-semibold hover:bg-white/25"
+                                    >
+                                        Copier le lien
+                                    </button>
+                                    {t.copyMessage && <span role="status" className="text-xs">{t.copyMessage}</span>}
+                                </div>
+                            </div>
+                        ) : <span className="flex-1">{t.text}</span>}
                         <button
                             type="button"
                             aria-label="Fermer la notification"
