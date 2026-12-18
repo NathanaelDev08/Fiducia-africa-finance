@@ -3,6 +3,7 @@ import CustomFieldsEditor, { type CustomFieldDefinition } from '@/Components/Cus
 import { Head, Link, router, usePage } from '@inertiajs/react';
 import { useState } from 'react';
 import useModulePermissions from '@/Components/useModulePermissions';
+import FormSections from '@/Components/FormSections';
 
 interface Dept { id:number; name:string; }
 interface Pos { id:number; name:string; department_id:number|null; }
@@ -63,8 +64,8 @@ export default function Form({employee,departments,positions,customFieldDefiniti
         {isEdit&&<p className="text-sm text-gray-500 font-mono mt-1">{employee.matricule}</p>}</div>
 
         <form onSubmit={submit} className="space-y-6">
-          {/* IDENTITÉ */}
-          <Section title=" Identité">
+          <FormSections sections={[
+            { title: 'Identité', description: 'Informations personnelles et pièces d’identité', content: (
             <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
               <Field label="Prénom *" error={errors.first_name}><input value={form.first_name} onChange={e=>set('first_name',e.target.value)} className="w-full rounded-md border-gray-300 text-sm" required/></Field>
               <Field label="Nom *" error={errors.last_name}><input value={form.last_name} onChange={e=>set('last_name',e.target.value)} className="w-full rounded-md border-gray-300 text-sm" required/></Field>
@@ -75,10 +76,9 @@ export default function Form({employee,departments,positions,customFieldDefiniti
               <Field label="N° pièce d'identité (CNI)"><input value={form.id_card_number} onChange={e=>set('id_card_number',e.target.value)} className="w-full rounded-md border-gray-300 text-sm"/></Field>
               <Field label="N° CNPS"><input value={form.cnps_number} onChange={e=>set('cnps_number',e.target.value)} className="w-full rounded-md border-gray-300 text-sm"/></Field>
             </div>
-          </Section>
+            ) },
 
-          {/* CONTACT */}
-          <Section title=" Contact & situation">
+            { title: 'Contact & situation', description: 'Coordonnées et situation familiale', content: (
             <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
               <Field label="Email" error={errors.email}><input type="email" value={form.email} onChange={e=>set('email',e.target.value)} className="w-full rounded-md border-gray-300 text-sm"/></Field>
               <Field label="Téléphone"><input value={form.phone} onChange={e=>set('phone',e.target.value)} className="w-full rounded-md border-gray-300 text-sm"/></Field>
@@ -86,10 +86,9 @@ export default function Form({employee,departments,positions,customFieldDefiniti
               <Field label="Nombre d'enfants" error={errors.dependents_count}><input type="number" min="0" value={form.dependents_count} onChange={e=>set('dependents_count',+e.target.value)} className="w-full rounded-md border-gray-300 text-sm"/></Field>
               <div className="md:col-span-2"><Field label="Adresse"><textarea value={form.address} onChange={e=>set('address',e.target.value)} rows={2} className="w-full rounded-md border-gray-300 text-sm"/></Field></div>
             </div>
-          </Section>
+            ) },
 
-          {/* POSTE */}
-          <Section title=" Poste & embauche">
+            { title: 'Poste & embauche', description: 'Affectation, dates et statut professionnel', content: (
             <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
               <Field label="Date d'embauche *" error={errors.hire_date}><input type="date" value={form.hire_date} onChange={e=>set('hire_date',e.target.value)} className="w-full rounded-md border-gray-300 text-sm" required/></Field>
               <Field label="Date d'ancienneté"><input type="date" value={form.seniority_date} onChange={e=>set('seniority_date',e.target.value)} className="w-full rounded-md border-gray-300 text-sm"/></Field>
@@ -97,21 +96,22 @@ export default function Form({employee,departments,positions,customFieldDefiniti
               <Field label="Département" error={errors.department_id}><select value={form.department_id} onChange={e=>{set('department_id',e.target.value);set('position_id','');}} className="w-full rounded-md border-gray-300 text-sm"><option value="">—</option>{departments.map(d=><option key={d.id} value={d.id}>{d.name}</option>)}</select></Field>
               <Field label="Poste" error={errors.position_id}><select value={form.position_id} onChange={e=>set('position_id',e.target.value)} className="w-full rounded-md border-gray-300 text-sm"><option value="">—</option>{deptPositions.map(p=><option key={p.id} value={p.id}>{p.name}</option>)}</select></Field>
             </div>
-          </Section>
+            ) },
 
-          {customFieldDefinitions.length > 0 && <Section title="Champs personnalisés">
-            <CustomFieldsEditor definitions={customFieldDefinitions} values={customFields} errors={errors} onChange={setCustomField}/>
-          </Section>}
-
-          {/* PAIEMENT */}
-          <Section title=" Coordonnées de paiement">
+            ...(customFieldDefinitions.length > 0 ? [{
+              title: 'Champs personnalisés',
+              description: 'Informations complémentaires définies par votre entreprise',
+              content: <CustomFieldsEditor definitions={customFieldDefinitions} values={customFields} errors={errors} onChange={setCustomField}/>,
+            }] : []),
+            { title: 'Coordonnées de paiement', description: 'Mode et coordonnées de versement du salaire', content: (
             <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
               <Field label="Mode de paiement"><select value={form.payment_method} onChange={e=>set('payment_method',e.target.value)} className="w-full rounded-md border-gray-300 text-sm"><option value="bank">Virement bancaire</option><option value="mobile_money">Mobile Money</option><option value="cash">Espèces</option></select></Field>
               <Field label="Banque"><input value={form.bank_name} onChange={e=>set('bank_name',e.target.value)} className="w-full rounded-md border-gray-300 text-sm"/></Field>
               <Field label="N° compte bancaire"><input value={form.bank_account} onChange={e=>set('bank_account',e.target.value)} className="w-full rounded-md border-gray-300 text-sm"/></Field>
               <Field label="Mobile Money"><input value={form.mobile_money} onChange={e=>set('mobile_money',e.target.value)} className="w-full rounded-md border-gray-300 text-sm"/></Field>
             </div>
-          </Section>
+            ) },
+          ]}/>
 
           <div className="flex justify-end gap-3">
             <Link href={route('hr.index',{tab:'employes'})} className="px-5 py-2.5 text-sm font-medium text-gray-700 bg-white border border-gray-300 rounded-md hover:bg-gray-50">Annuler</Link>
@@ -125,10 +125,6 @@ export default function Form({employee,departments,positions,customFieldDefiniti
   );
 }
 
-function Section({title,children}:{title:string;children:React.ReactNode}){
-  return (<div className="rounded-2xl border border-gray-200 bg-white p-6 shadow-sm dark:border-gray-700 dark:bg-gray-800">
-    <h3 className="mb-4 border-b border-gray-100 pb-3 font-semibold text-gray-900 dark:border-gray-700 dark:text-gray-100">{title}</h3>{children}</div>);
-}
 function Field({label,error,children}:{label:string;error?:string;children:React.ReactNode}){
   return (<div><label className="block text-sm font-medium text-gray-700 mb-1">{label}</label>{children}{error&&<p className="text-xs text-red-600 mt-1">{error}</p>}</div>);
 }

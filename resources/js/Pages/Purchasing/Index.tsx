@@ -11,6 +11,7 @@ import SummaryCard from '@/Components/SummaryCard';
 import TabBar from '@/Components/TabBar';
 import { downloadCsv } from '@/lib/export-csv';
 import useModulePermissions from '@/Components/useModulePermissions';
+import FormSections from '@/Components/FormSections';
 
 interface Supplier { id:number; code:string; name:string; contact_name:string|null; email:string|null; phone:string|null; tax_number:string|null; account_number:string|null; is_active:boolean; custom_fields:Record<string,string|number|boolean|null>; }
 interface Order { id:number; reference:string; supplier:{id:number;name:string}; order_date:string; expected_date:string|null; status:string; total_ttc:number; }
@@ -133,7 +134,10 @@ function SupplierModal({mode,item,customFieldDefinitions,onClose}:{mode:'create'
   const set=(k:string,v:any)=>setForm(f=>({...f,[k]:v}));
   const setCustomField=(key:string,value:string|number|boolean)=>setForm(current=>({...current,custom_fields:{...current.custom_fields,[key]:value}}));
   return (<ModalShell title={mode==='create'?' Fournisseur':' Fournisseur'} onClose={onClose}>
-    <form onSubmit={submit} className="space-y-3">
+    <form onSubmit={submit} className="space-y-4">
+      <FormSections sections={[
+        { title: 'Identité et contact', description: 'Informations principales du fournisseur', content: (
+          <>
       <div className="grid grid-cols-2 gap-3">
         <Field label="Code *" error={errors.code}><input value={form.code} onChange={e=>set('code',e.target.value)} className="w-full rounded-md border-gray-300 text-sm" required/></Field>
         <Field label="Nom *" error={errors.name}><input value={form.name} onChange={e=>set('name',e.target.value)} className="w-full rounded-md border-gray-300 text-sm" required/></Field>
@@ -143,11 +147,18 @@ function SupplierModal({mode,item,customFieldDefinitions,onClose}:{mode:'create'
         <Field label="Email" error={errors.email}><input type="email" value={form.email} onChange={e=>set('email',e.target.value)} className="w-full rounded-md border-gray-300 text-sm"/></Field>
         <Field label="Téléphone"><input value={form.phone} onChange={e=>set('phone',e.target.value)} className="w-full rounded-md border-gray-300 text-sm"/></Field>
       </div>
+          </>
+        ) },
+        { title: 'Informations fiscales', description: 'Identification fiscale et champs complémentaires', content: (
+          <>
       <div className="grid grid-cols-2 gap-3">
         <Field label="N° fiscal (NCC)"><input value={form.tax_number} onChange={e=>set('tax_number',e.target.value)} className="w-full rounded-md border-gray-300 text-sm"/></Field>
         <Field label="Compte 401"><input value={form.account_number} onChange={e=>set('account_number',e.target.value)} placeholder="401XXXXX" className="w-full rounded-md border-gray-300 text-sm font-mono"/></Field>
       </div>
       <CustomFieldsEditor definitions={customFieldDefinitions} values={form.custom_fields} errors={errors} onChange={setCustomField}/>
+          </>
+        ) },
+      ]}/>
       <ModalFooter onClose={onClose}/>
     </form></ModalShell>);
 }
@@ -196,6 +207,8 @@ function OrderModal({suppliers,onClose}:{suppliers:Supplier[];onClose:()=>void})
     router.post(route('purchasing.orders.store'),{supplier_id:supplierId,expected_date:expected||null,items},{onError:(er:any)=>setErrors(er),onSuccess:onClose});};
   return (<ModalShell title=" Bon de commande" onClose={onClose} size="lg">
     <form onSubmit={submit} className="space-y-3">
+      <FormSections sections={[
+        { title: 'Fournisseur et réception', description: 'Fournisseur et date prévisionnelle de réception', content: (
       <div className="grid grid-cols-2 gap-3">
         <Field label="Fournisseur *" error={errors.supplier_id}>
           <select value={supplierId} onChange={e=>setSupplierId(e.target.value)} className="w-full rounded-md border-gray-300 text-sm" required>
@@ -203,6 +216,9 @@ function OrderModal({suppliers,onClose}:{suppliers:Supplier[];onClose:()=>void})
           </select></Field>
         <Field label="Date prévue"><input type="date" value={expected} onChange={e=>setExpected(e.target.value)} className="w-full rounded-md border-gray-300 text-sm"/></Field>
       </div>
+          ) },
+          { title: 'Articles commandés', description: 'Lignes de commande et total estimé', content: (
+            <>
       <div>
         <div className="flex justify-between items-center mb-2">
           <label className="block text-sm font-medium text-gray-700">Lignes *</label>
@@ -222,6 +238,9 @@ function OrderModal({suppliers,onClose}:{suppliers:Supplier[];onClose:()=>void})
         </div>
       </div>
       <div className="text-right font-bold text-lg border-t pt-2">Total TTC : {formatMoney(total)}</div>
+          </>
+        ) },
+      ]}/>
       <ModalFooter onClose={onClose}/>
     </form></ModalShell>);
 }
@@ -326,6 +345,9 @@ function InvoiceModal({suppliers,expenseAccounts,stockItems,warehouses,onClose}:
     router.post(route('purchasing.invoices.store'),{supplier_id:supplierId,supplier_invoice_number:supplierInvNum,invoice_date:invoiceDate,due_date:dueDate||null,items:items.map(it=>({...it,account_id:it.account_id||null,stock_item_id:it.stock_item_id||null,description:it.stock_item_id?(stockItems.find(stock=>stock.id===+it.stock_item_id)?.name||it.description):it.description}))},{onError:(er:any)=>setErrors(er),onSuccess:onClose});};
   return (<ModalShell title=" Facture fournisseur" onClose={onClose} size="lg">
     <form onSubmit={submit} className="space-y-3">
+      <FormSections sections={[
+        { title: 'Fournisseur et dates', description: 'Informations de la facture fournisseur', content: (
+          <>
       <div className="grid grid-cols-2 gap-3">
         <Field label="Fournisseur *" error={errors.supplier_id}>
           <select value={supplierId} onChange={e=>setSupplierId(e.target.value)} className="w-full rounded-md border-gray-300 text-sm" required>
@@ -337,6 +359,10 @@ function InvoiceModal({suppliers,expenseAccounts,stockItems,warehouses,onClose}:
         <Field label="Date facture *" error={errors.invoice_date}><input type="date" value={invoiceDate} onChange={e=>setInvoiceDate(e.target.value)} className="w-full rounded-md border-gray-300 text-sm" required/></Field>
         <Field label="Échéance"><input type="date" value={dueDate} onChange={e=>setDueDate(e.target.value)} className="w-full rounded-md border-gray-300 text-sm"/></Field>
       </div>
+          </>
+        ) },
+        { title: 'Lignes de facture', description: 'Articles reçus, lots, comptes et montants', content: (
+          <>
       <div>
         <div className="flex justify-between items-center mb-2">
           <label className="block text-sm font-medium text-gray-700">Lignes *</label>
@@ -366,6 +392,9 @@ function InvoiceModal({suppliers,expenseAccounts,stockItems,warehouses,onClose}:
         </div>
       </div>
       <div className="text-right font-bold text-lg border-t pt-2">Total TTC : {formatMoney(total)}</div>
+          </>
+        ) },
+      ]}/>
       <ModalFooter onClose={onClose}/>
     </form></ModalShell>);
 }

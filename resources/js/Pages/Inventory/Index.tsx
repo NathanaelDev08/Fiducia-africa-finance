@@ -7,6 +7,7 @@ import { AlertTriangle, CircleDollarSign, Package } from 'lucide-react';
 import SummaryCard from '@/Components/SummaryCard';
 import TabBar from '@/Components/TabBar';
 import useModulePermissions from '@/Components/useModulePermissions';
+import FormSections from '@/Components/FormSections';
 
 interface Warehouse { id:number; code:string; name:string; }
 interface Item { id:number; code:string; name:string; category:string|null; unit:string; quantity_on_hand:number; unit_cost:number; value:number; reorder_threshold:number; below_threshold:boolean; is_active:boolean; warehouse_id:number|null; barcode?:string|null; costing_method?:string; lot_number?:string|null; }
@@ -94,6 +95,9 @@ function ItemModal({mode,item,warehouses,onClose}:{mode:'create'|'edit';item?:It
   };
   const set = (k:string, v:any) => setForm(f => ({...f, [k]: v}));
   return (<ModalShell title={mode==='create'?' Article':' Article'} onClose={onClose}><form onSubmit={submit} className="space-y-3">
+    <FormSections sections={[
+      { title: 'Identification de l’article', description: 'Code, désignation, catégorie et unité', content: (
+        <>
     <div className="grid grid-cols-2 gap-3">
       <Field label="Code *" error={errors.code}><input value={form.code} onChange={e=>set('code',e.target.value)} className="w-full rounded-md border-gray-300 text-sm" required/></Field>
       <Field label="Désignation *" error={errors.name}><input value={form.name} onChange={e=>set('name',e.target.value)} className="w-full rounded-md border-gray-300 text-sm" required/></Field>
@@ -106,11 +110,18 @@ function ItemModal({mode,item,warehouses,onClose}:{mode:'create'|'edit';item?:It
       <Field label="Code-barres"><input value={form.barcode} onChange={e=>set('barcode',e.target.value)} className="w-full rounded-md border-gray-300 text-sm font-mono" placeholder="EAN / UPC / QR"/></Field>
       <Field label="Méthode de coût"><select value={form.costing_method} onChange={e=>set('costing_method',e.target.value)} className="w-full rounded-md border-gray-300 text-sm"><option value="average">Coût moyen pondéré</option><option value="fifo">FIFO</option></select></Field>
     </div>
+        </>
+      ) },
+      { title: 'Paramètres de stock', description: 'Valorisation, seuil et entrepôt par défaut', content: (
+        <>
     <div className="grid grid-cols-2 gap-3">
       <Field label="Coût unitaire"><input type="number" min="0" step="0.01" value={form.unit_cost} onChange={e=>set('unit_cost',+e.target.value)} className="w-full rounded-md border-gray-300 text-sm"/></Field>
       <Field label="Seuil de réappro."><input type="number" min="0" step="0.01" value={form.reorder_threshold} onChange={e=>set('reorder_threshold',+e.target.value)} className="w-full rounded-md border-gray-300 text-sm"/></Field>
     </div>
     <Field label="Entrepôt par défaut"><select value={form.warehouse_id} onChange={e=>set('warehouse_id',e.target.value||null)} className="w-full rounded-md border-gray-300 text-sm"><option value="">Aucun</option>{warehouses.map(warehouse=><option key={warehouse.id} value={warehouse.id}>{warehouse.code} · {warehouse.name}</option>)}</select></Field>
+        </>
+      ) },
+    ]}/>
     <ModalFooter onClose={onClose}/></form></ModalShell>);
 }
 
@@ -184,6 +195,9 @@ function MovementModal({items,warehouses,onClose}:{items:Item[];warehouses:Wareh
   };
   const set = (k:string, v:any) => setForm(f => ({...f, [k]: v}));
   return (<ModalShell title=" Nouveau mouvement" onClose={onClose}><form onSubmit={submit} className="space-y-3">
+    <FormSections sections={[
+      { title: 'Mouvement de stock', description: 'Article, type, quantité et date', content: (
+        <>
     <Field label="Article *" error={errors.stock_item_id}>
       <select value={form.stock_item_id} onChange={e=>set('stock_item_id',+e.target.value)} className="w-full rounded-md border-gray-300 text-sm" required>
         {items.map(i => <option key={i.id} value={i.id}>{i.code} · {i.name} (dispo : {i.quantity_on_hand} {i.unit})</option>)}
@@ -200,6 +214,10 @@ function MovementModal({items,warehouses,onClose}:{items:Item[];warehouses:Wareh
       <Field label="Quantité *" error={errors.quantity}><input type="number" min="0.01" step="0.01" value={form.quantity} onChange={e=>set('quantity',+e.target.value)} className="w-full rounded-md border-gray-300 text-sm" required/></Field>
     </div>
     <Field label="Date *" error={errors.movement_date}><input type="date" value={form.movement_date} onChange={e=>set('movement_date',e.target.value)} className="w-full rounded-md border-gray-300 text-sm" required/></Field>
+        </>
+      ) },
+      { title: 'Traçabilité et valorisation', description: 'Entrepôt, coût et références de lot ou série', content: (
+        <>
     <div className="grid grid-cols-2 gap-3">
       <Field label="Entrepôt"><select value={form.warehouse_id} onChange={e=>set('warehouse_id',e.target.value)} className="w-full rounded-md border-gray-300 text-sm"><option value="">Par défaut de l’article</option>{warehouses.map(warehouse=><option key={warehouse.id} value={warehouse.id}>{warehouse.code} · {warehouse.name}</option>)}</select></Field>
       <Field label="Coût unitaire"><input type="number" min="0" step="0.01" value={form.unit_cost} onChange={e=>set('unit_cost',+e.target.value)} className="w-full rounded-md border-gray-300 text-sm"/></Field>
@@ -209,6 +227,9 @@ function MovementModal({items,warehouses,onClose}:{items:Item[];warehouses:Wareh
       <Field label="Lot"><input value={form.lot_number} onChange={e=>set('lot_number',e.target.value)} className="w-full rounded-md border-gray-300 text-sm"/></Field>
       <Field label="N° de série"><input value={form.serial_number} onChange={e=>set('serial_number',e.target.value)} className="w-full rounded-md border-gray-300 text-sm"/></Field>
     </div>
+        </>
+      ) },
+    ]}/>
     <ModalFooter onClose={onClose}/></form></ModalShell>);
 }
 

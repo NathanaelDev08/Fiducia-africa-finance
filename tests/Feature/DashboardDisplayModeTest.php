@@ -148,6 +148,24 @@ class DashboardDisplayModeTest extends TestCase
             ->assertInertia(fn (Assert $page) => $page->component('Cash/Index'));
     }
 
+    public function test_launcher_preference_is_shared_to_module_pages(): void
+    {
+        \DB::table('dashboard_preferences')->insert([
+            'user_id' => $this->user->id,
+            'company_id' => $this->company->id,
+            'preferences' => json_encode(['home_view' => 'launcher']),
+            'created_at' => now(),
+            'updated_at' => now(),
+        ]);
+        $this->grantAccountingModule();
+
+        $this->get(route('accounting.index'))
+            ->assertOk()
+            ->assertInertia(fn (Assert $page) => $page
+                ->component('Accounting/Index')
+                ->where('homeView', 'launcher'));
+    }
+
     private function grantAccountingModule(): void
     {
         $this->grantModule('accounting', 'Comptabilité', 1);

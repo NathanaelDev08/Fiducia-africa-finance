@@ -7,6 +7,7 @@ import { Building2, Landmark, TrendingDown, Wallet } from 'lucide-react';
 import SummaryCard from '@/Components/SummaryCard';
 import TabBar from '@/Components/TabBar';
 import useModulePermissions from '@/Components/useModulePermissions';
+import FormSections from '@/Components/FormSections';
 
 interface Asset { id:number; code:string; name:string; acquisition_date:string; acquisition_cost:number; residual_value:number; useful_life_months:number; monthly:number; status:string; accumulated:number; net_book_value:number; }
 interface Dep { id:number; asset:{code:string;name:string}; period:string; amount:number; accumulated:number; net_book_value:number; status:string; is_posted:boolean; }
@@ -81,16 +82,26 @@ function AssetModal({mode,item,onClose}:{mode:'create'|'edit';item?:Asset;onClos
     if(mode==='create')router.post(route('assets.store'),form,o);else router.put(route('assets.update',item!.id),form,o);};
   const set=(k:string,v:any)=>setForm(f=>({...f,[k]:v}));
   return (<ModalShell title={mode==='create'?' Immobilisation':' Immobilisation'} onClose={onClose}><form onSubmit={submit} className="space-y-3">
+    <FormSections sections={[
+      { title: 'Identification et acquisition', description: 'Désignation, date et valeur d’acquisition', content: (
+        <>
     <div className="grid grid-cols-2 gap-3"><Field label="Code *" error={errors.code}><input value={form.code} onChange={e=>set('code',e.target.value)} className="w-full rounded-md border-gray-300 text-sm" required/></Field>
     <Field label="Désignation *" error={errors.name}><input value={form.name} onChange={e=>set('name',e.target.value)} className="w-full rounded-md border-gray-300 text-sm" required/></Field></div>
-    <div className="grid grid-cols-2 gap-3"><Field label="Date acquisition *" error={errors.acquisition_date}><input type="date" value={form.acquisition_date} onChange={e=>set('acquisition_date',e.target.value)} className="w-full rounded-md border-gray-300 text-sm" required/></Field>
-    <Field label="Durée (mois) *" error={errors.useful_life_months}><input type="number" min="1" value={form.useful_life_months} onChange={e=>set('useful_life_months',+e.target.value)} className="w-full rounded-md border-gray-300 text-sm" required/></Field></div>
+    <div className="grid grid-cols-2 gap-3"><Field label="Date acquisition *" error={errors.acquisition_date}><input type="date" value={form.acquisition_date} onChange={e=>set('acquisition_date',e.target.value)} className="w-full rounded-md border-gray-300 text-sm" required/></Field></div>
     <div className="grid grid-cols-2 gap-3"><Field label="Coût acquisition *" error={errors.acquisition_cost}><input type="number" min="0" value={form.acquisition_cost} onChange={e=>set('acquisition_cost',+e.target.value)} className="w-full rounded-md border-gray-300 text-sm" required/></Field>
     <Field label="Valeur résiduelle"><input type="number" min="0" value={form.residual_value} onChange={e=>set('residual_value',+e.target.value)} className="w-full rounded-md border-gray-300 text-sm"/></Field></div>
+        </>
+      ) },
+      { title: 'Amortissement et comptabilisation', description: 'Durée d’utilisation et comptes comptables associés', content: (
+        <>
+    <div className="mb-4"><Field label="Durée (mois) *" error={errors.useful_life_months}><input type="number" min="1" value={form.useful_life_months} onChange={e=>set('useful_life_months',+e.target.value)} className="w-full rounded-md border-gray-300 text-sm" required/></Field></div>
     <div className="grid grid-cols-3 gap-3">
       <Field label="Compte actif (21x)"><input value={form.account_asset} onChange={e=>set('account_asset',e.target.value)} placeholder="211" className="w-full rounded-md border-gray-300 text-sm font-mono"/></Field>
       <Field label="Compte amort. (28x)"><input value={form.account_depreciation} onChange={e=>set('account_depreciation',e.target.value)} placeholder="281" className="w-full rounded-md border-gray-300 text-sm font-mono"/></Field>
       <Field label="Compte dotation (68x)"><input value={form.account_expense} onChange={e=>set('account_expense',e.target.value)} placeholder="681" className="w-full rounded-md border-gray-300 text-sm font-mono"/></Field></div>
+        </>
+      ) },
+    ]}/>
     <ModalFooter onClose={onClose}/></form></ModalShell>);
 }
 

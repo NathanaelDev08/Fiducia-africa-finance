@@ -22,7 +22,18 @@ export default function ErpLayout({ children }: PropsWithChildren) {
     const page = usePage<ErpPageProps>();
     const { auth, currentCompany, supportSession } = page.props;
     const isAppLauncher = page.component === 'AppLauncher';
-    const isGridWorkspace = isAppLauncher || page.props.homeView === 'launcher';
+    const displayModeStorageKey = `fiducia-display-mode:${auth.user.id}:${currentCompany?.id ?? 'none'}`;
+    const [displayMode, setDisplayMode] = useState<'dashboard' | 'launcher'>(() => {
+        if (typeof window === 'undefined') {
+            return page.props.homeView === 'launcher' ? 'launcher' : 'dashboard';
+        }
+        const stored = window.localStorage.getItem(displayModeStorageKey);
+        if (stored === 'launcher' || stored === 'dashboard') {
+            return stored;
+        }
+        return page.props.homeView === 'launcher' ? 'launcher' : 'dashboard';
+    });
+    const isGridWorkspace = isAppLauncher || displayMode === 'launcher';
     const [showingNavigationDropdown, setShowingNavigationDropdown] = useState(false);
     const [companies, setCompanies] = useState<Company[]>([]);
     const [notifCount, setNotifCount] = useState(0);
@@ -38,6 +49,14 @@ export default function ErpLayout({ children }: PropsWithChildren) {
 
         router.visit(isGridWorkspace ? route('applications.index') : route('dashboard'));
     };
+
+    useEffect(() => {
+        const serverMode = page.props.homeView;
+        if (serverMode === 'launcher' || serverMode === 'dashboard') {
+            setDisplayMode(serverMode);
+            window.localStorage.setItem(displayModeStorageKey, serverMode);
+        }
+    }, [page.props.homeView, displayModeStorageKey]);
 
     useEffect(() => {
         const refreshSharedData = () => {
@@ -95,6 +114,12 @@ export default function ErpLayout({ children }: PropsWithChildren) {
 
     const changeDisplayMode = () => {
         const homeView = isGridWorkspace ? 'dashboard' : 'launcher';
+        setDisplayMode(homeView);
+        try {
+            window.localStorage.setItem(displayModeStorageKey, homeView);
+        } catch {
+            // The server preference remains authoritative if browser storage is unavailable.
+        }
         router.patch(route('dashboard.preferences'), { home_view: homeView }, {
             preserveScroll: true,
             onSuccess: () => router.visit(homeView === 'launcher'

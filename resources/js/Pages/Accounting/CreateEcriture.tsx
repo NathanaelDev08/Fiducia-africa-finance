@@ -11,6 +11,7 @@ import PrimaryButton from '@/Components/PrimaryButton';
 import SecondaryButton from '@/Components/SecondaryButton';
 import useModulePermissions from '@/Components/useModulePermissions';
 import { FileText, BookOpen, Notebook, Scale, List, Plus, Trash2 } from 'lucide-react';
+import FormSections from '@/Components/FormSections';
 
 interface Journal { id: number; code: string; name: string; }
 interface Account { id: number; number: string; name: string; }
@@ -151,8 +152,10 @@ export default function CreateEcriture({ journals, accounts, activeTab, errors }
                 <h1 className="text-2xl font-bold text-gray-900 dark:text-gray-100 mb-6">Nouvelle Écriture Comptable</h1>
                 <Tabs tabs={tabs} />
 
-                <form onSubmit={handleSubmit} className="bg-white dark:bg-gray-800 p-6 rounded-lg border border-gray-200 dark:border-gray-700">
-                    {/* Informations générales */}
+                <form onSubmit={handleSubmit} className="space-y-5">
+                    <FormSections sections={[
+                      { title: 'Informations générales', description: 'Journal, date et libellé de l’écriture comptable', content: (
+                        <>
                     <div className="grid grid-cols-1 md:grid-cols-2 gap-4 mb-6">
                         <div>
                             <InputLabel required>Journal</InputLabel>
@@ -201,8 +204,10 @@ export default function CreateEcriture({ journals, accounts, activeTab, errors }
                             <InputError message={errors.description} className="mt-1" />
                         </div>
                     </div>
+                        </>
+                      ) },
 
-                    {/* Lignes d'écriture */}
+                      { title: 'Lignes d’écriture', description: 'Comptes, montants et équilibre de l’écriture', content: (
                     <div className="mb-4">
                         <div className="flex justify-between items-center mb-3">
                             <h3 className="text-lg font-semibold text-gray-900 dark:text-gray-100">Lignes d'écriture</h3>
@@ -314,6 +319,8 @@ export default function CreateEcriture({ journals, accounts, activeTab, errors }
 
                         <InputError message={errors.lines} className="mt-2" />
                     </div>
+                      ) },
+                    ]}/>
 
                     {/* Options et boutons */}
                     <div className="flex items-center justify-between mt-6 pt-4 border-t border-gray-200 dark:border-gray-700">

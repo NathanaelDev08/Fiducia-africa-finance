@@ -8,6 +8,7 @@ import InputError from '@/Components/InputError';
 import PrimaryButton from '@/Components/PrimaryButton';
 import SecondaryButton from '@/Components/SecondaryButton';
 import { Calendar, FileText, List, BookOpen } from 'lucide-react';
+import FormSections from '@/Components/FormSections';
 
 export default function CreatePeriode({ activeTab, errors }: any) {
     const tabs = [
@@ -42,8 +43,11 @@ export default function CreatePeriode({ activeTab, errors }: any) {
                 <h1 className="text-2xl font-bold text-gray-900 dark:text-gray-100 mb-6">Nouvelle Période de Paie</h1>
                 <Tabs tabs={tabs} />
 
-                <form onSubmit={handleSubmit} className="bg-white dark:bg-gray-800 p-6 rounded-lg border border-gray-200 dark:border-gray-700 max-w-2xl">
-                    <div className="grid grid-cols-1 md:grid-cols-2 gap-4 mb-6">
+                <form onSubmit={handleSubmit} className="max-w-3xl space-y-5">
+                    <FormSections sections={[
+                      { title: 'Période de paie', description: 'Référence et dates de la période concernée', content: (
+                        <>
+                        <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                         <div>
                             <InputLabel required>Nom de la période</InputLabel>
                             <TextInput type="text" className="w-full" value={data.name} onChange={(e) => setData('name', e.target.value)} />
@@ -53,9 +57,9 @@ export default function CreatePeriode({ activeTab, errors }: any) {
                             <InputLabel>Référence</InputLabel>
                             <TextInput type="text" className="w-full" value={data.reference} onChange={(e) => setData('reference', e.target.value)} />
                         </div>
-                    </div>
+                        </div>
 
-                    <div className="grid grid-cols-1 md:grid-cols-2 gap-4 mb-6">
+                        <div className="mt-5 grid grid-cols-1 md:grid-cols-2 gap-4">
                         <div>
                             <InputLabel required>Début de période</InputLabel>
                             <TextInput type="date" className="w-full" value={data.period_start} onChange={(e) => setData('period_start', e.target.value)} />
@@ -66,9 +70,12 @@ export default function CreatePeriode({ activeTab, errors }: any) {
                             <TextInput type="date" className="w-full" value={data.period_end} onChange={(e) => setData('period_end', e.target.value)} />
                             <InputError message={errors.period_end} className="mt-1" />
                         </div>
-                    </div>
+                        </div>
+                        </>
+                      ) },
 
-                    <div className="grid grid-cols-1 md:grid-cols-2 gap-4 mb-6">
+                      { title: 'Paiement et notes', description: 'Date prévisionnelle et informations complémentaires', content: (
+                        <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                         <div>
                             <InputLabel>Date de paiement</InputLabel>
                             <TextInput type="date" className="w-full" value={data.payment_date} onChange={(e) => setData('payment_date', e.target.value)} />
@@ -77,7 +84,9 @@ export default function CreatePeriode({ activeTab, errors }: any) {
                             <InputLabel>Notes</InputLabel>
                             <TextInput type="text" className="w-full" value={data.notes} onChange={(e) => setData('notes', e.target.value)} placeholder="Notes optionnelles" />
                         </div>
-                    </div>
+                        </div>
+                      ) },
+                    ]}/>
 
                     <div className="flex justify-end space-x-3 mt-6 pt-4 border-t border-gray-200 dark:border-gray-700">
                         <SecondaryButton type="button" onClick={() => reset()}>

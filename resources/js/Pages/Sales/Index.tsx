@@ -11,6 +11,7 @@ import SummaryCard from '@/Components/SummaryCard';
 import TabBar from '@/Components/TabBar';
 import { downloadCsv } from '@/lib/export-csv';
 import useModulePermissions from '@/Components/useModulePermissions';
+import FormSections from '@/Components/FormSections';
 
 interface Client { id:number; code:string; name:string; contact_name:string|null; email:string|null; phone:string|null; tax_number:string|null; account_number:string|null; is_active:boolean; custom_fields:Record<string,string|number|boolean|null>; }
 interface OrderItem { id:number; description:string; quantity:number; converted_quantity:number; unit_price:number; tax_rate:number; }
@@ -113,15 +114,25 @@ function ClientModal({mode,item,customFieldDefinitions,onClose}:{mode:'create'|'
     if(mode==='create')router.post(route('sales.clients.store'),form,o);else router.put(route('sales.clients.update',item!.id),form,o);};
   const set=(k:string,v:any)=>setForm(f=>({...f,[k]:v}));
   const setCustomField=(key:string,value:string|number|boolean)=>setForm(current=>({...current,custom_fields:{...current.custom_fields,[key]:value}}));
-  return (<ModalShell title={mode==='create'?' Client':' Client'} onClose={onClose}><form onSubmit={submit} className="space-y-3">
+  return (<ModalShell title={mode==='create'?' Client':' Client'} onClose={onClose}><form onSubmit={submit} className="space-y-4">
+    <FormSections sections={[
+      { title: 'Identité et contact', description: 'Informations principales du client', content: (
+        <>
     <div className="grid grid-cols-2 gap-3"><Field label="Code *" error={errors.code}><input value={form.code} onChange={e=>set('code',e.target.value)} className="w-full rounded-md border-gray-300 text-sm" required/></Field>
     <Field label="Nom *" error={errors.name}><input value={form.name} onChange={e=>set('name',e.target.value)} className="w-full rounded-md border-gray-300 text-sm" required/></Field></div>
     <Field label="Contact"><input value={form.contact_name} onChange={e=>set('contact_name',e.target.value)} className="w-full rounded-md border-gray-300 text-sm"/></Field>
     <div className="grid grid-cols-2 gap-3"><Field label="Email"><input type="email" value={form.email} onChange={e=>set('email',e.target.value)} className="w-full rounded-md border-gray-300 text-sm"/></Field>
     <Field label="Téléphone"><input value={form.phone} onChange={e=>set('phone',e.target.value)} className="w-full rounded-md border-gray-300 text-sm"/></Field></div>
+        </>
+      ) },
+      { title: 'Informations fiscales', description: 'Identification fiscale et champs complémentaires', content: (
+        <>
     <div className="grid grid-cols-2 gap-3"><Field label="N° fiscal"><input value={form.tax_number} onChange={e=>set('tax_number',e.target.value)} className="w-full rounded-md border-gray-300 text-sm"/></Field>
     <Field label="Compte 411"><input value={form.account_number} onChange={e=>set('account_number',e.target.value)} placeholder="411XXXXX" className="w-full rounded-md border-gray-300 text-sm font-mono"/></Field></div>
     <CustomFieldsEditor definitions={customFieldDefinitions} values={form.custom_fields} errors={errors} onChange={setCustomField}/>
+        </>
+      ) },
+    ]}/>
     <ModalFooter onClose={onClose}/></form></ModalShell>);
 }
 
@@ -204,11 +215,19 @@ function OrderModal({clients,onClose}:{clients:Client[];onClose:()=>void}){
   const total=items.reduce((s,it)=>s+(it.quantity*it.unit_price*(1+it.tax_rate/100)),0);
   const submit=(e:React.FormEvent)=>{e.preventDefault();router.post(route('sales.orders.store'),{client_id:clientId,validity_date:validity||null,items},{onError:(er:any)=>setErrors(er),onSuccess:onClose});};
   return (<ModalShell title=" Devis" onClose={onClose} size="lg"><form onSubmit={submit} className="space-y-3">
+    <FormSections sections={[
+      { title: 'Client et validité', description: 'Choisissez le client et la période de validité du devis', content: (
     <div className="grid grid-cols-2 gap-3">
       <Field label="Client *" error={errors.client_id}><select value={clientId} onChange={e=>setClientId(e.target.value)} className="w-full rounded-md border-gray-300 text-sm" required><option value="">—</option>{clients.map(c=><option key={c.id} value={c.id}>{c.code} - {c.name}</option>)}</select></Field>
       <Field label="Validité"><input type="date" value={validity} onChange={e=>setValidity(e.target.value)} className="w-full rounded-md border-gray-300 text-sm"/></Field></div>
-    <ItemsEditor items={items} addItem={addItem} removeItem={removeItem} updateItem={updateItem}/>
-    <div className="text-right font-bold text-lg border-t pt-2">Total TTC : {formatMoney(total)}</div>
+      ) },
+      { title: 'Articles du devis', description: 'Composez les lignes et vérifiez le total TTC', content: (
+        <>
+          <ItemsEditor items={items} addItem={addItem} removeItem={removeItem} updateItem={updateItem}/>
+          <div className="mt-4 border-t pt-2 text-right text-lg font-bold">Total TTC : {formatMoney(total)}</div>
+        </>
+      ) },
+    ]}/>
     <ModalFooter onClose={onClose}/></form></ModalShell>);
 }
 
@@ -339,6 +358,9 @@ function InvoiceModal({clients,revenueAccounts,stockItems,warehouses,onClose}:{c
   const total=items.reduce((s,it)=>s+(it.quantity*it.unit_price*(1+it.tax_rate/100)),0);
   const submit=(e:React.FormEvent)=>{e.preventDefault();router.post(route('sales.invoices.store'),{client_id:clientId,invoice_date:invoiceDate,due_date:dueDate||null,recurring_interval:recurringInterval||null,next_invoice_date:nextInvoiceDate||null,items:items.map(it=>({...it,account_id:it.account_id||null,stock_item_id:it.stock_item_id||null,description:it.stock_item_id?(stockItems.find(stock=>stock.id===+it.stock_item_id)?.name||it.description):it.description}))},{onError:(er:any)=>setErrors(er),onSuccess:onClose});};
   return (<ModalShell title=" Facture de vente" onClose={onClose} size="lg"><form onSubmit={submit} className="space-y-3">
+    <FormSections sections={[
+      { title: 'Client et échéance', description: 'Client, dates de facturation et options récurrentes', content: (
+        <>
     <div className="grid grid-cols-3 gap-3">
       <Field label="Client *" error={errors.client_id}><select value={clientId} onChange={e=>setClientId(e.target.value)} className="w-full rounded-md border-gray-300 text-sm" required><option value="">—</option>{clients.map(c=><option key={c.id} value={c.id}>{c.code} - {c.name}</option>)}</select></Field>
       <Field label="Date *" error={errors.invoice_date}><input type="date" value={invoiceDate} onChange={e=>setInvoiceDate(e.target.value)} className="w-full rounded-md border-gray-300 text-sm" required/></Field>
@@ -347,8 +369,15 @@ function InvoiceModal({clients,revenueAccounts,stockItems,warehouses,onClose}:{c
       <Field label="Récurrence"><select value={recurringInterval} onChange={e=>setRecurringInterval(e.target.value)} className="w-full rounded-md border-gray-300 text-sm"><option value="">Aucune</option><option value="monthly">Mensuelle</option><option value="quarterly">Trimestrielle</option><option value="yearly">Annuelle</option></select></Field>
       <Field label="Prochaine génération"><input type="date" value={nextInvoiceDate} onChange={e=>setNextInvoiceDate(e.target.value)} disabled={!recurringInterval} className="w-full rounded-md border-gray-300 text-sm disabled:bg-gray-100"/></Field>
     </div>
-    <ItemsEditor items={items} addItem={addItem} removeItem={removeItem} updateItem={updateItem} accounts={revenueAccounts} stockItems={stockItems} warehouses={warehouses} accountLabel="Compte produit"/>
-    <div className="text-right font-bold text-lg border-t pt-2">Total TTC : {formatMoney(total)}</div>
+        </>
+      ) },
+      { title: 'Lignes de facture', description: 'Articles, comptes et montants facturés', content: (
+        <>
+          <ItemsEditor items={items} addItem={addItem} removeItem={removeItem} updateItem={updateItem} accounts={revenueAccounts} stockItems={stockItems} warehouses={warehouses} accountLabel="Compte produit"/>
+          <div className="mt-4 border-t pt-2 text-right text-lg font-bold">Total TTC : {formatMoney(total)}</div>
+        </>
+      ) },
+    ]}/>
     <ModalFooter onClose={onClose}/></form></ModalShell>);
 }
 
