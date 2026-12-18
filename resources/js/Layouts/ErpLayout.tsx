@@ -225,9 +225,9 @@ export default function ErpLayout({ children }: PropsWithChildren) {
                             </button>
                         </div>
                     )}
-                    {/* Réduit le retrait à gauche et garde 32 px entre le logo et l'entreprise sur grand écran. */}
-                    <div className="mx-auto max-w-7xl pl-3 pr-4 sm:pl-4 sm:pr-6 lg:pl-6 lg:pr-8">
-                        <div className="flex h-16 items-center justify-between gap-2 sm:gap-4 lg:gap-8">
+                    {/* Réduit le retrait à gauche et garde la barre d'entreprise lisible sur grand écran. */}
+                    <div className="mx-auto max-w-7xl pl-1 pr-4 sm:pl-2 sm:pr-6 lg:pl-3 lg:pr-8">
+                        <div className="flex h-16 items-center justify-between gap-2 sm:h-[4.5rem] sm:gap-4 lg:gap-8">
                             {!isGridWorkspace && (
                                 <div className="flex items-center lg:hidden">
                                     <button
@@ -245,31 +245,33 @@ export default function ErpLayout({ children }: PropsWithChildren) {
                                 </div>
                             )}
 
-                            {!isAppLauncher && (
-                                <button
-                                type="button"
-                                onClick={goBack}
-                                title="Retour à la page précédente"
-                                aria-label="Retour à la page précédente"
-                                className="inline-flex h-10 w-10 shrink-0 items-center justify-center gap-2 rounded-full text-slate-600 transition-colors hover:bg-slate-100 hover:text-slate-900 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-navy/30 dark:text-gray-300 dark:hover:bg-gray-700 dark:hover:text-white sm:w-auto sm:px-3"
+                            <div className="flex shrink-0 items-center gap-1">
+                                <Link
+                                    href={route('dashboard')}
+                                    aria-label="FIDUCIA AFRICA — Accueil"
+                                    title="Accueil"
+                                    className="flex shrink-0 items-center rounded-md focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-navy"
                                 >
-                                <ArrowLeft aria-hidden="true" className="h-5 w-5 stroke-[1.8]" />
-                                <span className="hidden text-sm font-medium sm:inline">Retour</span>
-                                </button>
-                            )}
+                                    <img
+                                        src="/images/logo.png"
+                                        alt=""
+                                        className="h-16 w-16 object-contain sm:h-[4.5rem] sm:w-[4.5rem]"
+                                    />
+                                </Link>
 
-                            <Link
-                                href={route('dashboard')}
-                                aria-label="FIDUCIA AFRICA — Accueil"
-                                title="Accueil"
-                                className="flex shrink-0 items-center rounded-md focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-navy"
-                            >
-                                <img
-                                    src="/images/logo.png"
-                                    alt=""
-                                className="h-14 w-14 object-contain sm:h-16 sm:w-16"
-                                />
-                            </Link>
+                                {!isAppLauncher && (
+                                    <button
+                                        type="button"
+                                        onClick={goBack}
+                                        title="Retour à la page précédente"
+                                        aria-label="Retour à la page précédente"
+                                        className="inline-flex h-10 w-10 shrink-0 items-center justify-center gap-2 rounded-full text-slate-600 transition-colors hover:bg-slate-100 hover:text-slate-900 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-navy/30 dark:text-gray-300 dark:hover:bg-gray-700 dark:hover:text-white sm:w-auto sm:px-3"
+                                    >
+                                        <ArrowLeft aria-hidden="true" className="h-5 w-5 stroke-[1.8]" />
+                                        <span className="hidden text-sm font-medium sm:inline">Retour</span>
+                                    </button>
+                                )}
+                            </div>
 
                             <div className="flex min-w-0 flex-1 items-center justify-between gap-2 sm:gap-4">
                                 {companies.length > 0 ? (
@@ -397,9 +399,9 @@ export default function ErpLayout({ children }: PropsWithChildren) {
                                         </span>
                                     </Dropdown.Trigger>
                                     <Dropdown.Content>
-                                        <div className="px-4 py-2 border-b border-gray-100 dark:border-gray-700">
-                                            <div className="text-sm font-medium text-gray-900 dark:text-gray-100">{auth.user.name}</div>
-                                            <div className="text-xs text-gray-500 dark:text-gray-400">{auth.user.email}</div>
+                                        <div className="min-w-0 border-b border-gray-100 px-4 py-2 dark:border-gray-700">
+                                            <div className="truncate text-sm font-medium text-gray-900 dark:text-gray-100" title={auth.user.name}>{auth.user.name}</div>
+                                            <div className="truncate text-xs text-gray-500 dark:text-gray-400" title={auth.user.email}>{auth.user.email}</div>
                                         </div>
 
                                         <Dropdown.Link href={route('profile.edit')}>

@@ -150,7 +150,7 @@ main .overflow-x-auto {
 }
 
 .erp-page-transition {
-    animation: erp-page-enter 180ms ease-out both;
+    animation: erp-page-enter 180ms ease-out;
 }
 
 .erp-shell a,
@@ -163,12 +163,10 @@ main .overflow-x-auto {
 @keyframes erp-page-enter {
     from {
         opacity: 0;
-        transform: translateY(0.25rem);
     }
 
     to {
         opacity: 1;
-        transform: translateY(0);
     }
 }
 
