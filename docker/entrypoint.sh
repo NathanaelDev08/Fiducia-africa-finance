@@ -37,6 +37,7 @@ if [ "$APP_ENV" = "production" ]; then
     fi
 
     # Caches
+    php artisan optimize:clear --no-interaction || true
     php artisan config:cache || true
     php artisan route:cache || true
     php artisan view:cache || true
