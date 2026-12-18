@@ -29,6 +29,7 @@ import {
     Wallet,
 } from 'lucide-react';
 import type { LucideIcon } from 'lucide-react';
+import { useTranslation } from '@/lib/i18n';
 
 export interface TabOption<Key extends string = string> {
     key: Key;
@@ -112,9 +113,11 @@ export default function TabBar<Key extends string>({
     ariaLabel,
     actions,
 }: TabBarProps<Key>) {
+    const { t } = useTranslation();
+
     return (
         <div className="subtab-bar">
-            <nav className="subtab-nav" aria-label={ariaLabel}>
+            <nav className="subtab-nav" aria-label={t(ariaLabel)}>
                 {tabs.map((tab) => {
                     const isActive = activeKey === tab.key;
                     const className = `subtab ${isActive ? 'subtab-active' : 'subtab-inactive'}`;
@@ -122,7 +125,7 @@ export default function TabBar<Key extends string>({
                     const content = (
                         <>
                             <Icon aria-hidden="true" className="h-4 w-4 shrink-0" />
-                            <span>{tab.label}</span>
+                            <span>{t(tab.label)}</span>
                         </>
                     );
 
@@ -131,7 +134,7 @@ export default function TabBar<Key extends string>({
                             <Link
                                 key={tab.key}
                                 href={tab.href}
-                                title={tab.title}
+                                title={tab.title ? t(tab.title) : undefined}
                                 aria-current={isActive ? 'page' : undefined}
                                 className={className}
                             >
@@ -146,7 +149,7 @@ export default function TabBar<Key extends string>({
                             type="button"
                             aria-pressed={isActive}
                             onClick={() => onChange?.(tab.key)}
-                            title={tab.title}
+                            title={tab.title ? t(tab.title) : undefined}
                             className={className}
                         >
                             {content}

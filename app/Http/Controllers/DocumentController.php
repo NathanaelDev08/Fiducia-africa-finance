@@ -94,7 +94,9 @@ class DocumentController extends Controller
                 'qty' => 1,
                 'pu' => (float) ($inv->total_ht ?? 0),
                 'total' => (float) ($inv->total_ht ?? 0),
-                'tax' => 18,
+                'tax' => (float) ($inv->total_ht ?? 0) > 0
+                    ? round((float) ($inv->total_tax ?? $inv->total_vat ?? 0) / (float) $inv->total_ht * 100, 2)
+                    : 0,
                 'code' => null,
                 'warehouse' => null,
                 'lot' => null,
@@ -529,7 +531,7 @@ class DocumentController extends Controller
         $ht = (float) ($o->total_ht ?? array_sum(array_column($items, 'total')));
         $tax = (float) ($o->total_tax ?? $o->total_vat ?? round($ht * 0.18));
         $ttc = (float) ($o->total_ttc ?? ($ht + $tax));
-        if (empty($items)) $items = [['label' => $kind === 'sale' ? 'Prestation proposée' : 'Articles commandés', 'qty' => 1, 'pu' => $ht, 'total' => $ht, 'tax' => 18, 'code' => null, 'warehouse' => null, 'lot' => null]];
+        if (empty($items)) $items = [['label' => $kind === 'sale' ? 'Prestation proposée' : 'Articles commandés', 'qty' => 1, 'pu' => $ht, 'total' => $ht, 'tax' => $ht > 0 ? round($tax / $ht * 100, 2) : 0, 'code' => null, 'warehouse' => null, 'lot' => null]];
 
         $doc = [
             'kind' => $kind,

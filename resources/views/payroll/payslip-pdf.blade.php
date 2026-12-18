@@ -97,6 +97,7 @@
     $employeeLines = $payslip->items
         ->whereIn('type', ['employee_contribution', 'tax', 'tax_credit', 'deduction'])
         ->sortBy('display_order');
+    $taxCreditTotal = $employeeLines->where('type', 'tax_credit')->sum('amount');
     $employerLines = $payslip->items->where('type', 'employer_contribution')->sortBy('display_order');
     $hasBaseSalaryItem = $earnings->contains(
         fn ($item) => $item->payItem?->base_type === 'base_salary'
@@ -105,13 +106,17 @@
                 && str_contains(mb_strtolower($item->name), 'salaire de base')
             )
     );
+    $hasStoredSalarySplit = $earnings->contains(
+        fn ($item) => in_array($item->payItem?->code, ['SALAIRE_CATEGORIEL', 'SURSALAIRE'], true)
+            || in_array(mb_strtolower($item->name), ['salaire catégoriel', 'sursalaire'], true)
+    );
     $categorySalary = $contract?->salaire_categoriel;
     $sursalaire = $contract?->sursalaire;
     $hasValidSalarySplit = ! $hasBaseSalaryItem
         && ($categorySalary !== null || $sursalaire !== null)
         && abs((float) $categorySalary + (float) $sursalaire - (float) $payslip->base_salary) < 0.01;
     $earningRows = [];
-    if (! $hasBaseSalaryItem && (float) $payslip->base_salary > 0) {
+    if (! $hasBaseSalaryItem && ! $hasStoredSalarySplit && (float) $payslip->base_salary > 0) {
         if ($hasValidSalarySplit) {
             if ((float) $categorySalary > 0) {
                 $earningRows[] = ['label' => 'Salaire catégoriel', 'base' => null, 'rate' => null, 'amount' => $categorySalary];
@@ -211,11 +216,21 @@
         </tr>
         <tr class="section"><td colspan="4">Retenues salariales</td></tr>
         @forelse ($employeeLines as $item)
+            @php
+                $displayAmount = match ($item->type) {
+                    'tax' => (float) $item->amount + (float) $taxCreditTotal,
+                    'tax_credit' => -(float) $item->amount,
+                    default => (float) $item->amount,
+                };
+                $displayRate = $item->type === 'tax' && (float) $item->base_amount > 0
+                    ? $displayAmount / (float) $item->base_amount * 100
+                    : $item->rate;
+            @endphp
             <tr>
                 <td>{{ $item->name }}</td>
                 <td class="amount">{{ $item->base_amount !== null ? $fmt($item->base_amount) : '' }}</td>
-                <td class="amount">{{ $item->rate !== null ? $fmtRate($item->rate) : '' }}</td>
-                <td class="amount">{{ $fmt($item->amount) }}</td>
+                <td class="amount">{{ $displayRate !== null ? $fmtRate($displayRate) : '' }}</td>
+                <td class="amount">{{ $fmt($displayAmount) }}</td>
             </tr>
         @empty
             <tr><td colspan="4" class="muted">Aucune retenue salariale enregistrée.</td></tr>

@@ -12,6 +12,7 @@ import TabBar from '@/Components/TabBar';
 import { downloadCsv } from '@/lib/export-csv';
 import useModulePermissions from '@/Components/useModulePermissions';
 import FormSections from '@/Components/FormSections';
+import { calculateInvoiceTotal } from '@/lib/invoice-calculations';
 
 interface Supplier { id:number; code:string; name:string; contact_name:string|null; email:string|null; phone:string|null; tax_number:string|null; account_number:string|null; is_active:boolean; custom_fields:Record<string,string|number|boolean|null>; }
 interface Order { id:number; reference:string; supplier:{id:number;name:string}; order_date:string; expected_date:string|null; status:string; total_ttc:number; }
@@ -202,7 +203,7 @@ function OrderModal({suppliers,onClose}:{suppliers:Supplier[];onClose:()=>void})
   const addItem=()=>setItems([...items,{description:'',quantity:1,unit_price:0,tax_rate:18}]);
   const removeItem=(i:number)=>setItems(items.filter((_,idx)=>idx!==i));
   const updateItem=(i:number,k:string,v:any)=>setItems(items.map((it,idx)=>idx===i?{...it,[k]:v}:it));
-  const total=items.reduce((s,it)=>s+(it.quantity*it.unit_price*(1+it.tax_rate/100)),0);
+  const total=calculateInvoiceTotal(items);
   const submit=(e:React.FormEvent)=>{e.preventDefault();
     router.post(route('purchasing.orders.store'),{supplier_id:supplierId,expected_date:expected||null,items},{onError:(er:any)=>setErrors(er),onSuccess:onClose});};
   return (<ModalShell title=" Bon de commande" onClose={onClose} size="lg">
@@ -340,7 +341,7 @@ function InvoiceModal({suppliers,expenseAccounts,stockItems,warehouses,onClose}:
   const addItem=()=>setItems([...items,{description:'',account_id:'',stock_item_id:'',warehouse_id:'',lot_number:'',quantity:1,unit_price:0,tax_rate:18}]);
   const removeItem=(i:number)=>setItems(items.filter((_,idx)=>idx!==i));
   const updateItem=(i:number,k:string,v:any)=>setItems(items.map((it,idx)=>idx===i?{...it,[k]:v}:it));
-  const total=items.reduce((s,it)=>s+(it.quantity*it.unit_price*(1+it.tax_rate/100)),0);
+  const total=calculateInvoiceTotal(items);
   const submit=(e:React.FormEvent)=>{e.preventDefault();
     router.post(route('purchasing.invoices.store'),{supplier_id:supplierId,supplier_invoice_number:supplierInvNum,invoice_date:invoiceDate,due_date:dueDate||null,items:items.map(it=>({...it,account_id:it.account_id||null,stock_item_id:it.stock_item_id||null,description:it.stock_item_id?(stockItems.find(stock=>stock.id===+it.stock_item_id)?.name||it.description):it.description}))},{onError:(er:any)=>setErrors(er),onSuccess:onClose});};
   return (<ModalShell title=" Facture fournisseur" onClose={onClose} size="lg">

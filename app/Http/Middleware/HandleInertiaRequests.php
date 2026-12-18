@@ -21,6 +21,7 @@ class HandleInertiaRequests extends Middleware
     {
         $supportRequest = $request->attributes->get('support_access_request');
         $company = $request->attributes->get('company');
+        $currentCompany = $this->currentCompanyFor($request, $company);
 
         return [
             ...parent::share($request),
@@ -43,13 +44,28 @@ class HandleInertiaRequests extends Middleware
             ],
             'companies' => $request->user() ? $request->user()->companies : [],
             'activeCompanyId' => $request->session()->get('active_company_id'),
-            'currentCompany' => $this->currentCompanyFor($request, $company),
+            'currentCompany' => $currentCompany,
+            'locale' => $this->localeFor($currentCompany),
             'homeView' => $this->homeViewFor($request),
             'supportSession' => $supportRequest ? [
                 'companyName' => $supportRequest->company?->name,
                 'expiresAt' => $supportRequest->expires_at?->toIso8601String(),
             ] : null,
         ];
+    }
+
+    private function localeFor(?array $currentCompany): string
+    {
+        if (! $currentCompany || ! Schema::hasTable('settings')) {
+            return 'fr';
+        }
+
+        return DB::table('settings')
+            ->where('company_id', $currentCompany['id'])
+            ->where('key', 'language')
+            ->value('value') === 'en'
+                ? 'en'
+                : 'fr';
     }
 
     private function currentCompanyFor(Request $request, mixed $activeCompany): ?array

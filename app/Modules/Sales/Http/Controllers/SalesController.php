@@ -14,6 +14,7 @@ use App\Modules\Inventory\Models\Warehouse;
 use Illuminate\Http\Request;
 use Illuminate\Validation\Rule;
 use Inertia\Inertia;
+use App\Support\InvoiceLineAmounts;
 
 class SalesController extends Controller
 {
@@ -123,14 +124,15 @@ class SalesController extends Controller
         $company=$this->company($request);
         $d=$request->validate(['client_id'=>['required', Rule::exists('clients','id')->where('company_id',$company->id)],'validity_date'=>'nullable|date','items'=>'required|array|min:1','items.*.stock_item_id'=>['nullable', Rule::exists('stock_items','id')->where('company_id',$company->id)],'items.*.description'=>'required|string','items.*.quantity'=>'required|numeric|min:0.01','items.*.unit_price'=>'required|numeric|min:0','items.*.tax_rate'=>'required|numeric|min:0']);
         $order=SalesOrder::create(['company_id'=>$company->id,'client_id'=>$d['client_id'],'reference'=>$this->nextRef('DEV','sales_orders'),'order_date'=>now(),'validity_date'=>$d['validity_date']??null,'status'=>'draft']);
-        $this->saveOrderItems($order,$d['items']);
+        $this->saveOrderItems($order, $d['items'], $company->currency ?? 'XOF');
         return back()->with('success','Devis '.$order->reference.' créé.');
     }
     public function updateOrderStatus(Request $request, SalesOrder $order){ if($order->company_id!==$this->company($request)->id) abort(403); $d=$request->validate(['status'=>'required|in:draft,sent,accepted,refused,invoiced']); $order->update($d); return back()->with('success','Statut mis à jour.'); }
     public function destroyOrder(Request $request, SalesOrder $order){ if($order->company_id!==$this->company($request)->id) abort(403); if($order->status!=='draft') return back()->with('error','Seuls les brouillons peuvent être supprimés.'); $order->delete(); return back()->with('success','Devis supprimé.'); }
     public function convertOrder(Request $request, SalesOrder $order)
     {
-        if ($order->company_id !== $this->company($request)->id) abort(403);
+        $company = $this->company($request);
+        if ($order->company_id !== $company->id) abort(403);
         if ($order->status === 'invoiced') return back()->with('error', 'Ce devis a déjà été transformé.');
         $data = $request->validate([
             'items' => ['nullable', 'array'],
@@ -138,7 +140,7 @@ class SalesController extends Controller
             'items.*.quantity' => ['required', 'numeric', 'min:0.0001'],
         ]);
 
-        return \DB::transaction(function () use ($order, $data, $request): \Illuminate\Http\RedirectResponse {
+        return \DB::transaction(function () use ($order, $data, $company): \Illuminate\Http\RedirectResponse {
             $order->load('items');
             $requested = collect($data['items'] ?? []);
             $totalHt = $totalTax = 0.0;
@@ -184,8 +186,14 @@ class SalesController extends Controller
             foreach ($selectedItems as $selected) {
                 $item = $selected->source;
                 $quantity = (float) $selected->quantity;
-                $ht = $quantity * (float) $item->unit_price;
-                $tax = $ht * (float) $item->tax_rate / 100;
+                $amounts = InvoiceLineAmounts::calculate(
+                    $quantity,
+                    (float) $item->unit_price,
+                    (float) $item->tax_rate,
+                    $company->currency ?? 'XOF'
+                );
+                $ht = $amounts['total_ht'];
+                $tax = $amounts['total_tax'];
                 $totalHt += $ht;
                 $totalTax += $tax;
                 SalesInvoiceItem::create([
@@ -195,9 +203,7 @@ class SalesController extends Controller
                     'quantity' => $quantity,
                     'unit_price' => $item->unit_price,
                     'tax_rate' => $item->tax_rate,
-                    'total_ht' => $ht,
-                    'total_tax' => $tax,
-                    'total_ttc' => $ht + $tax,
+                    ...$amounts,
                 ]);
                 $item->increment('converted_quantity', $quantity);
             }
@@ -214,10 +220,12 @@ class SalesController extends Controller
             return back()->with('success', 'Devis transformé en facture ' . $invoice->reference . '.');
         });
     }
-    private function saveOrderItems(SalesOrder $order, array $items): void {
+    private function saveOrderItems(SalesOrder $order, array $items, string $currency): void {
         $order->items()->delete(); $ht=$tax=0;
-        foreach($items as $it){ $h=(float)$it['quantity']*(float)$it['unit_price']; $t=$h*(float)$it['tax_rate']/100; $ht+=$h; $tax+=$t;
-            SalesOrderItem::create(['sales_order_id'=>$order->id,'stock_item_id'=>$it['stock_item_id']??null,'description'=>$it['description'],'quantity'=>$it['quantity'],'unit_price'=>$it['unit_price'],'tax_rate'=>$it['tax_rate'],'total_ht'=>$h,'total_tax'=>$t,'total_ttc'=>$h+$t]); }
+        foreach($items as $it){
+            $amounts = InvoiceLineAmounts::calculate((float)$it['quantity'], (float)$it['unit_price'], (float)$it['tax_rate'], $currency);
+            $ht += $amounts['total_ht']; $tax += $amounts['total_tax'];
+            SalesOrderItem::create(['sales_order_id'=>$order->id,'stock_item_id'=>$it['stock_item_id']??null,'description'=>$it['description'],'quantity'=>$it['quantity'],'unit_price'=>$it['unit_price'],'tax_rate'=>$it['tax_rate'], ...$amounts]); }
         $order->update(['total_ht'=>$ht,'total_tax'=>$tax,'total_ttc'=>$ht+$tax]);
     }
 
@@ -226,7 +234,7 @@ class SalesController extends Controller
         $company=$this->company($request);
         $d=$request->validate(['client_id'=>['required', Rule::exists('clients','id')->where('company_id',$company->id)],'invoice_date'=>'required|date','due_date'=>'nullable|date','recurring_interval'=>['nullable','in:monthly,quarterly,yearly'],'next_invoice_date'=>'nullable|date','items'=>'required|array|min:1','items.*.description'=>'required|string','items.*.account_id'=>['nullable', Rule::exists('accounts','id')->where('company_id',$company->id)],'items.*.stock_item_id'=>['nullable', Rule::exists('stock_items','id')->where('company_id',$company->id)],'items.*.warehouse_id'=>['nullable', Rule::exists('warehouses','id')->where('company_id',$company->id)],'items.*.quantity'=>'required|numeric|min:0.01','items.*.unit_price'=>'required|numeric|min:0','items.*.tax_rate'=>'required|numeric|min:0']);
         $invoice=SalesInvoice::create(['company_id'=>$company->id,'client_id'=>$d['client_id'],'reference'=>$this->nextRef('FV','sales_invoices'),'invoice_date'=>$d['invoice_date'],'due_date'=>$d['due_date']??null,'status'=>'draft','approval_status'=>'draft','recurring_interval'=>$d['recurring_interval']??null,'next_invoice_date'=>$d['next_invoice_date']??null]);
-        $this->saveInvoiceItems($invoice,$d['items']);
+        $this->saveInvoiceItems($invoice, $d['items'], $company->currency ?? 'XOF');
         return back()->with('success','Facture '.$invoice->reference.' créée.');
     }
     public function postInvoice(Request $request, SalesInvoice $invoice){ if($invoice->company_id!==$this->company($request)->id) abort(403); $this->authorize('create', AccountingEntry::class); try{ app(SalesAccountingService::class)->postInvoice($invoice); return back()->with('success','Facture comptabilisée.'); }catch(\Exception $e){ return back()->with('error',$e->getMessage()); } }
@@ -252,7 +260,8 @@ class SalesController extends Controller
             'items.*.quantity' => ['required', 'numeric', 'min:0.0001'],
         ]);
 
-        return \DB::transaction(function () use ($invoice, $data): \Illuminate\Http\RedirectResponse {
+        $currency = $this->company($request)->currency ?? 'XOF';
+        return \DB::transaction(function () use ($invoice, $data, $currency): \Illuminate\Http\RedirectResponse {
             $invoice = SalesInvoice::query()->lockForUpdate()->findOrFail($invoice->id);
             if ($invoice->status === 'cancelled' || ! $invoice->accounting_entry_id) {
                 return back()->with('error', 'Un avoir ne peut être créé que pour une facture comptabilisée et non annulée.');
@@ -301,8 +310,14 @@ class SalesController extends Controller
                         'items' => "La quantité demandée dépasse la ligne de facture « {$item->description} ».",
                     ]);
                 }
-                $ht = $quantity * (float) $item->unit_price;
-                $tax = $ht * (float) $item->tax_rate / 100;
+                $amounts = InvoiceLineAmounts::calculate(
+                    $quantity,
+                    (float) $item->unit_price,
+                    (float) $item->tax_rate,
+                    $currency
+                );
+                $ht = $amounts['total_ht'];
+                $tax = $amounts['total_tax'];
                 $totalHt += $ht;
                 $totalTax += $tax;
                 SalesInvoiceItem::create([
@@ -314,9 +329,7 @@ class SalesController extends Controller
                     'quantity' => $quantity,
                     'unit_price' => $item->unit_price,
                     'tax_rate' => $item->tax_rate,
-                    'total_ht' => $ht,
-                    'total_tax' => $tax,
-                    'total_ttc' => $ht + $tax,
+                    ...$amounts,
                 ]);
             }
             $credit->update([
@@ -370,10 +383,12 @@ class SalesController extends Controller
             return back()->with('error', $e->getMessage());
         }
     }
-    private function saveInvoiceItems(SalesInvoice $invoice, array $items): void {
+    private function saveInvoiceItems(SalesInvoice $invoice, array $items, string $currency): void {
         $invoice->items()->delete(); $ht=$tax=0;
-        foreach($items as $it){ $h=(float)$it['quantity']*(float)$it['unit_price']; $t=$h*(float)$it['tax_rate']/100; $ht+=$h; $tax+=$t;
-            SalesInvoiceItem::create(['sales_invoice_id'=>$invoice->id,'account_id'=>$it['account_id']??null,'stock_item_id'=>$it['stock_item_id']??null,'warehouse_id'=>$it['warehouse_id']??null,'description'=>$it['description'],'quantity'=>$it['quantity'],'unit_price'=>$it['unit_price'],'tax_rate'=>$it['tax_rate'],'total_ht'=>$h,'total_tax'=>$t,'total_ttc'=>$h+$t]); }
+        foreach($items as $it){
+            $amounts = InvoiceLineAmounts::calculate((float)$it['quantity'], (float)$it['unit_price'], (float)$it['tax_rate'], $currency);
+            $ht += $amounts['total_ht']; $tax += $amounts['total_tax'];
+            SalesInvoiceItem::create(['sales_invoice_id'=>$invoice->id,'account_id'=>$it['account_id']??null,'stock_item_id'=>$it['stock_item_id']??null,'warehouse_id'=>$it['warehouse_id']??null,'description'=>$it['description'],'quantity'=>$it['quantity'],'unit_price'=>$it['unit_price'],'tax_rate'=>$it['tax_rate'], ...$amounts]); }
         $invoice->update(['total_ht'=>$ht,'total_tax'=>$tax,'total_ttc'=>$ht+$tax]);
     }
 

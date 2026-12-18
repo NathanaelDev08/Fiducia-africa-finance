@@ -1,6 +1,7 @@
 import { ReactNode, useId, useState } from 'react';
 import { flushSync } from 'react-dom';
 import { ChevronDown } from 'lucide-react';
+import { useTranslation } from '@/lib/i18n';
 
 export interface FormSectionDefinition {
     title: string;
@@ -9,6 +10,7 @@ export interface FormSectionDefinition {
 }
 
 export default function FormSections({ sections }: { sections: FormSectionDefinition[] }) {
+    const { t } = useTranslation();
     const componentId = useId().replace(/:/g, '');
     const [activeIndex, setActiveIndex] = useState(0);
     const [expandedSections, setExpandedSections] = useState<Set<number>>(() => new Set([0]));
@@ -52,9 +54,9 @@ export default function FormSections({ sections }: { sections: FormSectionDefini
             <div className="rounded-2xl border border-brand-navy/10 bg-white p-5 shadow-sm dark:border-gray-700 dark:bg-gray-800">
                 <div className="mb-3 flex items-center justify-between gap-3">
                     <div>
-                        <p className="text-sm font-semibold text-brand-navy dark:text-brand-gold">Progression du formulaire</p>
+                        <p className="text-sm font-semibold text-brand-navy dark:text-brand-gold">{t('Progression du formulaire')}</p>
                         <p className="mt-1 text-sm text-gray-500 dark:text-gray-400">
-                            Section {activeIndex + 1} sur {sections.length} · {sections[activeIndex]?.title}
+                            {t('Section')} {activeIndex + 1} {t('sur')} {sections.length} · {t(sections[activeIndex]?.title ?? '')}
                         </p>
                     </div>
                     <span className="rounded-full bg-brand-navy-light px-3 py-1 text-sm font-semibold text-brand-navy dark:bg-gray-700 dark:text-brand-gold">
@@ -64,7 +66,7 @@ export default function FormSections({ sections }: { sections: FormSectionDefini
                 <div
                     className="h-2 overflow-hidden rounded-full bg-gray-100 dark:bg-gray-700"
                     role="progressbar"
-                    aria-label="Progression des sections du formulaire"
+                    aria-label={t('Progression des sections du formulaire')}
                     aria-valuemin={0}
                     aria-valuemax={sections.length}
                     aria-valuenow={activeIndex + 1}
@@ -93,7 +95,7 @@ export default function FormSections({ sections }: { sections: FormSectionDefini
                             <span className={`flex h-6 w-6 items-center justify-center rounded-full text-xs ${
                                 activeIndex === index ? 'bg-brand-gold text-brand-navy' : 'bg-white text-brand-navy dark:bg-gray-600 dark:text-brand-gold'
                             }`}>{index + 1}</span>
-                            {section.title}
+                            {t(section.title)}
                         </button>
                     ))}
                 </div>
@@ -126,9 +128,9 @@ export default function FormSections({ sections }: { sections: FormSectionDefini
                                         : 'bg-brand-navy-light text-brand-navy dark:bg-gray-700 dark:text-brand-gold'
                                 }`}>{String(index + 1).padStart(2, '0')}</span>
                                 <span className="min-w-0 flex-1">
-                                    <span className="block font-semibold text-gray-900 dark:text-gray-100">{section.title}</span>
+                                    <span className="block font-semibold text-gray-900 dark:text-gray-100">{t(section.title)}</span>
                                     {section.description && (
-                                        <span className="mt-0.5 block text-sm text-gray-500 dark:text-gray-400">{section.description}</span>
+                                        <span className="mt-0.5 block text-sm text-gray-500 dark:text-gray-400">{t(section.description)}</span>
                                     )}
                                 </span>
                                 <ChevronDown

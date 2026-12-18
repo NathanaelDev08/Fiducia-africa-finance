@@ -38,10 +38,15 @@ class PayslipPdfData
             $seniority = ['years' => $diff->y, 'months' => $diff->m];
         }
 
-        $overtimeHours = (float) PayrollVariable::where('employee_id', $employee->id)
-            ->where('pay_run_id', $payRun?->id)
-            ->whereHas('payItem', fn ($query) => $query->where('code', 'like', 'HS%'))
-            ->sum('quantity');
+        $overtimeHours = $payRun
+            ? (float) PayrollVariable::where('employee_id', $employee->id)
+                ->where(fn ($query) => $query->where('pay_run_id', $payRun->id)->orWhereNull('pay_run_id'))
+                ->whereBetween('effective_date', [$payRun->period_start, $payRun->period_end])
+                ->whereHas('payItem', fn ($query) => $query
+                    ->where('code', 'like', 'HS%')
+                    ->orWhere('code', 'like', 'HEURES_SUP%'))
+                ->sum('quantity')
+            : 0.0;
 
         $leaveAccrualRate = Employee::ACCRUAL_DAYS_PER_MONTH;
         $year = Carbon::parse($periodEnd)->year;

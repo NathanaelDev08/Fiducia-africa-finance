@@ -3,11 +3,12 @@ import { Link, router, usePage } from '@inertiajs/react';
 import Dropdown from '@/Components/Dropdown';
 import SystemFeedback from '@/Components/SystemFeedback';
 import InstallAppButton from '@/Components/InstallAppButton';
+import { useTranslation } from '@/lib/i18n';
 import { PageProps } from '@/types';
 import {
     LayoutDashboard, BookOpen, Users, Wallet, Landmark, BarChart3, User, Building2,
     LogOut, Menu, X, ChevronDown, ShoppingCart, ShoppingBag, Package, Boxes, Banknote,
-    Bell, Search, Check, Settings, FileText, MessageSquare, Grid3X3, ArrowLeft, Star
+    Bell, Search, Check, Settings, FileText, MessageSquare, Grid3X3, ArrowLeft, Star, Moon, Sun
 } from 'lucide-react';
 import type { LucideIcon } from 'lucide-react';
 
@@ -20,18 +21,54 @@ type ErpPageProps = PageProps & {
 
 export default function ErpLayout({ children }: PropsWithChildren) {
     const page = usePage<ErpPageProps>();
+    const { t } = useTranslation();
     const { auth, currentCompany, supportSession } = page.props;
     const isAppLauncher = page.component === 'AppLauncher';
     const [pendingDisplayMode, setPendingDisplayMode] = useState<'dashboard' | 'launcher' | null>(null);
     const displayMode = pendingDisplayMode ?? page.props.homeView ?? 'dashboard';
     const isGridWorkspace = isAppLauncher || displayMode === 'launcher';
     const [showingNavigationDropdown, setShowingNavigationDropdown] = useState(false);
+    const [isDarkMode, setIsDarkMode] = useState(false);
+    const [themeStorageError, setThemeStorageError] = useState(false);
     const [companies, setCompanies] = useState<Company[]>([]);
     const [notifCount, setNotifCount] = useState(0);
     const [favoriteCodes, setFavoriteCodes] = useState<string[]>([]);
     const [favoriteStorageWarning, setFavoriteStorageWarning] = useState(false);
     const favoriteStorageKey = `fiducia-launcher:${auth.user.id}:${currentCompany?.id ?? 'none'}:favorites`;
     const avatar = (auth.user as any).avatar_url as string | undefined;
+
+    useEffect(() => {
+        try {
+            const savedTheme = window.localStorage.getItem('fiducia-theme');
+            const darkMode = savedTheme === 'dark';
+            setIsDarkMode(darkMode);
+            document.documentElement.classList.toggle('dark', darkMode);
+            setThemeStorageError(false);
+        } catch (error) {
+            if (error instanceof DOMException) {
+                setThemeStorageError(true);
+                return;
+            }
+            throw error;
+        }
+    }, []);
+
+    const toggleTheme = () => {
+        const nextDarkMode = !isDarkMode;
+        setIsDarkMode(nextDarkMode);
+        document.documentElement.classList.toggle('dark', nextDarkMode);
+        try {
+            window.localStorage.setItem('fiducia-theme', nextDarkMode ? 'dark' : 'light');
+            setThemeStorageError(false);
+        } catch (error) {
+            if (error instanceof DOMException) {
+                setThemeStorageError(true);
+                return;
+            }
+            throw error;
+        }
+    };
+
     const goBack = () => {
         if (window.history.length > 1) {
             window.history.back();
@@ -112,24 +149,24 @@ export default function ErpLayout({ children }: PropsWithChildren) {
     };
 
     const menuItems: Array<{ name: string; href: string; icon: LucideIcon; code?: string }> = [
-        { name: 'Applications', href: route('applications.index'), icon: Grid3X3 },
-        { name: 'Tableau de bord', href: route('dashboard', { view: 'dashboard' }), icon: LayoutDashboard, code: 'dashboard' },
-        { name: 'Comptabilité', href: route('accounting.index'), icon: BookOpen, code: 'accounting' },
-        { name: 'Ressources Humaines', href: route('hr.index'), icon: Users, code: 'hr' },
-        { name: 'Paie', href: route('payroll.index'), icon: Wallet, code: 'payroll' },
-        { name: 'Fiscalité', href: route('tax.index'), icon: Landmark, code: 'tax' },
-        { name: 'Rapports', href: route('reporting.index'), icon: BarChart3, code: 'reports' },
-        { name: 'Achats', href: route('purchasing.index'), icon: ShoppingCart, code: 'purchasing' },
-        { name: 'Ventes', href: route('sales.index'), icon: ShoppingBag, code: 'sales' },
-        { name: 'Stock & Inventaire', href: route('inventory.index'), icon: Boxes, code: 'inventory' },
-        { name: 'Immobilisations', href: route('assets.index'), icon: Package, code: 'assets' },
-        { name: 'Trésorerie', href: route('treasury.index'), icon: Banknote, code: 'treasury' },
-        { name: 'Caisse', href: route('cash.index'), icon: Banknote, code: 'cash' },
-        { name: 'Documents', href: route('documents.index'), icon: FileText, code: 'documents' },
-        { name: 'Paramétrage', href: route('settings.index'), icon: Settings, code: 'settings' },
-        { name: 'Historique d’audit', href: route('audit.index'), icon: FileText },
-        { name: 'Traçabilité inter-modules', href: route('modules.trace.index'), icon: MessageSquare },
-        { name: 'Donner mon avis', href: route('feedback.index'), icon: MessageSquare },
+        { name: t('Applications'), href: route('applications.index'), icon: Grid3X3 },
+        { name: t('Tableau de bord'), href: route('dashboard', { view: 'dashboard' }), icon: LayoutDashboard, code: 'dashboard' },
+        { name: t('Comptabilité'), href: route('accounting.index'), icon: BookOpen, code: 'accounting' },
+        { name: t('Ressources Humaines'), href: route('hr.index'), icon: Users, code: 'hr' },
+        { name: t('Paie'), href: route('payroll.index'), icon: Wallet, code: 'payroll' },
+        { name: t('Fiscalité'), href: route('tax.index'), icon: Landmark, code: 'tax' },
+        { name: t('Rapports'), href: route('reporting.index'), icon: BarChart3, code: 'reports' },
+        { name: t('Achats'), href: route('purchasing.index'), icon: ShoppingCart, code: 'purchasing' },
+        { name: t('Ventes'), href: route('sales.index'), icon: ShoppingBag, code: 'sales' },
+        { name: t('Stock & Inventaire'), href: route('inventory.index'), icon: Boxes, code: 'inventory' },
+        { name: t('Immobilisations'), href: route('assets.index'), icon: Package, code: 'assets' },
+        { name: t('Trésorerie'), href: route('treasury.index'), icon: Banknote, code: 'treasury' },
+        { name: t('Caisse'), href: route('cash.index'), icon: Banknote, code: 'cash' },
+        { name: t('Documents'), href: route('documents.index'), icon: FileText, code: 'documents' },
+        { name: t('Paramétrage'), href: route('settings.index'), icon: Settings, code: 'settings' },
+        { name: t('Historique d’audit'), href: route('audit.index'), icon: FileText },
+        { name: t('Traçabilité inter-modules'), href: route('modules.trace.index'), icon: MessageSquare },
+        { name: t('Donner mon avis'), href: route('feedback.index'), icon: MessageSquare },
     ];
 
     const menuLinkClass = (isActive: boolean) =>
@@ -148,10 +185,15 @@ export default function ErpLayout({ children }: PropsWithChildren) {
     return (
         <div className="erp-shell flex h-[100dvh] min-h-0 overflow-hidden bg-slate-50 dark:bg-gray-900">
             <SystemFeedback />
+            {themeStorageError && (
+                <div role="status" className="fixed right-5 top-20 z-[999] rounded-lg border border-amber-300 bg-amber-50 px-4 py-3 text-sm text-amber-900 shadow-lg">
+                    {t('Le thème est appliqué, mais ce navigateur ne peut pas mémoriser votre choix.')}
+                </div>
+            )}
             {!isGridWorkspace && (
                 <aside className="hidden min-h-0 w-72 shrink-0 flex-col border-r border-slate-200 bg-white dark:border-gray-700 dark:bg-gray-800 lg:flex">
                     <div className="border-b border-slate-200 px-5 py-5 dark:border-gray-700">
-                        <p className="text-xs font-semibold uppercase tracking-[0.16em] text-slate-400 dark:text-gray-500">Espace de travail</p>
+                        <p className="text-xs font-semibold uppercase tracking-[0.16em] text-slate-400 dark:text-gray-500">{t('Espace de travail')}</p>
                         <p className="mt-1 truncate text-sm font-semibold text-slate-700 dark:text-gray-200">
                             {currentCompany?.name || 'FIDUCIA AFRICA'}
                         </p>
@@ -159,12 +201,12 @@ export default function ErpLayout({ children }: PropsWithChildren) {
                     <nav aria-label="Navigation principale" className="erp-sidebar-nav flex-1 space-y-1 overflow-y-auto px-3 py-5">
                         {favoriteStorageWarning && (
                             <p className="mb-3 rounded-lg bg-amber-50 px-3 py-2 text-xs text-amber-800" role="status">
-                                Les favoris ne peuvent pas être enregistrés dans ce navigateur.
+                                {t('Les favoris ne peuvent pas être enregistrés dans ce navigateur.')}
                             </p>
                         )}
                         {favoriteCodes.length > 0 && (
                             <div className="mb-4 border-b border-slate-200 pb-4 dark:border-gray-700">
-                                <p className="px-3 pb-2 text-xs font-semibold uppercase tracking-wide text-slate-400">Favoris</p>
+                                <p className="px-3 pb-2 text-xs font-semibold uppercase tracking-wide text-slate-400">{t('Favoris')}</p>
                                 {favoriteCodes.map((code) => menuItems.find((item) => item.code === code)).filter((item) => item !== undefined).map((item) => {
                                     const Icon = item.icon;
                                     return (
@@ -217,11 +259,11 @@ export default function ErpLayout({ children }: PropsWithChildren) {
                     {supportSession && (
                         <div className="flex flex-wrap items-center justify-between gap-2 bg-amber-50 px-4 py-2 text-sm text-amber-950 dark:bg-amber-950 dark:text-amber-100 sm:px-6 lg:px-8">
                             <span>
-                                Session de support · {supportSession.companyName}
-                                {supportSession.expiresAt && ` · expire à ${new Date(supportSession.expiresAt).toLocaleTimeString('fr-FR')}`}
+                                {t('Session de support')} · {supportSession.companyName}
+                                {supportSession.expiresAt && ` · ${t('expire à')} ${new Date(supportSession.expiresAt).toLocaleTimeString('fr-FR')}`}
                             </span>
                             <button type="button" onClick={() => router.post('/support/end')} className="font-semibold underline">
-                                Terminer la session
+                                {t('Terminer la session')}
                             </button>
                         </div>
                     )}
@@ -231,7 +273,7 @@ export default function ErpLayout({ children }: PropsWithChildren) {
                                 <div className="flex items-center lg:hidden">
                                     <button
                                         type="button"
-                                        aria-label={showingNavigationDropdown ? 'Fermer le menu' : 'Ouvrir le menu'}
+                                        aria-label={t(showingNavigationDropdown ? 'Fermer le menu' : 'Ouvrir le menu')}
                                         aria-expanded={showingNavigationDropdown}
                                         aria-controls="mobile-navigation"
                                         onClick={() => setShowingNavigationDropdown(!showingNavigationDropdown)}
@@ -247,8 +289,8 @@ export default function ErpLayout({ children }: PropsWithChildren) {
                             <div className="flex shrink-0 items-center gap-1">
                                 <Link
                                     href={route('dashboard')}
-                                    aria-label="FIDUCIA AFRICA — Accueil"
-                                    title="Accueil"
+                                    aria-label={`FIDUCIA AFRICA — ${t('Tableau de bord')}`}
+                                    title={t('Tableau de bord')}
                                     className="flex shrink-0 items-center rounded-md focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-navy"
                                 >
                                     <img
@@ -262,12 +304,12 @@ export default function ErpLayout({ children }: PropsWithChildren) {
                                     <button
                                         type="button"
                                         onClick={goBack}
-                                        title="Retour à la page précédente"
-                                        aria-label="Retour à la page précédente"
+                                        title={t('Retour à la page précédente')}
+                                        aria-label={t('Retour à la page précédente')}
                                         className="inline-flex h-10 w-10 shrink-0 items-center justify-center gap-2 rounded-full text-slate-600 transition-colors hover:bg-slate-100 hover:text-slate-900 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-navy/30 dark:text-gray-300 dark:hover:bg-gray-700 dark:hover:text-white sm:w-auto sm:px-3"
                                     >
                                         <ArrowLeft aria-hidden="true" className="h-5 w-5 stroke-[1.8]" />
-                                        <span className="hidden text-sm font-medium sm:inline">Retour</span>
+                                        <span className="hidden text-sm font-medium sm:inline">{t('Retour')}</span>
                                     </button>
                                 )}
                             </div>
@@ -278,13 +320,13 @@ export default function ErpLayout({ children }: PropsWithChildren) {
                                         <Dropdown.Trigger>
                                             <button
                                                 type="button"
-                                                title={currentCompany ? `Entreprise active : ${currentCompany.name}` : "Changer d'entreprise"}
-                                                aria-label={currentCompany ? `Entreprise active : ${currentCompany.name}. Ouvrir le menu des entreprises` : "Ouvrir le menu des entreprises"}
+                                                title={currentCompany ? `${t('Entreprise active')} : ${currentCompany.name}` : t("Changer d'entreprise")}
+                                                aria-label={currentCompany ? `${t('Entreprise active')} : ${currentCompany.name}. ${t("Changer d'entreprise")}` : t("Changer d'entreprise")}
                                                 className="inline-flex min-w-0 max-w-20 items-center gap-2 rounded-xl px-2 py-2 text-left transition-colors hover:bg-slate-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-navy/30 dark:hover:bg-gray-700 sm:max-w-[260px] sm:gap-3 sm:px-3"
                                             >
                                                 <Building2 aria-hidden="true" className="h-5 w-5 shrink-0 text-brand-navy dark:text-gray-200" />
                                                 <span className="hidden min-w-0 sm:block">
-                                                    <span className="block text-xs font-medium text-slate-600 dark:text-gray-300">Entreprise active</span>
+                                                    <span className="block text-xs font-medium text-slate-600 dark:text-gray-300">{t('Entreprise active')}</span>
                                                     <span className="block truncate text-sm font-medium text-slate-800 dark:text-gray-100">
                                                         {currentCompany?.name || 'FIDUCIA AFRICA'}
                                                     </span>
@@ -294,7 +336,7 @@ export default function ErpLayout({ children }: PropsWithChildren) {
                                         </Dropdown.Trigger>
                                         <Dropdown.Content>
                                             <div className="px-3 py-2">
-                                                <div className="mb-2 text-xs font-semibold uppercase text-gray-500 dark:text-gray-400">Changer d'entreprise</div>
+                                                <div className="mb-2 text-xs font-semibold uppercase text-gray-500 dark:text-gray-400">{t("Changer d'entreprise")}</div>
                                                 <div className="max-h-48 space-y-1 overflow-y-auto">
                                                     {companies.map((c) => (
                                                         <button
@@ -314,9 +356,9 @@ export default function ErpLayout({ children }: PropsWithChildren) {
                                 ) : (
                                     <div className="flex min-w-0 items-center gap-2 rounded-xl px-2 py-2 sm:gap-3">
                                         <Building2 aria-hidden="true" className="h-5 w-5 shrink-0 text-brand-navy dark:text-gray-200" />
-                                        <span className="sr-only sm:hidden">Entreprise active : {currentCompany?.name || 'FIDUCIA AFRICA'}</span>
+                                        <span className="sr-only sm:hidden">{t('Entreprise active')} : {currentCompany?.name || 'FIDUCIA AFRICA'}</span>
                                         <span className="hidden min-w-0 sm:block">
-                                            <span className="block text-xs font-medium text-slate-600 dark:text-gray-300">Entreprise active</span>
+                                            <span className="block text-xs font-medium text-slate-600 dark:text-gray-300">{t('Entreprise active')}</span>
                                             <span className="block truncate text-sm font-medium text-slate-800 dark:text-gray-100">{currentCompany?.name || 'FIDUCIA AFRICA'}</span>
                                         </span>
                                     </div>
@@ -325,20 +367,34 @@ export default function ErpLayout({ children }: PropsWithChildren) {
                                 <div className="flex shrink-0 items-center gap-1 sm:gap-3 lg:gap-6">
                                 <button
                                     type="button"
+                                    onClick={toggleTheme}
+                                    aria-label={t(isDarkMode ? 'Activer le mode jour' : 'Activer le mode nuit')}
+                                    aria-pressed={isDarkMode}
+                                    title={themeStorageError
+                                        ? t('Préférence non enregistrée dans ce navigateur')
+                                        : t(isDarkMode ? 'Activer le mode jour' : 'Activer le mode nuit')}
+                                    className="inline-flex h-10 w-10 items-center justify-center rounded-full text-slate-600 transition-colors hover:bg-slate-100 hover:text-slate-900 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-navy/30 dark:text-gray-300 dark:hover:bg-gray-700 dark:hover:text-white"
+                                >
+                                    {isDarkMode
+                                        ? <Sun aria-hidden="true" className="h-5 w-5" />
+                                        : <Moon aria-hidden="true" className="h-5 w-5" />}
+                                </button>
+                                <button
+                                    type="button"
                                     onClick={changeDisplayMode}
-                                    title={isGridWorkspace ? 'Passer au mode classique' : 'Passer au mode grille'}
-                                    aria-label={isGridWorkspace ? 'Passer au mode classique' : 'Passer au mode grille'}
+                                    title={t(isGridWorkspace ? 'Mode classique' : 'Mode grille')}
+                                    aria-label={t(isGridWorkspace ? 'Mode classique' : 'Mode grille')}
                                     className="inline-flex h-10 items-center justify-center gap-2 rounded-lg px-2 text-slate-600 transition-colors hover:bg-slate-100 hover:text-slate-900 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-navy/30 dark:text-gray-300 dark:hover:bg-gray-700 dark:hover:text-white sm:px-3"
                                 >
                                     {isGridWorkspace
                                         ? <LayoutDashboard aria-hidden="true" className="h-5 w-5" />
                                         : <Grid3X3 aria-hidden="true" className="h-5 w-5" />}
-                                    <span className="hidden text-sm font-medium md:inline">{isGridWorkspace ? 'Mode classique' : 'Mode grille'}</span>
+                                    <span className="hidden text-sm font-medium md:inline">{t(isGridWorkspace ? 'Mode classique' : 'Mode grille')}</span>
                                 </button>
                                 <Link
                                     href={route('applications.index')}
-                                    title="Applications"
-                                    aria-label="Ouvrir le lanceur d’applications"
+                                    title={t('Applications')}
+                                    aria-label={t('Ouvrir le lanceur d’applications')}
                                     aria-current={isAppLauncher ? 'page' : undefined}
                                     className={`inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-full transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-navy/30 sm:w-auto sm:gap-2 sm:rounded-lg sm:px-3 ${
                                         isAppLauncher
@@ -352,8 +408,8 @@ export default function ErpLayout({ children }: PropsWithChildren) {
                                 {/* Recherche */}
                                 <Link
                                     href={route('search')}
-                                    title="Recherche globale (Ctrl+K)"
-                                    aria-label="Recherche globale"
+                                    title={t('Recherche globale (Ctrl+K)')}
+                                    aria-label={t('Recherche globale')}
                                     className="hidden h-10 w-10 items-center justify-center rounded-full text-slate-600 transition-colors hover:bg-slate-100 hover:text-slate-900 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-navy/30 dark:text-gray-300 dark:hover:bg-gray-700 dark:hover:text-white sm:inline-flex"
                                 >
                                     <Search aria-hidden="true" className="h-5 w-5 stroke-[1.8]" />
@@ -361,8 +417,8 @@ export default function ErpLayout({ children }: PropsWithChildren) {
                                 {/* Notifications + badge */}
                                 <Link
                                     href={route('notifications.index')}
-                                    title="Notifications"
-                                    aria-label={notifCount > 0 ? `Notifications (${notifCount})` : 'Notifications'}
+                                    title={t('Notifications')}
+                                    aria-label={notifCount > 0 ? `${t('Notifications')} (${notifCount})` : t('Notifications')}
                                     className="relative hidden h-10 w-10 items-center justify-center rounded-full text-slate-600 transition-colors hover:bg-slate-100 hover:text-slate-900 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-navy/30 dark:text-gray-300 dark:hover:bg-gray-700 dark:hover:text-white sm:inline-flex"
                                 >
                                     <Bell aria-hidden="true" className="h-5 w-5 stroke-[1.8]" />
@@ -381,7 +437,7 @@ export default function ErpLayout({ children }: PropsWithChildren) {
                                         <span className="inline-flex rounded-xl">
                                             <button
                                                 type="button"
-                                                aria-label={`Menu du profil de ${auth.user.name}`}
+                                                aria-label={`${t('Menu du profil de')} ${auth.user.name}`}
                                                 title={auth.user.name}
                                                 className="inline-flex min-h-10 items-center gap-2 rounded-xl border border-transparent px-2.5 py-1.5 text-sm font-medium text-slate-700 transition-colors hover:bg-slate-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-navy/30 dark:text-gray-200 dark:hover:bg-gray-700"
                                             >
@@ -404,10 +460,10 @@ export default function ErpLayout({ children }: PropsWithChildren) {
                                         </div>
 
                                         <Dropdown.Link href={route('profile.edit')}>
-                                            <div className="flex items-center"><User className="mr-2 h-4 w-4" /> Profil</div>
+                                            <div className="flex items-center"><User className="mr-2 h-4 w-4" /> {t('Profil')}</div>
                                         </Dropdown.Link>
                                         <Dropdown.Link href={route('logout')} method="post" as="button">
-                                            <div className="flex items-center text-red-600 dark:text-red-400"><LogOut className="mr-2 h-4 w-4" /> Déconnexion</div>
+                                            <div className="flex items-center text-red-600 dark:text-red-400"><LogOut className="mr-2 h-4 w-4" /> {t('Déconnexion')}</div>
                                         </Dropdown.Link>
                                     </Dropdown.Content>
                                 </Dropdown>
@@ -420,7 +476,7 @@ export default function ErpLayout({ children }: PropsWithChildren) {
                         <div className="fixed inset-0 z-50 lg:hidden">
                             <button
                                 type="button"
-                                aria-label="Fermer le menu"
+                                aria-label={t('Fermer le menu')}
                                 onClick={() => setShowingNavigationDropdown(false)}
                                 className="absolute inset-0 h-full w-full bg-gray-950/40"
                             />
@@ -428,7 +484,7 @@ export default function ErpLayout({ children }: PropsWithChildren) {
                                 id="mobile-navigation"
                                 role="dialog"
                                 aria-modal="true"
-                                aria-label="Menu de navigation"
+                                aria-label={t('Menu de navigation')}
                                 style={{
                                     paddingTop: 'max(1rem, env(safe-area-inset-top))',
                                     paddingBottom: 'max(1rem, env(safe-area-inset-bottom))',
@@ -438,7 +494,7 @@ export default function ErpLayout({ children }: PropsWithChildren) {
                                 <div className="flex items-center justify-end border-b border-gray-200 px-4 pb-4 dark:border-gray-700">
                                     <button
                                         type="button"
-                                        aria-label="Fermer le menu"
+                                        aria-label={t('Fermer le menu')}
                                         onClick={() => setShowingNavigationDropdown(false)}
                                         className="rounded-lg p-2 text-gray-500 hover:bg-gray-100 dark:text-gray-300 dark:hover:bg-gray-700"
                                     >
@@ -451,7 +507,7 @@ export default function ErpLayout({ children }: PropsWithChildren) {
                                         {currentCompany?.name || 'FIDUCIA AFRICA'}
                                     </span>
                                 </div>
-                                <nav aria-label="Navigation principale" className="erp-sidebar-nav flex-1 space-y-1 overflow-y-auto px-3 py-4">
+                                <nav aria-label={t('Navigation principale')} className="erp-sidebar-nav flex-1 space-y-1 overflow-y-auto px-3 py-4">
                                     {menuItems.map((item) => {
                                         const Icon = item.icon;
                                         const itemPath = new URL(item.href, window.location.origin).pathname;
@@ -475,7 +531,7 @@ export default function ErpLayout({ children }: PropsWithChildren) {
                                     })}
                                 </nav>
                                 <div className="border-t border-gray-200 px-4 pt-4 dark:border-gray-700">
-                                    <div className="mb-2 text-sm text-gray-500 dark:text-gray-400">Entreprise active</div>
+                                    <div className="mb-2 text-sm text-gray-500 dark:text-gray-400">{t('Entreprise active')}</div>
                                     <div className="flex items-center truncate text-base font-semibold text-gray-800 dark:text-gray-100">
                                         <Building2 className="mr-3 h-5 w-5 shrink-0 text-brand-gold" />
                                         {currentCompany?.name || 'FIDUCIA AFRICA'}

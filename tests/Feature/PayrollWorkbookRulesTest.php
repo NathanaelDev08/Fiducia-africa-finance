@@ -273,6 +273,7 @@ class PayrollWorkbookRulesTest extends TestCase
         $this->assertStringContainsString('50 %', $items['CMU_PAT']->name);
         $this->assertSame(11000.0, (float) $items['RICF']->amount);
         $this->assertSame('tax_credit', $items['RICF']->type);
+        $this->assertSame(21.0, (float) $items['ITS']->rate);
         $this->assertSame(52000.0, (float) $items['ITS']->amount);
         $this->assertSame(52000.0, (float) $payslip->income_tax);
         $this->assertSame(71400.0, (float) $payslip->total_deductions);
@@ -282,11 +283,32 @@ class PayrollWorkbookRulesTest extends TestCase
         $this->assertStringContainsString('RICF — réduction de l’impôt pour charges de famille', $payslipHtml);
         $this->assertStringContainsString('CMU — part salariale (50 %)', $payslipHtml);
         $this->assertStringContainsString('CMU — part patronale (50 %)', $payslipHtml);
+        $this->assertStringContainsString('21,00%', $payslipHtml);
+        $this->assertStringContainsString('63 000', $payslipHtml);
+        $this->assertStringContainsString('-11 000', $payslipHtml);
+        $this->assertStringContainsString('71 400', $payslipHtml);
 
         $itsData = app(ItsDeclarationPdfData::class)->build($company, 2026, 12);
         $this->assertSame(63000.0, $itsData['itsFields']['gross_income_tax']);
         $this->assertSame(11000.0, $itsData['itsFields']['family_tax_reduction']);
         $this->assertSame(52000.0, $itsData['itsFields']['net_income_tax']);
+    }
+
+    public function test_payslip_pdf_does_not_duplicate_stored_salary_split_lines(): void
+    {
+        [, $employee, $payRun] = $this->createPayrollFixture();
+        $employee->contracts()->firstOrFail()->update([
+            'salaire_categoriel' => 240000,
+            'sursalaire' => 60000,
+        ]);
+
+        app(PayrollEngine::class)->calculatePayRun($payRun);
+
+        $payslip = $payRun->fresh()->payslips()->with('items.payItem')->firstOrFail();
+        $html = view('payroll.payslip-pdf', app(PayslipPdfData::class)->build($payslip))->render();
+
+        $this->assertSame(1, substr_count($html, 'Salaire catégoriel'));
+        $this->assertSame(1, substr_count($html, 'Sursalaire'));
     }
 
     public function test_payroll_rules_load_config_file_when_laravel_cache_has_no_entry(): void
@@ -525,6 +547,14 @@ class PayrollWorkbookRulesTest extends TestCase
             ->whereHas('payItem', fn ($query) => $query->where('code', 'HEURES_SUP_T1'))
             ->firstOrFail();
         $this->assertSame(3981.0, (float) $overtimeItem->amount);
+
+        $payslip = $payRun->fresh()->payslips()->with('items.payItem')->firstOrFail();
+        $pdfData = app(PayslipPdfData::class)->build($payslip);
+        $this->assertSame(2.0, $pdfData['overtimeHours']);
+        $this->assertStringContainsString(
+            '2 h',
+            view('payroll.payslip-pdf', $pdfData)->render()
+        );
     }
 
     public function test_non_ivoirian_employee_uses_the_configured_expatriate_rate(): void

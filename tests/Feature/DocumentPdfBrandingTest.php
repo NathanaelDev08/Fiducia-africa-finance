@@ -87,6 +87,38 @@ class DocumentPdfBrandingTest extends TestCase
         $this->assertStringContainsString('ENC-FAC-001', $html);
     }
 
+    public function test_invoice_pdf_preserves_fractional_amounts_on_existing_xof_documents(): void
+    {
+        $html = view('documents.invoice-pdf', [
+            'company' => $company = $this->company(),
+            'brandLogo' => PdfBranding::logo($company),
+            'doc' => [
+                'kind' => 'sale',
+                'title' => 'FACTURE',
+                'number' => 'FAC-DECIMAL',
+                'date' => '2026-12-01',
+                'due_date' => null,
+                'status' => 'draft',
+                'party' => ['name' => 'Client'],
+                'items' => [['label' => 'Service', 'qty' => 1, 'pu' => 1.25, 'tax' => 18, 'total' => 1.25]],
+                'total_ht' => 1.25,
+                'total_tax' => 0.23,
+                'total_ttc' => 1.48,
+                'amount_paid' => 0,
+                'approval_status' => null,
+                'accounting_entry' => null,
+                'payments' => [],
+                'attachments' => [],
+                'credit_notes' => [],
+                'notes' => null,
+                'trace_url' => null,
+            ],
+        ])->render();
+
+        $this->assertStringContainsString('1,25 FCFA', $html);
+        $this->assertStringContainsString('1,48 FCFA', $html);
+    }
+
     private function company(): Company
     {
         return (new Company())->forceFill([

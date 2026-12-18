@@ -40,7 +40,6 @@ return [
         'maximum_tax_parts' => 5,
         'deduct_employee_cnps' => false,
         'rounding_decimals' => 0,
-        'display_rate_percent' => 1.2,
     ],
     'employer_contribution' => [
         'local_rate' => 2.8,

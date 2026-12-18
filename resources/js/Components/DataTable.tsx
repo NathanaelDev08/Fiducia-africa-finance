@@ -1,6 +1,7 @@
 import { ReactNode, useEffect, useMemo, useState } from 'react';
 import { usePage } from '@inertiajs/react';
 import { ChevronDown, ChevronLeft, ChevronRight, ChevronUp, ChevronsLeft, ChevronsRight, Search } from 'lucide-react';
+import { useTranslation } from '@/lib/i18n';
 
 export interface Column<T = any> {
     key: string;
@@ -42,6 +43,7 @@ export function DataTable<T = any>({
     columns, data, title, searchPlaceholder = 'Rechercher…', emptyMessage = 'Aucune donnée trouvée',
     initialPerPage = 10, defaultSort, initialSearch = '', rowKey, viewScope, toolbar, searchable = true, bulkActions = [],
 }: Props<T>) {
+    const { t } = useTranslation();
     const pageProps = usePage().props as {
         auth?: { user?: { id?: number } };
         currentCompany?: { id?: number };
@@ -197,7 +199,7 @@ export function DataTable<T = any>({
                 <div>
                     {title && <h2 className="font-bold text-gray-900 dark:text-gray-100">{title}</h2>}
                     <p className="text-xs text-gray-500 dark:text-gray-400 mt-0.5">
-                        {sorted.length} enregistrement(s){search ? ` filtré(s) sur ${data.length}` : ''}
+                        {sorted.length} {t('enregistrement(s)')}{search ? ` ${t('filtré(s) sur')} ${data.length}` : ''}
                     </p>
                 </div>
                 <div className="flex items-center gap-2">
@@ -208,7 +210,7 @@ export function DataTable<T = any>({
                                 type="text"
                                 value={search}
                                 onChange={(e) => { setSelectedView(''); setSearch(e.target.value); }}
-                                placeholder={searchPlaceholder}
+                                placeholder={t(searchPlaceholder)}
                                 className="pl-9 pr-3 py-2 w-full sm:w-64 rounded-lg border border-gray-300 dark:border-gray-600 dark:bg-gray-700 dark:text-gray-200 text-sm"
                             />
                         </div>
@@ -221,18 +223,18 @@ export function DataTable<T = any>({
                 <select
                     value={selectedView}
                     onChange={(event) => applySavedView(event.target.value)}
-                    aria-label="Vues enregistrées"
+                    aria-label={t('Vues enregistrées')}
                     className="rounded-md border border-gray-300 bg-white px-3 py-2 text-sm dark:border-gray-600 dark:bg-gray-700 dark:text-gray-200"
                 >
-                    <option value="">Vues enregistrées…</option>
+                    <option value="">{t('Vues enregistrées…')}</option>
                     {savedViews.map((view) => <option key={view.name} value={view.name}>{view.name}</option>)}
                 </select>
                 <input
                     value={viewName}
                     onChange={(event) => setViewName(event.target.value)}
                     maxLength={40}
-                    aria-label="Nom de la vue à enregistrer"
-                    placeholder="Nommer cette vue"
+                    aria-label={t('Nom de la vue à enregistrer')}
+                    placeholder={t('Nommer cette vue')}
                     className="w-40 rounded-md border border-gray-300 px-3 py-2 text-sm dark:border-gray-600 dark:bg-gray-700 dark:text-gray-200"
                 />
                 <button
@@ -241,7 +243,7 @@ export function DataTable<T = any>({
                     disabled={!viewName.trim()}
                     className="rounded-md border border-gray-300 px-3 py-2 text-sm font-medium text-gray-700 hover:bg-gray-50 disabled:opacity-50 dark:border-gray-600 dark:text-gray-200 dark:hover:bg-gray-700"
                 >
-                    Enregistrer la vue
+                    {t('Enregistrer la vue')}
                 </button>
                 {selectedView && (
                     <button
@@ -252,13 +254,13 @@ export function DataTable<T = any>({
                         }}
                         className="rounded-md px-3 py-2 text-sm text-red-700 hover:bg-red-50 dark:text-red-300 dark:hover:bg-red-950"
                     >
-                        Supprimer la vue
+                        {t('Supprimer la vue')}
                     </button>
                 )}
-                {storageError && <span role="status" className="text-xs text-amber-700">Les vues ne peuvent pas être enregistrées dans ce navigateur.</span>}
+                {storageError && <span role="status" className="text-xs text-amber-700">{t('Les vues ne peuvent pas être enregistrées dans ce navigateur.')}</span>}
                 {bulkActions.length > 0 && (
                     <div className="ml-auto flex flex-wrap items-center gap-2" aria-live="polite">
-                        <span className="text-sm text-gray-600 dark:text-gray-300">{selectedRows.length} sélectionné(s)</span>
+                        <span className="text-sm text-gray-600 dark:text-gray-300">{selectedRows.length} {t('sélectionné(s)')}</span>
                         {bulkActions.map((action) => (
                             <button
                                 key={action.label}
@@ -270,7 +272,7 @@ export function DataTable<T = any>({
                                 }}
                                 className="rounded-md bg-brand-navy px-3 py-2 text-sm font-medium text-white hover:bg-brand-navy/90 disabled:cursor-not-allowed disabled:opacity-50"
                             >
-                                {action.label}
+                                {t(action.label)}
                             </button>
                         ))}
                     </div>
@@ -286,7 +288,7 @@ export function DataTable<T = any>({
                                 <th className="w-10 p-3">
                                     <input
                                         type="checkbox"
-                                        aria-label="Sélectionner la page"
+                                        aria-label={t('Sélectionner la page')}
                                         checked={allPageSelected}
                                         onChange={(event) => togglePageSelection(event.target.checked)}
                                     />
@@ -297,10 +299,10 @@ export function DataTable<T = any>({
                                     key={col.key}
                                     onClick={col.sortable !== false ? () => toggleSort(col.key) : undefined}
                                     className={`p-3 text-xs font-semibold uppercase text-gray-600 dark:text-gray-300 ${alignCls(col.align)} ${col.sortable !== false ? 'cursor-pointer select-none hover:bg-gray-100 dark:hover:bg-gray-600' : ''}`}
-                                    title={col.sortable !== false ? 'Cliquer pour trier' : undefined}
+                                    title={col.sortable !== false ? t('Cliquer pour trier') : undefined}
                                 >
                                     <span className="inline-flex items-center gap-1">
-                                        {col.label}
+                                        {t(col.label)}
                                         {sortKey === col.key && (sortDir === 'asc' ? <ChevronUp className="h-3 w-3" /> : <ChevronDown className="h-3 w-3" />)}
                                     </span>
                                 </th>
@@ -309,7 +311,7 @@ export function DataTable<T = any>({
                     </thead>
                     <tbody className="divide-y divide-gray-100 dark:divide-gray-700 bg-white dark:bg-gray-800">
                         {paged.length === 0 && (
-                            <tr><td colSpan={columns.length + Number(bulkActions.length > 0)} className="p-8 text-center text-gray-400">{emptyMessage}</td></tr>
+                            <tr><td colSpan={columns.length + Number(bulkActions.length > 0)} className="p-8 text-center text-gray-400">{t(emptyMessage)}</td></tr>
                         )}
                         {paged.map((row, idx) => (
                             <tr key={rowKey ? rowKey(row) : idx} className="hover:bg-gray-50 dark:hover:bg-gray-700/50">
@@ -317,7 +319,7 @@ export function DataTable<T = any>({
                                     <td className="p-3 text-center">
                                         <input
                                             type="checkbox"
-                                            aria-label={`Sélectionner la ligne ${rowIdentity(row)}`}
+                                            aria-label={`${t('Sélectionner la ligne')} ${rowIdentity(row)}`}
                                             checked={selectedIds.has(rowIdentity(row))}
                                             onChange={(event) => {
                                                 const id = rowIdentity(row);
@@ -344,7 +346,7 @@ export function DataTable<T = any>({
             {/* ═══════════ PAGINATION ═══════════ */}
             <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 mt-4">
                 <div className="flex items-center gap-2 text-sm text-gray-600 dark:text-gray-300">
-                    <span>Afficher</span>
+                    <span>{t('Afficher')}</span>
                     <select
                         value={perPage}
                         onChange={(e) => { setSelectedView(''); setPerPage(Number(e.target.value)); }}
@@ -352,11 +354,11 @@ export function DataTable<T = any>({
                     >
                         {[10, 25, 50, 100].map((n) => <option key={n} value={n}>{n}</option>)}
                     </select>
-                    <span className="whitespace-nowrap">{from}–{to} sur {sorted.length}</span>
+                    <span className="whitespace-nowrap">{from}–{to} {t('sur')} {sorted.length}</span>
                 </div>
                 <div className="flex items-center gap-1">
-                    <button onClick={() => setPage(1)} disabled={page === 1} className="p-1.5 rounded-md border border-gray-200 dark:border-gray-600 disabled:opacity-40 hover:bg-gray-100 dark:hover:bg-gray-700" title="Première page"><ChevronsLeft className="h-4 w-4" /></button>
-                    <button onClick={() => setPage((p) => p - 1)} disabled={page === 1} className="p-1.5 rounded-md border border-gray-200 dark:border-gray-600 disabled:opacity-40 hover:bg-gray-100 dark:hover:bg-gray-700" title="Précédent"><ChevronLeft className="h-4 w-4" /></button>
+                    <button onClick={() => setPage(1)} disabled={page === 1} className="p-1.5 rounded-md border border-gray-200 dark:border-gray-600 disabled:opacity-40 hover:bg-gray-100 dark:hover:bg-gray-700" title={t('Première page')}><ChevronsLeft className="h-4 w-4" /></button>
+                    <button onClick={() => setPage((p) => p - 1)} disabled={page === 1} className="p-1.5 rounded-md border border-gray-200 dark:border-gray-600 disabled:opacity-40 hover:bg-gray-100 dark:hover:bg-gray-700" title={t('Précédent')}><ChevronLeft className="h-4 w-4" /></button>
                     {pageNumbers.map((n) => (
                         <button
                             key={n}
@@ -366,8 +368,8 @@ export function DataTable<T = any>({
                             {n}
                         </button>
                     ))}
-                    <button onClick={() => setPage((p) => p + 1)} disabled={page === totalPages} className="p-1.5 rounded-md border border-gray-200 dark:border-gray-600 disabled:opacity-40 hover:bg-gray-100 dark:hover:bg-gray-700" title="Suivant"><ChevronRight className="h-4 w-4" /></button>
-                    <button onClick={() => setPage(totalPages)} disabled={page === totalPages} className="p-1.5 rounded-md border border-gray-200 dark:border-gray-600 disabled:opacity-40 hover:bg-gray-100 dark:hover:bg-gray-700" title="Dernière page"><ChevronsRight className="h-4 w-4" /></button>
+                    <button onClick={() => setPage((p) => p + 1)} disabled={page === totalPages} className="p-1.5 rounded-md border border-gray-200 dark:border-gray-600 disabled:opacity-40 hover:bg-gray-100 dark:hover:bg-gray-700" title={t('Suivant')}><ChevronRight className="h-4 w-4" /></button>
+                    <button onClick={() => setPage(totalPages)} disabled={page === totalPages} className="p-1.5 rounded-md border border-gray-200 dark:border-gray-600 disabled:opacity-40 hover:bg-gray-100 dark:hover:bg-gray-700" title={t('Dernière page')}><ChevronsRight className="h-4 w-4" /></button>
                 </div>
             </div>
         </div>

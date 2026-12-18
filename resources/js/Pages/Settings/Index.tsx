@@ -10,6 +10,7 @@ import FormSections from '@/Components/FormSections';
 import { Activity, Banknote, Building2, Calculator, FileText, Landmark, LayoutGrid, Package, Receipt, Settings as SettingsIcon, ShoppingCart, Users, Wallet } from 'lucide-react';
 import type { LucideIcon } from 'lucide-react';
 import { suggestTaxRegime, type TaxRegimeDefinition } from '@/lib/tax-regimes';
+import { useTranslation } from '@/lib/i18n';
 
 const moduleIcons: Record<string, LucideIcon> = {
     'Tableau de bord': Activity,
@@ -35,6 +36,7 @@ const modulePermissions = [
 ];
 
 export default function SettingsIndex(props: any) {
+    const { t } = useTranslation();
     const {
         company, tab, menu,
         users = [], modules = [], taxes = [], contributions = [], pay_items = [],
@@ -52,14 +54,14 @@ export default function SettingsIndex(props: any) {
 
     return (
         <ErpLayout>
-            <Head title="Paramètres" />
-            <div className="bg-gray-100">
+            <Head title={t('Paramètres')} />
+            <div className="bg-gray-100 dark:bg-gray-900">
                 {/* En-tête */}
-                <div className="bg-white border-b border-gray-200">
+                <div className="bg-white border-b border-gray-200 dark:bg-gray-800 dark:border-gray-700">
                     <div className="px-4 py-4 mx-auto max-w-7xl sm:px-6 lg:px-8">
-                        <h1 className="text-2xl font-bold text-gray-800"> Paramètres</h1>
-                        <p className="mt-1 text-sm text-gray-500">
-                            Configuration de l'entreprise <span className="font-semibold text-gray-900">{company?.name}</span>
+                        <h1 className="text-2xl font-bold text-gray-800 dark:text-gray-100"> {t('Paramètres')}</h1>
+                        <p className="mt-1 text-sm text-gray-500 dark:text-gray-400">
+                            {t("Configuration de l'entreprise")} <span className="font-semibold text-gray-900 dark:text-gray-100">{company?.name}</span>
                         </p>
                     </div>
                 </div>
@@ -70,13 +72,13 @@ export default function SettingsIndex(props: any) {
                         <TabBar
                             tabs={(menu || []).map((item: any) => ({
                                 key: item.key,
-                                label: item.label,
+                                label: t(item.label),
                                 href: item.href,
-                                title: item.description,
+                                title: t(item.description),
                             }))}
                             activeKey={tab}
                             onChange={changeTab}
-                            ariaLabel="Sections des paramètres"
+                            ariaLabel={t('Sections des paramètres')}
                         />
                     </div>
 
@@ -794,6 +796,7 @@ function AccountingSection({ journals, charts, fiscalYears = [] }: any) {
 }
 
 function GeneralSection({ settings, company, dashboardPreferences }: any) {
+    const { t } = useTranslation();
     const { data, setData, put, processing } = useForm({
         language: settings?.language?.value || 'fr',
         timezone: settings?.timezone?.value || 'Africa/Abidjan',
@@ -811,31 +814,31 @@ function GeneralSection({ settings, company, dashboardPreferences }: any) {
 
     return (
         <div className="space-y-6">
-            <div className="bg-white rounded-lg shadow">
-                <div className="flex items-center gap-3 px-6 py-4 border-b border-gray-200">
+            <div className="bg-white rounded-lg shadow dark:bg-gray-800">
+                <div className="flex items-center gap-3 px-6 py-4 border-b border-gray-200 dark:border-gray-700">
                     <span className="text-2xl"></span>
                     <div>
-                        <h2 className="text-lg font-semibold text-gray-800">Préférences système</h2>
-                        <p className="text-sm text-gray-500">Paramètres généraux de fonctionnement</p>
+                        <h2 className="text-lg font-semibold text-gray-800 dark:text-gray-100">{t('Préférences système')}</h2>
+                        <p className="text-sm text-gray-500 dark:text-gray-400">{t('Paramètres généraux de fonctionnement')}</p>
                     </div>
                 </div>
                 <FormSections sections={[{
-                    title: 'Préférences système',
-                    description: 'Configurez la langue, le fuseau horaire et le délai de paiement par défaut.',
+                    title: t('Préférences système'),
+                    description: t('Configurez la langue, le fuseau horaire et le délai de paiement par défaut.'),
                     content: (
                 <form onSubmit={submit} className="p-6 space-y-4">
                     <div>
-                        <label className="block mb-1 text-sm font-medium text-gray-700"> Langue de l'interface</label>
+                        <label className="block mb-1 text-sm font-medium text-gray-700 dark:text-gray-300"> {t("Langue de l'interface")}</label>
                         <select value={data.language} onChange={(e) => setData('language', e.target.value)}
-                            className="w-full border-gray-300 rounded-md shadow-sm focus:border-gray-900 focus:ring-gray-900">
-                            <option value="fr"> Français</option>
+                            className="w-full border-gray-300 rounded-md shadow-sm focus:border-gray-900 focus:ring-gray-900 dark:border-gray-700 dark:bg-gray-900 dark:text-gray-100">
+                            <option value="fr"> {t('Français')}</option>
                             <option value="en"> English</option>
                         </select>
                     </div>
                     <div>
-                        <label className="block mb-1 text-sm font-medium text-gray-700"> Fuseau horaire</label>
+                        <label className="block mb-1 text-sm font-medium text-gray-700 dark:text-gray-300"> {t('Fuseau horaire')}</label>
                         <select value={data.timezone} onChange={(e) => setData('timezone', e.target.value)}
-                            className="w-full border-gray-300 rounded-md shadow-sm focus:border-gray-900 focus:ring-gray-900">
+                            className="w-full border-gray-300 rounded-md shadow-sm focus:border-gray-900 focus:ring-gray-900 dark:border-gray-700 dark:bg-gray-900 dark:text-gray-100">
                             <option value="Africa/Abidjan">Africa/Abidjan (GMT+0)</option>
                             <option value="Africa/Dakar">Africa/Dakar (GMT+0)</option>
                             <option value="Africa/Lagos">Africa/Lagos (GMT+1)</option>
@@ -843,16 +846,16 @@ function GeneralSection({ settings, company, dashboardPreferences }: any) {
                         </select>
                     </div>
                     <div>
-                        <label className="block mb-1 text-sm font-medium text-gray-700"> Délai de paiement factures (jours)</label>
+                        <label className="block mb-1 text-sm font-medium text-gray-700 dark:text-gray-300"> {t('Délai de paiement factures (jours)')}</label>
                         <input type="number" value={data.invoice_payment_days}
                             onChange={(e) => setData('invoice_payment_days', e.target.value)}
                             min="0" max="90"
-                            className="w-full border-gray-300 rounded-md shadow-sm focus:border-gray-900 focus:ring-gray-900" />
+                            className="w-full border-gray-300 rounded-md shadow-sm focus:border-gray-900 focus:ring-gray-900 dark:border-gray-700 dark:bg-gray-900 dark:text-gray-100" />
                     </div>
                     <div className="flex justify-end pt-4">
                         <button type="submit" disabled={processing}
                             className="px-4 py-2 text-white bg-gray-900 rounded-md hover:bg-gray-800 disabled:opacity-50">
-                             Enregistrer
+                             {t('Enregistrer')}
                         </button>
                     </div>
                 </form>
@@ -860,9 +863,9 @@ function GeneralSection({ settings, company, dashboardPreferences }: any) {
                 }]} />
             </div>
 
-            <div className="overflow-hidden rounded-lg bg-white shadow">
-                <div className="border-b border-gray-200 px-6 py-4">
-                    <h2 className="text-lg font-semibold text-gray-800">Affichage de l’accueil</h2>
+            <div className="overflow-hidden rounded-lg bg-white shadow dark:bg-gray-800">
+                <div className="border-b border-gray-200 px-6 py-4 dark:border-gray-700">
+                    <h2 className="text-lg font-semibold text-gray-800 dark:text-gray-100">{t('Affichage de l’accueil')}</h2>
                     <p className="mt-1 text-sm text-gray-500">
                         Choisissez votre page d’accueil. Ce réglage est personnel à votre compte dans cette entreprise.
                     </p>
@@ -877,7 +880,9 @@ function GeneralSection({ settings, company, dashboardPreferences }: any) {
                         setSavingHomeView(true);
                         router.patch(route('dashboard.preferences'), { home_view: homeView }, {
                             preserveScroll: true,
-                            onSuccess: () => setSavedHomeView(homeView),
+                            onSuccess: () => {
+                                setSavedHomeView(homeView);
+                            },
                             onFinish: () => setSavingHomeView(false),
                         });
                     }}

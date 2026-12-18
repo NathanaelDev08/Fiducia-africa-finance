@@ -1,4 +1,5 @@
 import { ReactNode } from 'react';
+import { useTranslation } from '@/lib/i18n';
 
 export interface KanbanColumn {
     key: string;
@@ -19,8 +20,10 @@ interface Props<T = any> {
 export function KanbanBoard<T = any>({
     data, columns, groupBy, renderCard, rowKey, emptyMessage = 'Aucune donnée', layout = 'kanban',
 }: Props<T>) {
+    const { t } = useTranslation();
+
     if (data.length === 0) {
-        return <div className="p-8 text-center text-gray-400 border border-dashed border-gray-300 dark:border-gray-600 rounded-lg">{emptyMessage}</div>;
+        return <div className="p-8 text-center text-gray-400 border border-dashed border-gray-300 dark:border-gray-600 rounded-lg">{t(emptyMessage)}</div>;
     }
 
     const grouped = columns.map((col) => ({
@@ -34,7 +37,7 @@ export function KanbanBoard<T = any>({
                 {grouped.map((col) => (
                     <section key={col.key} className="overflow-hidden rounded-lg border border-gray-200 bg-white dark:border-gray-700 dark:bg-gray-900">
                         <div className={`flex items-center justify-between px-4 py-3 text-sm font-semibold ${col.colorClass ?? 'bg-gray-100 text-gray-700 dark:bg-gray-700 dark:text-gray-200'}`}>
-                            <span>{col.label}</span>
+                            <span>{t(col.label)}</span>
                             <span className="rounded-full bg-white/60 px-2 py-0.5 text-xs dark:bg-black/20">{col.items.length}</span>
                         </div>
                         <div className="grid grid-cols-1 gap-3 bg-gray-50/50 p-3 sm:grid-cols-2 xl:grid-cols-3 dark:bg-gray-900/30">
@@ -57,7 +60,7 @@ export function KanbanBoard<T = any>({
             {grouped.map((col) => (
                 <div key={col.key} className="w-72 flex-shrink-0">
                     <div className={`flex items-center justify-between rounded-t-lg px-3 py-2 text-sm font-semibold ${col.colorClass ?? 'bg-gray-100 text-gray-700 dark:bg-gray-700 dark:text-gray-200'}`}>
-                        <span>{col.label}</span>
+                        <span>{t(col.label)}</span>
                         <span className="rounded-full bg-white/60 dark:bg-black/20 px-2 py-0.5 text-xs">{col.items.length}</span>
                     </div>
                     <div className="min-h-[80px] space-y-2 rounded-b-lg border border-t-0 border-gray-200 bg-gray-50/50 p-2 dark:border-gray-700 dark:bg-gray-900/30">

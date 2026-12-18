@@ -9,6 +9,7 @@ use App\Modules\Purchasing\Models\{Supplier, PurchaseOrder, PurchaseOrderItem, P
 use App\Modules\Purchasing\Services\PurchasingAccountingService;
 use App\Support\CustomFieldService;
 use App\Support\DocumentWorkflowService;
+use App\Support\InvoiceLineAmounts;
 use App\Modules\Inventory\Models\StockItem;
 use App\Modules\Inventory\Models\Warehouse;
 use Illuminate\Http\Request;
@@ -131,7 +132,7 @@ class PurchasingController extends Controller
             'expected_date' => $data['expected_date'] ?? null,
             'status' => 'draft',
         ]);
-        $this->saveOrderItems($order, $data['items']);
+        $this->saveOrderItems($order, $data['items'], $company->currency ?? 'XOF');
         return back()->with('success', 'Bon de commande ' . $order->reference . ' créé.');
     }
     public function updateOrderStatus(Request $request, PurchaseOrder $order)
@@ -149,13 +150,19 @@ class PurchasingController extends Controller
         return back()->with('success', 'Commande supprimée.');
     }
 
-    private function saveOrderItems(PurchaseOrder $order, array $items): void
+    private function saveOrderItems(PurchaseOrder $order, array $items, string $currency): void
     {
         $order->items()->delete();
         $totalHt = $totalTax = 0;
         foreach ($items as $it) {
-            $ht = (float) $it['quantity'] * (float) $it['unit_price'];
-            $tax = $ht * (float) $it['tax_rate'] / 100;
+            $amounts = InvoiceLineAmounts::calculate(
+                (float) $it['quantity'],
+                (float) $it['unit_price'],
+                (float) $it['tax_rate'],
+                $currency
+            );
+            $ht = $amounts['total_ht'];
+            $tax = $amounts['total_tax'];
             $totalHt += $ht; $totalTax += $tax;
             PurchaseOrderItem::create([
                 'purchase_order_id' => $order->id,
@@ -164,9 +171,7 @@ class PurchasingController extends Controller
                 'quantity' => $it['quantity'],
                 'unit_price' => $it['unit_price'],
                 'tax_rate' => $it['tax_rate'],
-                'total_ht' => $ht,
-                'total_tax' => $tax,
-                'total_ttc' => $ht + $tax,
+                ...$amounts,
             ]);
         }
         $order->update(['total_ht' => $totalHt, 'total_tax' => $totalTax, 'total_ttc' => $totalHt + $totalTax]);
@@ -200,17 +205,23 @@ class PurchasingController extends Controller
             'due_date' => $data['due_date'] ?? null,
             'status' => 'draft',
         ]);
-        $this->saveInvoiceItems($invoice, $data['items']);
+        $this->saveInvoiceItems($invoice, $data['items'], $company->currency ?? 'XOF');
         return back()->with('success', 'Facture ' . $invoice->reference . ' créée.');
     }
 
-    private function saveInvoiceItems(PurchaseInvoice $invoice, array $items): void
+    private function saveInvoiceItems(PurchaseInvoice $invoice, array $items, string $currency): void
     {
         $invoice->items()->delete();
         $totalHt = $totalTax = 0;
         foreach ($items as $it) {
-            $ht = (float) $it['quantity'] * (float) $it['unit_price'];
-            $tax = $ht * (float) $it['tax_rate'] / 100;
+            $amounts = InvoiceLineAmounts::calculate(
+                (float) $it['quantity'],
+                (float) $it['unit_price'],
+                (float) $it['tax_rate'],
+                $currency
+            );
+            $ht = $amounts['total_ht'];
+            $tax = $amounts['total_tax'];
             $totalHt += $ht; $totalTax += $tax;
             PurchaseInvoiceItem::create([
                 'purchase_invoice_id' => $invoice->id,
@@ -222,9 +233,7 @@ class PurchasingController extends Controller
                 'quantity' => $it['quantity'],
                 'unit_price' => $it['unit_price'],
                 'tax_rate' => $it['tax_rate'],
-                'total_ht' => $ht,
-                'total_tax' => $tax,
-                'total_ttc' => $ht + $tax,
+                ...$amounts,
             ]);
         }
         $invoice->update(['total_ht' => $totalHt, 'total_tax' => $totalTax, 'total_ttc' => $totalHt + $totalTax]);

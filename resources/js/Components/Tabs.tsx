@@ -1,5 +1,6 @@
 import { Link } from '@inertiajs/react';
 import { LucideIcon } from 'lucide-react';
+import { useTranslation } from '@/lib/i18n';
 
 interface Tab {
     label: string;
@@ -13,9 +14,11 @@ interface TabsProps {
 }
 
 export default function Tabs({ tabs }: TabsProps) {
+    const { t } = useTranslation();
+
     return (
         <div className="subtab-bar mb-6">
-            <nav className="subtab-nav" aria-label="Navigation secondaire">
+            <nav className="subtab-nav" aria-label={t('Navigation secondaire')}>
                 {tabs.map((tab, index) => {
                     const Icon = tab.icon;
                     return (
@@ -26,7 +29,7 @@ export default function Tabs({ tabs }: TabsProps) {
                             className={`subtab ${tab.active ? 'subtab-active' : 'subtab-inactive'}`}
                         >
                             {Icon && <Icon aria-hidden="true" className="mr-2 h-4 w-4" />}
-                            {tab.label}
+                            {t(tab.label)}
                         </Link>
                     );
                 })}

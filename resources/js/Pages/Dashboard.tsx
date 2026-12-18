@@ -18,6 +18,7 @@ import {
     Wallet,
 } from 'lucide-react';
 import SummaryCard from '@/Components/SummaryCard';
+import { formatLocale, translateText, useTranslation } from '@/lib/i18n';
 
 type MetricValue = number | string | null | undefined;
 type DashboardAlert = string | { type?: string; message?: string };
@@ -101,15 +102,15 @@ interface Props {
 }
 
 const toNumber = (value: MetricValue) => Number(value) || 0;
-const fmt = (value: MetricValue) => toNumber(value).toLocaleString('fr-FR', { maximumFractionDigits: 0 });
-const fdate = (date?: string | null) => {
+const fmt = (value: MetricValue, locale: string) => toNumber(value).toLocaleString(formatLocale(locale), { maximumFractionDigits: 0 });
+const fdate = (date: string | null | undefined, locale: string) => {
     if (!date) return '—';
     const parsedDate = new Date(date);
     if (Number.isNaN(parsedDate.getTime())) return date;
-    return parsedDate.toLocaleDateString('fr-FR');
+    return parsedDate.toLocaleDateString(formatLocale(locale));
 };
 
-const statusBadge = (status?: string) => {
+const statusBadge = (status: string | undefined, locale: string) => {
     const cfg: Record<string, string> = {
         paid: 'bg-emerald-50 text-emerald-800 ring-emerald-600/20',
         validated: 'bg-blue-50 text-blue-800 ring-blue-600/20',
@@ -130,7 +131,7 @@ const statusBadge = (status?: string) => {
 
     return (
         <span className={`inline-flex rounded-full px-2.5 py-1 text-xs font-semibold ring-1 ring-inset ${cfg[normalizedStatus] || cfg.pending}`}>
-            {label[normalizedStatus] || status || 'En attente'}
+            {translateText(label[normalizedStatus] || status || 'En attente', locale)}
         </span>
     );
 };
@@ -158,10 +159,10 @@ function EmptyTableRow({
     );
 }
 
-function fupdated(date?: string) {
+function fupdated(date: string | undefined, locale: string) {
     if (!date) return '—';
     const parsedDate = new Date(date);
-    return Number.isNaN(parsedDate.getTime()) ? '—' : parsedDate.toLocaleString('fr-FR');
+    return Number.isNaN(parsedDate.getTime()) ? '—' : parsedDate.toLocaleString(formatLocale(locale));
 }
 
 export default function Dashboard({ 
@@ -176,6 +177,7 @@ export default function Dashboard({
     dashboardPreferences = {},
     filters = {},
 }: Props) {
+    const { t, locale } = useTranslation();
     const [isRefreshing, setIsRefreshing] = useState(false);
     const [showMetricSettings, setShowMetricSettings] = useState(false);
     const [dateFrom, setDateFrom] = useState(filters.date_from ?? '');
@@ -192,9 +194,9 @@ export default function Dashboard({
     const receiptRows = recentReceipts.length > 0 ? recentReceipts : payload.recent_receipts ?? [];
     const purchaseRows = recentPurchases.length > 0 ? recentPurchases : payload.recent_purchases ?? [];
     const alertMessages = effectiveAlerts.map((alert) =>
-        typeof alert === 'string' ? alert : alert.message ?? alert.type ?? 'Alerte à traiter'
+        typeof alert === 'string' ? alert : alert.message ?? alert.type ?? t('Alerte à traiter')
     );
-    const updatedAt = fupdated(generated_at ?? payload.generated_at);
+    const updatedAt = fupdated(generated_at ?? payload.generated_at, locale);
     const currency = effectiveCompany.currency || 'FCFA';
 
     const m = {
@@ -213,16 +215,16 @@ export default function Dashboard({
     };
 
     const cards = [
-        { id: 'revenue', label: "Chiffre d'affaires HT (période)", value: `${fmt(m.revenue)} ${currency}`, icon: TrendingUp, valueClassName: 'text-emerald-700 dark:text-emerald-400' },
-        { id: 'expenses', label: 'Achats / Dépenses HT (période)', value: `${fmt(m.expenses)} ${currency}`, icon: TrendingDown, valueClassName: 'text-rose-700 dark:text-rose-400' },
-        { id: 'cash', label: 'Trésorerie', value: `${fmt(m.cash)} ${currency}`, icon: Wallet },
-        { id: 'pending_invoices', label: 'Factures en attente', value: `${fmt(m.invoices_pending)} (${fmt(m.invoices_pending_total)} ${currency})`, icon: Clock3, valueClassName: 'text-amber-700 dark:text-amber-400' },
-        { id: 'receipts', label: 'Reçus encaissés', value: `${fmt(m.receipts_count)} (${fmt(m.receipts_total)} ${currency})`, icon: Receipt },
-        { id: 'employees', label: 'Employés actifs', value: fmt(m.employees), icon: Users },
-        ...(m.receivables != null ? [{ id: 'receivables', label: 'Créances clients', value: `${fmt(m.receivables)} ${currency}`, icon: ArrowDownLeft }] : []),
-        ...(m.payables != null ? [{ id: 'payables', label: 'Dettes fournisseurs', value: `${fmt(m.payables)} ${currency}`, icon: ArrowUpRight }] : []),
-        ...(m.tax_payable != null ? [{ id: 'tax_payable', label: 'Impôts à payer', value: `${fmt(m.tax_payable)} ${currency}`, icon: Receipt }] : []),
-        ...(m.payroll != null ? [{ id: 'payroll', label: 'Masse salariale sur la période', value: `${fmt(m.payroll)} ${currency}`, icon: Wallet }] : []),
+        { id: 'revenue', label: t("Chiffre d'affaires HT (période)"), value: `${fmt(m.revenue, locale)} ${currency}`, icon: TrendingUp, valueClassName: 'text-emerald-700 dark:text-emerald-400' },
+        { id: 'expenses', label: t('Achats / Dépenses HT (période)'), value: `${fmt(m.expenses, locale)} ${currency}`, icon: TrendingDown, valueClassName: 'text-rose-700 dark:text-rose-400' },
+        { id: 'cash', label: t('Trésorerie'), value: `${fmt(m.cash, locale)} ${currency}`, icon: Wallet },
+        { id: 'pending_invoices', label: t('Factures en attente'), value: `${fmt(m.invoices_pending, locale)} (${fmt(m.invoices_pending_total, locale)} ${currency})`, icon: Clock3, valueClassName: 'text-amber-700 dark:text-amber-400' },
+        { id: 'receipts', label: t('Reçus encaissés'), value: `${fmt(m.receipts_count, locale)} (${fmt(m.receipts_total, locale)} ${currency})`, icon: Receipt },
+        { id: 'employees', label: t('Employés actifs'), value: fmt(m.employees, locale), icon: Users },
+        ...(m.receivables != null ? [{ id: 'receivables', label: t('Créances clients'), value: `${fmt(m.receivables, locale)} ${currency}`, icon: ArrowDownLeft }] : []),
+        ...(m.payables != null ? [{ id: 'payables', label: t('Dettes fournisseurs'), value: `${fmt(m.payables, locale)} ${currency}`, icon: ArrowUpRight }] : []),
+        ...(m.tax_payable != null ? [{ id: 'tax_payable', label: t('Impôts à payer'), value: `${fmt(m.tax_payable, locale)} ${currency}`, icon: Receipt }] : []),
+        ...(m.payroll != null ? [{ id: 'payroll', label: t('Masse salariale sur la période'), value: `${fmt(m.payroll, locale)} ${currency}`, icon: Wallet }] : []),
     ];
     const visibleCards = selectedMetrics.length === 0
         ? cards
@@ -252,24 +254,24 @@ export default function Dashboard({
     }, [refreshDashboard]);
 
     const quickActions = [
-        { title: 'Ventes', description: 'Clients et facturation', href: route('sales.index'), icon: ShoppingBag },
-        { title: 'Achats', description: 'Fournisseurs et dépenses', href: route('purchasing.index'), icon: ShoppingCart },
-        { title: 'Nouvelle écriture', description: 'Saisie comptable', href: route('accounting.ecritures.create'), icon: BookOpenText },
-        { title: 'Documents', description: 'Factures et reçus', href: route('documents.index'), icon: FileText },
+        { title: t('Ventes'), description: t('Clients et facturation'), href: route('sales.index'), icon: ShoppingBag },
+        { title: t('Achats'), description: t('Fournisseurs et dépenses'), href: route('purchasing.index'), icon: ShoppingCart },
+        { title: t('Nouvelle écriture'), description: t('Saisie comptable'), href: route('accounting.ecritures.create'), icon: BookOpenText },
+        { title: t('Documents'), description: t('Factures et reçus'), href: route('documents.index'), icon: FileText },
     ];
 
     return (
         <ErpLayout>
-            <Head title="Tableau de bord" />
+            <Head title={t('Tableau de bord')} />
             <div className="py-4 sm:py-6">
                 <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
                     <div className="mb-7 flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
                         <div className="min-w-0">
-                            <p className="mb-1 text-xs font-semibold uppercase tracking-[0.16em] text-brand-navy dark:text-brand-gold-light">Vue d’ensemble</p>
-                            <h1 className="text-2xl font-bold text-slate-950 dark:text-gray-100 sm:text-3xl">{effectiveCompany.name || 'Tableau de bord'}</h1>
-                            <p className="mt-2 text-sm text-slate-600 dark:text-gray-300">Suivez l’activité, la trésorerie et les opérations récentes de votre entreprise.</p>
-                            <p className="mt-1 text-xs text-slate-500 dark:text-gray-400">Actualisé le {updatedAt}</p>
-                            <p className="mt-1 text-xs text-slate-500 dark:text-gray-400">Actualisation automatique toutes les 30 secondes lorsque l’onglet est actif.</p>
+                            <p className="mb-1 text-xs font-semibold uppercase tracking-[0.16em] text-brand-navy dark:text-brand-gold-light">{t('Vue d’ensemble')}</p>
+                            <h1 className="text-2xl font-bold text-slate-950 dark:text-gray-100 sm:text-3xl">{effectiveCompany.name || t('Tableau de bord')}</h1>
+                            <p className="mt-2 text-sm text-slate-600 dark:text-gray-300">{t('Suivez l’activité, la trésorerie et les opérations récentes de votre entreprise.')}</p>
+                            <p className="mt-1 text-xs text-slate-500 dark:text-gray-400">{t('Actualisé le')} {updatedAt}</p>
+                            <p className="mt-1 text-xs text-slate-500 dark:text-gray-400">{t('Actualisation automatique toutes les 30 secondes lorsque l’onglet est actif.')}</p>
                         </div>
                         <div className="flex shrink-0 items-center gap-2">
                             <button
@@ -277,7 +279,7 @@ export default function Dashboard({
                                 onClick={() => setShowMetricSettings((value) => !value)}
                                 className="inline-flex min-h-11 items-center justify-center rounded-lg border border-slate-300 bg-white px-4 py-2.5 text-sm font-semibold text-slate-700 shadow-sm hover:bg-slate-50 dark:border-gray-600 dark:bg-gray-800 dark:text-gray-100"
                             >
-                                Personnaliser
+                                {t('Personnaliser')}
                             </button>
                             <button
                                 type="button"
@@ -286,30 +288,30 @@ export default function Dashboard({
                                 className="inline-flex min-h-11 shrink-0 items-center justify-center gap-2 rounded-lg border border-slate-300 bg-white px-4 py-2.5 text-sm font-semibold text-slate-700 shadow-sm hover:border-slate-400 hover:bg-slate-50 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-navy dark:border-gray-600 dark:bg-gray-800 dark:text-gray-100 dark:hover:bg-gray-700"
                             >
                                 <RefreshCw aria-hidden="true" className={`h-4 w-4 ${isRefreshing ? 'animate-spin' : ''}`} />
-                                {isRefreshing ? 'Actualisation...' : 'Actualiser'}
+                                {t(isRefreshing ? 'Actualisation...' : 'Actualiser')}
                             </button>
                         </div>
                     </div>
 
                     <form method="get" action={window.location.pathname} className="mb-6 flex flex-wrap items-end gap-3 rounded-xl border border-slate-200 bg-white p-4 shadow-sm dark:border-gray-700 dark:bg-gray-800">
                         <label className="grid gap-1 text-sm font-medium text-slate-700 dark:text-gray-200">
-                            Du
+                            {t('Du')}
                             <input type="date" name="date_from" value={dateFrom} onChange={(event) => setDateFrom(event.target.value)} className="rounded-md border-slate-300 text-sm dark:border-gray-600 dark:bg-gray-900" />
                         </label>
                         <label className="grid gap-1 text-sm font-medium text-slate-700 dark:text-gray-200">
-                            Au
+                            {t('Au')}
                             <input type="date" name="date_to" min={dateFrom || undefined} value={dateTo} onChange={(event) => setDateTo(event.target.value)} className="rounded-md border-slate-300 text-sm dark:border-gray-600 dark:bg-gray-900" />
                         </label>
-                        <button type="submit" className="rounded-md bg-brand-navy px-4 py-2 text-sm font-semibold text-white">Filtrer</button>
-                        <a href={window.location.pathname} className="px-2 py-2 text-sm font-medium text-slate-600 hover:underline dark:text-gray-300">Réinitialiser</a>
+                        <button type="submit" className="rounded-md bg-brand-navy px-4 py-2 text-sm font-semibold text-white">{t('Filtrer')}</button>
+                        <a href={window.location.pathname} className="px-2 py-2 text-sm font-medium text-slate-600 hover:underline dark:text-gray-300">{t('Réinitialiser')}</a>
                     </form>
 
                     {showMetricSettings && (
                         <section className="mb-7 rounded-xl border border-slate-200 bg-white p-4 shadow-sm dark:border-gray-700 dark:bg-gray-800">
                             <div className="mb-3 flex items-center justify-between gap-3">
                                 <div>
-                                    <h2 className="text-sm font-bold text-slate-900 dark:text-gray-100">Indicateurs affichés</h2>
-                                    <p className="mt-1 text-xs text-slate-500 dark:text-gray-400">Aucune sélection affiche tous les indicateurs.</p>
+                                    <h2 className="text-sm font-bold text-slate-900 dark:text-gray-100">{t('Indicateurs affichés')}</h2>
+                                    <p className="mt-1 text-xs text-slate-500 dark:text-gray-400">{t('Aucune sélection affiche tous les indicateurs.')}</p>
                                 </div>
                                 <button
                                     type="button"
@@ -319,7 +321,7 @@ export default function Dashboard({
                                     })}
                                     className="rounded-lg bg-brand-navy px-3 py-2 text-sm font-semibold text-white"
                                 >
-                                    Enregistrer
+                                    {t('Enregistrer')}
                                 </button>
                             </div>
                             <div className="flex flex-wrap gap-2">
@@ -341,7 +343,7 @@ export default function Dashboard({
 
                     {alertMessages.length > 0 && (
                         <section aria-labelledby="dashboard-alerts" className="mb-7 rounded-xl border border-amber-300 bg-amber-50 p-4 sm:p-5 dark:border-amber-800 dark:bg-amber-950/30">
-                            <h2 id="dashboard-alerts" className="mb-2 text-sm font-bold text-amber-950 dark:text-amber-100">Alertes à traiter</h2>
+                            <h2 id="dashboard-alerts" className="mb-2 text-sm font-bold text-amber-950 dark:text-amber-100">{t('Alertes à traiter')}</h2>
                             <ul className="space-y-2">
                                 {alertMessages.map((message, index) => (
                                     <li key={`${index}-${message}`} className="text-sm text-amber-900 dark:text-amber-200">{message}</li>
@@ -353,8 +355,8 @@ export default function Dashboard({
                     <section aria-labelledby="dashboard-metrics" className="mb-8">
                         <div className="mb-3 flex items-end justify-between gap-3">
                             <div>
-                                <h2 id="dashboard-metrics" className="text-base font-bold text-slate-900 dark:text-gray-100">Indicateurs clés</h2>
-                                <p className="mt-1 text-sm text-slate-500 dark:text-gray-400">Montants en {currency}</p>
+                                <h2 id="dashboard-metrics" className="text-base font-bold text-slate-900 dark:text-gray-100">{t('Indicateurs clés')}</h2>
+                                <p className="mt-1 text-sm text-slate-500 dark:text-gray-400">{t('Montants en')} {currency}</p>
                             </div>
                         </div>
                         <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
@@ -366,8 +368,8 @@ export default function Dashboard({
 
                     <section aria-labelledby="dashboard-quick-actions" className="mb-8">
                         <div className="mb-3">
-                            <h2 id="dashboard-quick-actions" className="text-base font-bold text-slate-900 dark:text-gray-100">Accès rapides</h2>
-                            <p className="mt-1 text-sm text-slate-500 dark:text-gray-400">Ouvrez directement les modules de gestion courants.</p>
+                            <h2 id="dashboard-quick-actions" className="text-base font-bold text-slate-900 dark:text-gray-100">{t('Accès rapides')}</h2>
+                            <p className="mt-1 text-sm text-slate-500 dark:text-gray-400">{t('Ouvrez directement les modules de gestion courants.')}</p>
                         </div>
                         <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-4">
                             {quickActions.map(({ title, description, href, icon: Icon }) => (
@@ -392,13 +394,13 @@ export default function Dashboard({
                     {!hasRecentActivity && (
                         <section className="mb-8 flex flex-col gap-4 rounded-xl border border-brand-navy/15 bg-gradient-to-r from-brand-navy/5 to-white p-5 sm:flex-row sm:items-center sm:justify-between sm:p-6 dark:from-brand-navy/30 dark:to-gray-800">
                             <div>
-                                <h2 className="text-base font-bold text-slate-900 dark:text-gray-100">Aucune opération récente</h2>
+                                <h2 className="text-base font-bold text-slate-900 dark:text-gray-100">{t('Aucune opération récente')}</h2>
                                 <p className="mt-1 max-w-2xl text-sm text-slate-600 dark:text-gray-300">
-                                    Les factures, reçus et indicateurs se mettront à jour au fur et à mesure de vos opérations.
+                                    {t('Les factures, reçus et indicateurs se mettront à jour au fur et à mesure de vos opérations.')}
                                 </p>
                             </div>
                             <Link href={route('sales.index')} className="inline-flex min-h-10 shrink-0 items-center justify-center gap-2 rounded-lg bg-brand-navy px-4 py-2 text-sm font-semibold text-white hover:bg-brand-navy-dark focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-navy">
-                                Ouvrir les ventes<ArrowRight aria-hidden="true" className="h-4 w-4" />
+                                {t('Ouvrir les ventes')}<ArrowRight aria-hidden="true" className="h-4 w-4" />
                             </Link>
                         </section>
                     )}
@@ -407,32 +409,32 @@ export default function Dashboard({
                         {/* FACTURES CLIENTS */}
                         <section className="min-w-0 rounded-xl border border-slate-200 bg-white p-4 shadow-sm dark:border-gray-700 dark:bg-gray-800 sm:p-5">
                             <div className="mb-3 flex items-center justify-between gap-3">
-                                <h2 className="font-bold text-slate-900 dark:text-gray-100">Dernières factures clients</h2>
-                                <Link href={route('sales.index')} className="shrink-0 text-sm font-semibold text-brand-navy hover:underline dark:text-brand-gold-light">Voir les ventes</Link>
+                                <h2 className="font-bold text-slate-900 dark:text-gray-100">{t('Dernières factures clients')}</h2>
+                                <Link href={route('sales.index')} className="shrink-0 text-sm font-semibold text-brand-navy hover:underline dark:text-brand-gold-light">{t('Voir les ventes')}</Link>
                             </div>
                             <div className="overflow-x-auto">
                                 <table className="w-full text-sm">
                                     <thead className="bg-gray-50 dark:bg-gray-700 border-b">
                                         <tr>
                                             <th className="p-2 text-left text-xs uppercase text-gray-600 dark:text-gray-300">N°</th>
-                                            <th className="p-2 text-left text-xs uppercase text-gray-600 dark:text-gray-300">Client</th>
-                                            <th className="p-2 text-left text-xs uppercase text-gray-600 dark:text-gray-300">Date</th>
-                                            <th className="p-2 text-right text-xs uppercase text-gray-600 dark:text-gray-300">Montant TTC</th>
-                                            <th className="p-2 text-center text-xs uppercase text-gray-600 dark:text-gray-300">Statut</th>
-                                            <th className="p-2 text-center text-xs uppercase text-gray-600 dark:text-gray-300">Docs</th>
+                                            <th className="p-2 text-left text-xs uppercase text-gray-600 dark:text-gray-300">{t('Client')}</th>
+                                            <th className="p-2 text-left text-xs uppercase text-gray-600 dark:text-gray-300">{t('Date')}</th>
+                                            <th className="p-2 text-right text-xs uppercase text-gray-600 dark:text-gray-300">{t('Montant TTC')}</th>
+                                            <th className="p-2 text-center text-xs uppercase text-gray-600 dark:text-gray-300">{t('Statut')}</th>
+                                            <th className="p-2 text-center text-xs uppercase text-gray-600 dark:text-gray-300">{t('Docs')}</th>
                                         </tr>
                                     </thead>
                                     <tbody className="divide-y divide-gray-100 dark:divide-gray-700">
-                                        {invoiceRows.length === 0 && <EmptyTableRow colSpan={6} message="Aucune facture récente à afficher." href={route('sales.index')} action="Ouvrir les ventes" />}
+                                        {invoiceRows.length === 0 && <EmptyTableRow colSpan={6} message={t('Aucune facture récente à afficher.')} href={route('sales.index')} action={t('Ouvrir les ventes')} />}
                                         {invoiceRows.map((inv) => (
                                             <tr key={inv.id}>
                                                 <td className="p-2 font-mono text-xs">{inv.reference}</td>
                                                 <td className="p-2">{inv.client}</td>
-                                                <td className="p-2 whitespace-nowrap text-xs">{fdate(inv.date)}</td>
-                                                <td className="p-2 text-right font-mono">{fmt(inv.total)} {currency}</td>
-                                                <td className="p-2 text-center">{statusBadge(inv.status)}</td>
+                                                <td className="p-2 whitespace-nowrap text-xs">{fdate(inv.date, locale)}</td>
+                                                <td className="p-2 text-right font-mono">{fmt(inv.total, locale)} {currency}</td>
+                                                <td className="p-2 text-center">{statusBadge(inv.status, locale)}</td>
                                                 <td className="p-2 text-center whitespace-nowrap">
-                                                    <a href={route('documents.invoice.view', inv.id)} target="_blank" rel="noopener noreferrer" className="text-blue-600 hover:text-blue-800 text-xs font-medium mr-2" title="Aperçu">Aperçu</a>
+                                                    <a href={route('documents.invoice.view', inv.id)} target="_blank" rel="noopener noreferrer" className="text-blue-600 hover:text-blue-800 text-xs font-medium mr-2" title={t('Aperçu')}>{t('Aperçu')}</a>
                                                     <a href={route('documents.invoice.pdf', inv.id)} className="text-red-600 hover:text-red-800 text-xs font-medium" title="PDF">PDF</a>
                                                 </td>
                                             </tr>
@@ -445,30 +447,30 @@ export default function Dashboard({
                         {/* REÇUS */}
                         <section className="min-w-0 rounded-xl border border-slate-200 bg-white p-4 shadow-sm dark:border-gray-700 dark:bg-gray-800 sm:p-5">
                             <div className="mb-3 flex items-center justify-between gap-3">
-                                <h2 className="font-bold text-slate-900 dark:text-gray-100">Derniers reçus de paiement</h2>
-                                <Link href={route('sales.index')} className="shrink-0 text-sm font-semibold text-brand-navy hover:underline dark:text-brand-gold-light">Voir les ventes</Link>
+                                <h2 className="font-bold text-slate-900 dark:text-gray-100">{t('Derniers reçus de paiement')}</h2>
+                                <Link href={route('sales.index')} className="shrink-0 text-sm font-semibold text-brand-navy hover:underline dark:text-brand-gold-light">{t('Voir les ventes')}</Link>
                             </div>
                             <div className="overflow-x-auto">
                                 <table className="w-full text-sm">
                                     <thead className="bg-gray-50 dark:bg-gray-700 border-b">
                                         <tr>
                                             <th className="p-2 text-left text-xs uppercase text-gray-600 dark:text-gray-300">N°</th>
-                                            <th className="p-2 text-left text-xs uppercase text-gray-600 dark:text-gray-300">Client</th>
-                                            <th className="p-2 text-left text-xs uppercase text-gray-600 dark:text-gray-300">Date</th>
-                                            <th className="p-2 text-right text-xs uppercase text-gray-600 dark:text-gray-300">Montant</th>
-                                            <th className="p-2 text-center text-xs uppercase text-gray-600 dark:text-gray-300">Docs</th>
+                                            <th className="p-2 text-left text-xs uppercase text-gray-600 dark:text-gray-300">{t('Client')}</th>
+                                            <th className="p-2 text-left text-xs uppercase text-gray-600 dark:text-gray-300">{t('Date')}</th>
+                                            <th className="p-2 text-right text-xs uppercase text-gray-600 dark:text-gray-300">{t('Montant')}</th>
+                                            <th className="p-2 text-center text-xs uppercase text-gray-600 dark:text-gray-300">{t('Docs')}</th>
                                         </tr>
                                     </thead>
                                     <tbody className="divide-y divide-gray-100 dark:divide-gray-700">
-                                        {receiptRows.length === 0 && <EmptyTableRow colSpan={5} message="Aucun reçu de paiement récent." href={route('sales.index')} action="Ouvrir les ventes" />}
+                                        {receiptRows.length === 0 && <EmptyTableRow colSpan={5} message={t('Aucun reçu de paiement récent.')} href={route('sales.index')} action={t('Ouvrir les ventes')} />}
                                         {receiptRows.map((r) => (
                                             <tr key={r.id}>
                                                 <td className="p-2 font-mono text-xs">{r.reference}</td>
                                                 <td className="p-2">{r.client}</td>
-                                                <td className="p-2 whitespace-nowrap text-xs">{fdate(r.date)}</td>
-                                                <td className="p-2 text-right font-mono text-emerald-700 dark:text-emerald-400">{fmt(r.amount)} {currency}</td>
+                                                <td className="p-2 whitespace-nowrap text-xs">{fdate(r.date, locale)}</td>
+                                                <td className="p-2 text-right font-mono text-emerald-700 dark:text-emerald-400">{fmt(r.amount, locale)} {currency}</td>
                                                 <td className="p-2 text-center whitespace-nowrap">
-                                                    <a href={route('documents.receipt.view', r.id)} target="_blank" rel="noopener noreferrer" className="text-blue-600 hover:text-blue-800 text-xs font-medium mr-2" title="Aperçu">Aperçu</a>
+                                                    <a href={route('documents.receipt.view', r.id)} target="_blank" rel="noopener noreferrer" className="text-blue-600 hover:text-blue-800 text-xs font-medium mr-2" title={t('Aperçu')}>{t('Aperçu')}</a>
                                                     <a href={route('documents.receipt.pdf', r.id)} className="text-red-600 hover:text-red-800 text-xs font-medium" title="PDF">PDF</a>
                                                 </td>
                                             </tr>
@@ -482,7 +484,7 @@ export default function Dashboard({
                     {/* FACTURES FOURNISSEURS */}
                     <section className="mt-5 min-w-0 rounded-xl border border-slate-200 bg-white p-4 shadow-sm dark:border-gray-700 dark:bg-gray-800 sm:p-5">
                         <div className="mb-3 flex items-center justify-between gap-3">
-                            <h2 className="font-bold text-slate-900 dark:text-gray-100">Dernières factures fournisseurs</h2>
+                            <h2 className="font-bold text-slate-900 dark:text-gray-100">{t('Dernières factures fournisseurs')}</h2>
                             <Link href={route('purchasing.index')} className="shrink-0 text-sm font-semibold text-brand-navy hover:underline dark:text-brand-gold-light">Voir les achats</Link>
                         </div>
                         <div className="overflow-x-auto">
@@ -490,24 +492,24 @@ export default function Dashboard({
                                 <thead className="bg-gray-50 dark:bg-gray-700 border-b">
                                     <tr>
                                         <th className="p-2 text-left text-xs uppercase text-gray-600 dark:text-gray-300">N°</th>
-                                        <th className="p-2 text-left text-xs uppercase text-gray-600 dark:text-gray-300">Fournisseur</th>
-                                        <th className="p-2 text-left text-xs uppercase text-gray-600 dark:text-gray-300">Date</th>
-                                        <th className="p-2 text-right text-xs uppercase text-gray-600 dark:text-gray-300">Montant TTC</th>
-                                        <th className="p-2 text-center text-xs uppercase text-gray-600 dark:text-gray-300">Statut</th>
-                                        <th className="p-2 text-center text-xs uppercase text-gray-600 dark:text-gray-300">Docs</th>
+                                        <th className="p-2 text-left text-xs uppercase text-gray-600 dark:text-gray-300">{t('Fournisseur')}</th>
+                                        <th className="p-2 text-left text-xs uppercase text-gray-600 dark:text-gray-300">{t('Date')}</th>
+                                        <th className="p-2 text-right text-xs uppercase text-gray-600 dark:text-gray-300">{t('Montant TTC')}</th>
+                                        <th className="p-2 text-center text-xs uppercase text-gray-600 dark:text-gray-300">{t('Statut')}</th>
+                                        <th className="p-2 text-center text-xs uppercase text-gray-600 dark:text-gray-300">{t('Docs')}</th>
                                     </tr>
                                 </thead>
                                 <tbody className="divide-y divide-gray-100 dark:divide-gray-700">
-                                    {purchaseRows.length === 0 && <EmptyTableRow colSpan={6} message="Aucune facture fournisseur récente." href={route('purchasing.index')} action="Ouvrir les achats" />}
+                                    {purchaseRows.length === 0 && <EmptyTableRow colSpan={6} message={t('Aucune facture fournisseur récente.')} href={route('purchasing.index')} action={t('Ouvrir les achats')} />}
                                     {purchaseRows.map((p) => (
                                         <tr key={p.id}>
                                             <td className="p-2 font-mono text-xs">{p.reference}</td>
                                             <td className="p-2">{p.supplier}</td>
-                                            <td className="p-2">{fdate(p.date)}</td>
-                                            <td className="p-2 text-right font-mono">{fmt(p.total)} {currency}</td>
-                                            <td className="p-2 text-center">{statusBadge(p.status)}</td>
+                                            <td className="p-2">{fdate(p.date, locale)}</td>
+                                            <td className="p-2 text-right font-mono">{fmt(p.total, locale)} {currency}</td>
+                                            <td className="p-2 text-center">{statusBadge(p.status, locale)}</td>
                                             <td className="p-2 text-center whitespace-nowrap">
-                                                <a href={route('documents.purchase.view', p.id)} target="_blank" rel="noopener noreferrer" className="text-blue-600 hover:text-blue-800 text-xs font-medium mr-2" title="Aperçu">Aperçu</a>
+                                                <a href={route('documents.purchase.view', p.id)} target="_blank" rel="noopener noreferrer" className="text-blue-600 hover:text-blue-800 text-xs font-medium mr-2" title={t('Aperçu')}>{t('Aperçu')}</a>
                                                 <a href={route('documents.purchase.pdf', p.id)} className="text-red-600 hover:text-red-800 text-xs font-medium" title="PDF">PDF</a>
                                             </td>
                                         </tr>

@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import { usePage } from '@inertiajs/react';
 import { CircleCheck, CircleX, Info, X } from 'lucide-react';
+import { useTranslation } from '@/lib/i18n';
 
 // ═══════════ GARDE DE CONFIRMATION AVANT SUPPRESSION ═══════════
 // Enrichit TOUTES les boîtes de confirmation avec l'impact de l'action
@@ -49,13 +50,14 @@ interface Toast {
 
 // ═══════════ POP-UPS (TOASTS) APRÈS CHAQUE ACTION ═══════════
 export default function SystemFeedback() {
+    const { t: translate } = useTranslation();
     const [toasts, setToasts] = useState<Toast[]>([]);
     const flash: any = (usePage().props as any).flash || {};
 
     const copyActivationLink = async (id: number, url: string) => {
         if (!navigator.clipboard?.writeText) {
             setToasts((items) => items.map((item) => item.id === id
-                ? { ...item, copyMessage: 'Copiez le lien affiché ci-dessus manuellement.' }
+                ? { ...item, copyMessage: translate('Copiez le lien affiché ci-dessus manuellement.') }
                 : item));
             return;
         }
@@ -63,11 +65,11 @@ export default function SystemFeedback() {
         try {
             await navigator.clipboard.writeText(url);
             setToasts((items) => items.map((item) => item.id === id
-                ? { ...item, copyMessage: 'Lien copié.' }
+                ? { ...item, copyMessage: translate('Lien copié.') }
                 : item));
         } catch {
             setToasts((items) => items.map((item) => item.id === id
-                ? { ...item, copyMessage: 'Copie impossible; sélectionnez le lien et copiez-le manuellement.' }
+                ? { ...item, copyMessage: translate('Copie impossible; sélectionnez le lien et copiez-le manuellement.') }
                 : item));
         }
     };
@@ -118,9 +120,9 @@ export default function SystemFeedback() {
                         <Icon className="h-5 w-5 shrink-0" aria-hidden="true" />
                         {t.activationUrl ? (
                             <div className="min-w-0 flex-1 space-y-2">
-                                <p>{t.text}</p>
+                                <p>{translate(t.text)}</p>
                                 <input
-                                    aria-label="Lien d’activation de secours"
+                                    aria-label={translate('Lien d’activation de secours')}
                                     readOnly
                                     value={t.activationUrl}
                                     onFocus={(event) => event.currentTarget.select()}
@@ -132,15 +134,15 @@ export default function SystemFeedback() {
                                         onClick={() => copyActivationLink(t.id, t.activationUrl!)}
                                         className="rounded-md bg-white/15 px-3 py-1.5 text-xs font-semibold hover:bg-white/25"
                                     >
-                                        Copier le lien
+                                        {translate('Copier le lien')}
                                     </button>
                                     {t.copyMessage && <span role="status" className="text-xs">{t.copyMessage}</span>}
                                 </div>
                             </div>
-                        ) : <span className="flex-1">{t.text}</span>}
+                        ) : <span className="flex-1">{translate(t.text)}</span>}
                         <button
                             type="button"
-                            aria-label="Fermer la notification"
+                            aria-label={translate('Fermer la notification')}
                             onClick={() => setToasts((x) => x.filter((y) => y.id !== t.id))}
                             className="opacity-70 hover:opacity-100 text-base leading-none"
                         >

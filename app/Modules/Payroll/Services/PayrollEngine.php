@@ -291,10 +291,9 @@ class PayrollEngine
                 $incomeTaxBreakdown['ricf']
             );
         }
-        $displayRate = $rules['its']['display_rate_percent']
-            ?? $this->incomeTaxRate($taxableIncome, $rules['its']['brackets']);
+        $displayRate = $this->incomeTaxRate($taxableIncome, $rules['its']['brackets']);
         $taxItem = $this->systemPayItem($employee, 'ITS', 'Impôt sur les traitements et salaires (ITS)', 'tax');
-        $deductions[] = $this->line($taxItem, 'tax', $taxableIncome, $displayRate ?? $effectiveRate, $incomeTax);
+        $deductions[] = $this->line($taxItem, 'tax', $taxableIncome, $displayRate, $incomeTax);
 
         foreach (array_merge($earnings, $employeeContributions, $employerContributions, $taxCredits, $deductions) as $line) {
             PayslipItem::create([

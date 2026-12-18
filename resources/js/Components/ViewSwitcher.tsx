@@ -1,6 +1,7 @@
 import { useEffect, useId, useRef, useState } from 'react';
 import { usePage } from '@inertiajs/react';
 import { LayoutList, LayoutGrid, Calendar } from 'lucide-react';
+import { useTranslation } from '@/lib/i18n';
 
 export type ViewMode = 'list' | 'kanban' | 'calendar';
 
@@ -14,6 +15,7 @@ const ICONS: Record<ViewMode, any> = { list: LayoutList, kanban: LayoutGrid, cal
 const LABELS: Record<ViewMode, string> = { list: 'Liste', kanban: 'Kanban', calendar: 'Calendrier' };
 
 export default function ViewSwitcher({ value, onChange, modes = ['list', 'kanban'] }: Props) {
+    const { t } = useTranslation();
     const instanceId = useId();
     const initializedKey = useRef<string | null>(null);
     const [persistenceWarning, setPersistenceWarning] = useState(false);
@@ -62,7 +64,7 @@ export default function ViewSwitcher({ value, onChange, modes = ['list', 'kanban
                         <button
                             key={m}
                             type="button"
-                            title={LABELS[m]}
+                            title={t(LABELS[m])}
                             aria-pressed={value === m}
                             onClick={() => onChange(m)}
                             className={`flex items-center gap-1.5 px-3 py-2 text-sm font-medium transition ${
@@ -72,14 +74,14 @@ export default function ViewSwitcher({ value, onChange, modes = ['list', 'kanban
                             }`}
                         >
                             <Icon className="h-4 w-4" />
-                            <span className="hidden sm:inline">{LABELS[m]}</span>
+                            <span className="hidden sm:inline">{t(LABELS[m])}</span>
                         </button>
                     );
                 })}
             </div>
             {persistenceWarning && (
                 <span className="sr-only" role="status">
-                    Le mode de vue ne peut pas être enregistré dans ce navigateur.
+                    {t('Le mode de vue ne peut pas être enregistré dans ce navigateur.')}
                 </span>
             )}
         </>

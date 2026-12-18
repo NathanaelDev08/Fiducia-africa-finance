@@ -19,6 +19,7 @@ use App\Modules\Sales\Models\CustomerPayment;
 use App\Modules\Sales\Models\Client;
 use App\Modules\Sales\Services\SalesAccountingService;
 use App\Modules\Sales\Models\SalesOrder;
+use App\Support\InvoiceLineAmounts;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Inertia\Inertia;
@@ -360,8 +361,14 @@ class AdvancedErpController extends Controller
                             if ($quantity <= 0 || $unitPrice < 0) {
                                 throw new \InvalidArgumentException('Ligne de vente hors ligne invalide.');
                             }
-                            $lineHt = $quantity * $unitPrice;
-                            $lineTax = $lineHt * $taxRate / 100;
+                            $amounts = InvoiceLineAmounts::calculate(
+                                $quantity,
+                                $unitPrice,
+                                $taxRate,
+                                $company->currency ?? 'XOF'
+                            );
+                            $lineHt = $amounts['total_ht'];
+                            $lineTax = $amounts['total_tax'];
                             $ht += $lineHt;
                             $tax += $lineTax;
                             SalesInvoiceItem::create([
@@ -372,9 +379,7 @@ class AdvancedErpController extends Controller
                                 'quantity' => $quantity,
                                 'unit_price' => $unitPrice,
                                 'tax_rate' => $taxRate,
-                                'total_ht' => $lineHt,
-                                'total_tax' => $lineTax,
-                                'total_ttc' => $lineHt + $lineTax,
+                                ...$amounts,
                             ]);
                         }
                         $invoice->update(['total_ht' => $ht, 'total_tax' => $tax, 'total_ttc' => $ht + $tax]);

@@ -31,9 +31,14 @@
 </head>
 <body>
 @php
-    $fmt = fn($v) => number_format((float)$v, 0, ',', ' ');
     $fdate = fn($d) => $d ? \Carbon\Carbon::parse($d)->format('d/m/Y') : '—';
     $currencyCode = $company->currency ?? 'XOF';
+    $fmt = function ($value) use ($currencyCode) {
+        $amount = (float) $value;
+        $precision = strtoupper($currencyCode) === 'XOF' && abs($amount - round($amount)) < 0.005 ? 0 : 2;
+
+        return number_format($amount, $precision, ',', ' ');
+    };
     $currency = $currencyCode === 'XOF' ? 'FCFA' : $currencyCode;
     $isQuote = $doc['title'] === 'DEVIS';
     $isPurchaseOrder = $doc['title'] === 'BON DE COMMANDE';
@@ -145,7 +150,7 @@
                     </td>
                     <td style="text-align:center;">{{ $item['qty'] }}</td>
                     <td style="text-align:right;">{{ $fmt($item['pu']) }}</td>
-                    <td style="text-align:center;">{{ number_format((float)$item['tax'], 0) }}%</td>
+                    <td style="text-align:center;">{{ rtrim(rtrim(number_format((float) $item['tax'], 2, ',', ' '), '0'), ',') }}%</td>
                     <td style="text-align:right;">{{ $fmt($item['total']) }}</td>
                 </tr>
                 @endforeach

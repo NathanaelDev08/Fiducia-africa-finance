@@ -133,7 +133,62 @@ class AdvancedErpTest extends TestCase
 
         $this->assertSame(4.0, (float) $item->fresh()->converted_quantity);
         $this->assertSame('accepted', $quotation->fresh()->status);
-        $this->assertDatabaseCount('sales_invoices', 1);
+        $invoice = \App\Modules\Sales\Models\SalesInvoice::query()->firstOrFail();
+        $this->assertSame(40.0, (float) $invoice->total_ht);
+        $this->assertSame(7.0, (float) $invoice->total_tax);
+        $this->assertSame(47.0, (float) $invoice->total_ttc);
+        $this->assertSame(40.0, (float) $invoice->items()->sum('total_ht'));
+        $this->assertSame(7.0, (float) $invoice->items()->sum('total_tax'));
+    }
+
+    public function test_sales_and_purchase_invoices_sum_the_rounded_xof_line_amounts(): void
+    {
+        $client = \App\Modules\Sales\Models\Client::create([
+            'company_id' => $this->company->id,
+            'code' => 'INV-ROUND-CLI',
+            'name' => 'Client arrondi',
+            'is_active' => true,
+        ]);
+        $this->post(route('sales.invoices.store'), [
+            'client_id' => $client->id,
+            'invoice_date' => '2026-12-18',
+            'items' => [
+                ['description' => 'Ligne A', 'quantity' => 1, 'unit_price' => 0.60, 'tax_rate' => 0],
+                ['description' => 'Ligne B', 'quantity' => 1, 'unit_price' => 0.60, 'tax_rate' => 0],
+            ],
+        ])->assertSessionHasNoErrors();
+
+        $salesInvoice = \App\Modules\Sales\Models\SalesInvoice::query()->firstOrFail();
+        $this->assertSame(2.0, (float) $salesInvoice->total_ht);
+        $this->assertSame(2.0, (float) $salesInvoice->total_ttc);
+        $this->assertSame(2.0, (float) $salesInvoice->items()->sum('total_ht'));
+
+        $module = \App\Models\SystemModule::firstOrCreate(
+            ['code' => 'purchasing'],
+            ['name' => 'Achats', 'description' => 'Achats', 'icon' => 'shopping-cart', 'is_active' => true]
+        );
+        $this->user->modules()->syncWithoutDetaching([
+            $module->id => ['can_view' => true, 'can_create' => true, 'can_edit' => true, 'can_delete' => true],
+        ]);
+        $supplier = \App\Modules\Purchasing\Models\Supplier::create([
+            'company_id' => $this->company->id,
+            'code' => 'INV-ROUND-SUP',
+            'name' => 'Fournisseur arrondi',
+            'is_active' => true,
+        ]);
+        $this->post(route('purchasing.invoices.store'), [
+            'supplier_id' => $supplier->id,
+            'invoice_date' => '2026-12-18',
+            'items' => [
+                ['description' => 'Ligne A', 'quantity' => 1, 'unit_price' => 0.60, 'tax_rate' => 0],
+                ['description' => 'Ligne B', 'quantity' => 1, 'unit_price' => 0.60, 'tax_rate' => 0],
+            ],
+        ])->assertSessionHasNoErrors();
+
+        $purchaseInvoice = \App\Modules\Purchasing\Models\PurchaseInvoice::query()->firstOrFail();
+        $this->assertSame(2.0, (float) $purchaseInvoice->total_ht);
+        $this->assertSame(2.0, (float) $purchaseInvoice->total_ttc);
+        $this->assertSame(2.0, (float) $purchaseInvoice->items()->sum('total_ht'));
     }
 
     public function test_refund_posts_a_balanced_accounting_entry(): void

@@ -1,4 +1,5 @@
 import type { ChangeEvent } from 'react';
+import { useTranslation } from '@/lib/i18n';
 
 export interface CustomFieldDefinition {
     id: number;
@@ -18,6 +19,8 @@ interface Props {
 }
 
 export default function CustomFieldsEditor({ definitions, values, errors = {}, onChange }: Props) {
+    const { t } = useTranslation();
+
     if (!definitions.length) return null;
 
     const changeValue = (definition: CustomFieldDefinition, event: ChangeEvent<HTMLInputElement | HTMLSelectElement>) => {
@@ -31,7 +34,7 @@ export default function CustomFieldsEditor({ definitions, values, errors = {}, o
 
     return (
         <fieldset className="space-y-3 rounded-md border border-gray-200 p-3">
-            <legend className="px-1 text-sm font-medium text-gray-700">Informations complémentaires</legend>
+            <legend className="px-1 text-sm font-medium text-gray-700">{t('Informations complémentaires')}</legend>
             {definitions.map((definition) => {
                 const errorKey = `custom_fields.${definition.field_key}`;
                 const value = values[definition.field_key];
