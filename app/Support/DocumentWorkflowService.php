@@ -48,6 +48,9 @@ class DocumentWorkflowService
             if ($action === 'cancel' && in_array($current, ['cancelled'], true)) {
                 throw new RuntimeException('Ce document est déjà annulé.');
             }
+            if ($action === 'approve') {
+                $this->assertApprovalRule($document, $actor, $entityType);
+            }
 
             $timestamp = now();
             $updates = match ($action) {
@@ -134,5 +137,33 @@ class DocumentWorkflowService
 
             return $document->fresh();
         });
+    }
+
+    private function assertApprovalRule(Model $document, User $actor, string $entityType): void
+    {
+        $amount = (float) ($document->total_ttc ?? $document->amount ?? $document->net_salary ?? 0);
+        $rules = DB::table('erp_approval_rules')
+            ->where('company_id', $document->company_id)
+            ->where('entity_type', $entityType)
+            ->where('is_active', true)
+            ->where('minimum_amount', '<=', $amount)
+            ->orderByDesc('approval_level')
+            ->get();
+        if ($rules->isEmpty()) {
+            return;
+        }
+        $rule = $rules->first();
+        $allowedIds = collect([$rule->approver_user_id])->filter();
+        $delegates = DB::table('erp_approval_delegations')
+            ->where('company_id', $document->company_id)
+            ->where('delegator_id', $rule->approver_user_id)
+            ->where('is_active', true)
+            ->where('starts_at', '<=', now())
+            ->where('ends_at', '>=', now())
+            ->pluck('delegate_id');
+        $allowedIds = $allowedIds->concat($delegates)->unique();
+        if ($allowedIds->isNotEmpty() && ! $allowedIds->contains($actor->id)) {
+            throw new RuntimeException('Cette approbation est réservée à l’approbateur configuré ou son délégataire.');
+        }
     }
 }

@@ -156,9 +156,43 @@ class TreasuryController extends Controller
         $this->authorizeModulePermission($request, 'can_create');
         $company = $this->company($request);
         $data = $request->validate([
-            'file' => ['required', 'file', 'mimes:csv,txt', 'max:5120'],
+            'file' => ['required', 'file', 'mimes:csv,txt,ofx,qfx,qif', 'max:5120'],
             'account_id' => ['nullable', \Illuminate\Validation\Rule::exists('accounts', 'id')->where('company_id', $company->id)],
         ]);
+
+        $extension = strtolower($request->file('file')->getClientOriginalExtension());
+        if (in_array($extension, ['ofx', 'qfx'], true)) {
+            $lines = $this->parseOfx(file_get_contents($request->file('file')->getRealPath()));
+        } elseif ($extension === 'qif') {
+            $lines = $this->parseQif(file_get_contents($request->file('file')->getRealPath()));
+        } else {
+            $lines = null;
+        }
+
+        if ($lines !== null) {
+            if ($lines === []) {
+                return back()->with('error', 'Aucune opération valide trouvée dans le fichier.');
+            }
+            $dates = array_column($lines, 'transaction_date');
+            $opening = 0.0;
+            $closing = $opening + array_sum(array_map(fn (array $line) => $line['credit'] - $line['debit'], $lines));
+            $statement = BankStatement::create([
+                'company_id' => $company->id,
+                'account_id' => $data['account_id'] ?? null,
+                'period_start' => min($dates),
+                'period_end' => max($dates),
+                'opening_balance' => $opening,
+                'closing_balance' => $closing,
+                'status' => 'draft',
+            ]);
+            foreach ($lines as $line) {
+                $statement->lines()->create($line);
+            }
+            activity()->performedOn($statement)->causedBy(auth()->user())
+                ->withProperties(['lines_imported' => count($lines), 'format' => $extension])
+                ->log('Import relevé bancaire');
+            return back()->with('success', count($lines) . ' ligne(s) importée(s).');
+        }
 
         $handle = fopen($request->file('file')->getRealPath(), 'r');
         if (!$handle) {
@@ -246,6 +280,83 @@ class TreasuryController extends Controller
     {
         $normalized = str_replace([' ', "\u{00a0}", ','], ['', '', '.'], trim((string) $value));
         return is_numeric($normalized) ? (float) $normalized : 0.0;
+    }
+
+    private function parseOfx(string $content): array
+    {
+        $lines = [];
+        preg_match_all('/<STMTTRN>(.*?)<\\/STMTTRN>/si', $content, $matches);
+        foreach ($matches[1] as $block) {
+            $date = $this->parseBankDate($this->ofxField($block, 'DTPOSTED'));
+            $amount = (float) preg_replace('/[^0-9.\-,]/', '', $this->ofxField($block, 'TRNAMT'));
+            if (! $date) {
+                continue;
+            }
+            $lines[] = [
+                'transaction_date' => $date,
+                'reference' => $this->ofxField($block, 'FITID') ?: null,
+                'description' => trim($this->ofxField($block, 'NAME') . ' ' . $this->ofxField($block, 'MEMO')),
+                'debit' => $amount < 0 ? abs($amount) : 0,
+                'credit' => $amount >= 0 ? $amount : 0,
+                'status' => 'unmatched',
+            ];
+        }
+        return $lines;
+    }
+
+    private function parseQif(string $content): array
+    {
+        $lines = [];
+        $transaction = [];
+        foreach (preg_split('/\R/', str_replace("\r", '', $content)) ?: [] as $rawLine) {
+            $line = trim($rawLine);
+            if ($line === '') {
+                continue;
+            }
+            if ($line === '^') {
+                if (isset($transaction['D'])) {
+                    $date = $this->parseBankDate($transaction['D']);
+                    $amount = isset($transaction['T']) ? (float) str_replace(',', '.', $transaction['T']) : 0.0;
+                    if ($date) {
+                        $lines[] = [
+                            'transaction_date' => $date,
+                            'reference' => $transaction['N'] ?? null,
+                            'description' => trim(($transaction['P'] ?? '') . ' ' . ($transaction['M'] ?? '')),
+                            'debit' => $amount < 0 ? abs($amount) : 0,
+                            'credit' => $amount >= 0 ? $amount : 0,
+                            'status' => 'unmatched',
+                        ];
+                    }
+                }
+                $transaction = [];
+                continue;
+            }
+            $transaction[substr($line, 0, 1)] = trim(substr($line, 1));
+        }
+        return $lines;
+    }
+
+    private function ofxField(string $block, string $field): string
+    {
+        if (preg_match('/<' . preg_quote($field, '/') . '>([^<\r\n]+)/i', $block, $match)) {
+            return trim($match[1]);
+        }
+        return '';
+    }
+
+    private function parseBankDate(string $value): ?string
+    {
+        $value = trim($value);
+        if (preg_match('/^(\d{4})(\d{2})(\d{2})/', $value, $match)) {
+            return sprintf('%04d-%02d-%02d', $match[1], $match[2], $match[3]);
+        }
+        foreach (['d/m/Y', 'm/d/Y', 'Y-m-d'] as $format) {
+            $parsed = \DateTime::createFromFormat($format, $value);
+            if ($parsed) {
+                return $parsed->format('Y-m-d');
+            }
+        }
+        return null;
     }
 
     public function destroyStatement(Request $request, BankStatement $statement)

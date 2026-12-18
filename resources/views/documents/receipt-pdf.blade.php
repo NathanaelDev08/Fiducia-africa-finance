@@ -55,6 +55,36 @@
                 <td class="label">{{ $doc['source'] === 'client' ? 'Reçu de' : 'Versé à' }}</td>
                 <td class="value">{{ $doc['party_name'] }}</td>
             </tr>
+            @if(!empty($doc['party_code']))
+            <tr>
+                <td class="label">Code tiers</td>
+                <td class="value">{{ $doc['party_code'] }}</td>
+            </tr>
+            @endif
+            @if(!empty($doc['party_address']))
+            <tr>
+                <td class="label">Adresse</td>
+                <td class="value">{{ $doc['party_address'] }}</td>
+            </tr>
+            @endif
+            @if(!empty($doc['party_phone']))
+            <tr>
+                <td class="label">Téléphone</td>
+                <td class="value">{{ $doc['party_phone'] }}</td>
+            </tr>
+            @endif
+            @if(!empty($doc['party_email']))
+            <tr>
+                <td class="label">Email</td>
+                <td class="value">{{ $doc['party_email'] }}</td>
+            </tr>
+            @endif
+            @if(!empty($doc['party_tax_number']))
+            <tr>
+                <td class="label">N° fiscal</td>
+                <td class="value">{{ $doc['party_tax_number'] }}</td>
+            </tr>
+            @endif
             <tr>
                 <td class="label">Mode de paiement</td>
                 <td class="value">{{ $doc['method'] }}</td>
@@ -63,6 +93,28 @@
             <tr>
                 <td class="label">Facture liée</td>
                 <td class="value">{{ $doc['invoice_ref'] }}</td>
+            </tr>
+            @endif
+            @if(!empty($doc['invoice_status']))
+            <tr>
+                <td class="label">État de la facture</td>
+                <td class="value">{{ strtoupper($doc['invoice_status']) }}</td>
+            </tr>
+            @endif
+            @if(!empty($doc['accounting_entry']))
+            <tr>
+                <td class="label">Écriture comptable</td>
+                <td class="value">{{ $doc['accounting_entry']['reference'] }} — {{ strtoupper($doc['accounting_entry']['status'] ?? '') }} — {{ $fdate($doc['accounting_entry']['entry_date']) }}</td>
+            </tr>
+            @endif
+            <tr>
+                <td class="label">Traitement comptable</td>
+                <td class="value">{{ !empty($doc['payment_posted']) ? 'Comptabilisé' : 'Non comptabilisé' }}</td>
+            </tr>
+            @if(!empty($doc['notes']))
+            <tr>
+                <td class="label">Notes</td>
+                <td class="value">{{ $doc['notes'] }}</td>
             </tr>
             @endif
             <tr>
@@ -104,6 +156,7 @@
     <div class="footer">
         Ce reçu atteste du paiement indiqué et libère le débiteur à concurrence du montant versé.
         <br>Document généré par FIDUCIA ERP le {{ now()->format('d/m/Y à H:i') }}.
+        @if(!empty($doc['trace_url']))<br>Traçabilité : {{ $doc['trace_url'] }}@endif
     </div>
 </div>
 </body>

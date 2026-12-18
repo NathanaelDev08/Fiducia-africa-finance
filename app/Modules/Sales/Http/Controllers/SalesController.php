@@ -42,11 +42,11 @@ class SalesController extends Controller
         $clients = Client::where('company_id', $company->id)->orderBy('name')->get()
             ->map(fn ($c) => ['id'=>$c->id,'code'=>$c->code,'name'=>$c->name,'contact_name'=>$c->contact_name,'email'=>$c->email,'phone'=>$c->phone,'tax_number'=>$c->tax_number,'account_number'=>$c->account_number,'is_active'=>(bool)$c->is_active,'custom_fields'=>$c->custom_fields ?? []]);
 
-        $orders = SalesOrder::where('company_id', $company->id)->with('client')->orderByDesc('order_date')->get()
-            ->map(fn ($o) => ['id'=>$o->id,'reference'=>$o->reference,'client'=>['id'=>$o->client->id,'name'=>$o->client->name],'order_date'=>$o->order_date->toDateString(),'validity_date'=>$o->validity_date?->toDateString(),'status'=>$o->status,'total_ttc'=>(float)$o->total_ttc]);
+        $orders = SalesOrder::where('company_id', $company->id)->with(['client', 'items'])->orderByDesc('order_date')->get()
+            ->map(fn ($o) => ['id'=>$o->id,'reference'=>$o->reference,'client'=>['id'=>$o->client->id,'name'=>$o->client->name],'order_date'=>$o->order_date->toDateString(),'validity_date'=>$o->validity_date?->toDateString(),'status'=>$o->status,'total_ttc'=>(float)$o->total_ttc,'items'=>$o->items->map(fn ($item)=>['id'=>$item->id,'description'=>$item->description,'quantity'=>(float)$item->quantity,'converted_quantity'=>(float)($item->converted_quantity ?? 0),'unit_price'=>(float)$item->unit_price,'tax_rate'=>(float)$item->tax_rate])->all()]);
 
-        $invoices = SalesInvoice::where('company_id', $company->id)->with('client')->withCount(['creditNotes as active_credit_notes_count' => fn ($query) => $query->where('status', '!=', 'cancelled')])->orderByDesc('invoice_date')->get()
-            ->map(fn ($i) => ['id'=>$i->id,'reference'=>$i->reference,'client'=>['id'=>$i->client->id,'name'=>$i->client->name],'invoice_date'=>$i->invoice_date->toDateString(),'due_date'=>$i->due_date?->toDateString(),'status'=>$i->status,'approval_status'=>$i->approval_status,'credit_note_of_id'=>$i->credit_note_of_id,'has_credit_note'=>$i->active_credit_notes_count > 0,'recurring_interval'=>$i->recurring_interval,'next_invoice_date'=>$i->next_invoice_date?->toDateString(),'sent_at'=>$i->sent_at?->toISOString(),'viewed_at'=>$i->viewed_at?->toISOString(),'total_ttc'=>(float)$i->total_ttc,'amount_paid'=>(float)$i->amount_paid,'remaining'=>(float)$i->total_ttc-(float)$i->amount_paid,'is_posted'=>!is_null($i->accounting_entry_id),'accounting_entry_id'=>$canViewAccounting ? $i->accounting_entry_id : null]);
+        $invoices = SalesInvoice::where('company_id', $company->id)->with(['client', 'items'])->withCount(['creditNotes as active_credit_notes_count' => fn ($query) => $query->where('status', '!=', 'cancelled')])->orderByDesc('invoice_date')->get()
+            ->map(fn ($i) => ['id'=>$i->id,'reference'=>$i->reference,'client'=>['id'=>$i->client->id,'name'=>$i->client->name],'invoice_date'=>$i->invoice_date->toDateString(),'due_date'=>$i->due_date?->toDateString(),'status'=>$i->status,'approval_status'=>$i->approval_status,'credit_note_of_id'=>$i->credit_note_of_id,'has_credit_note'=>$i->active_credit_notes_count > 0,'recurring_interval'=>$i->recurring_interval,'next_invoice_date'=>$i->next_invoice_date?->toDateString(),'sent_at'=>$i->sent_at?->toISOString(),'viewed_at'=>$i->viewed_at?->toISOString(),'total_ttc'=>(float)$i->total_ttc,'amount_paid'=>(float)$i->amount_paid,'remaining'=>(float)$i->total_ttc-(float)$i->amount_paid,'is_posted'=>!is_null($i->accounting_entry_id),'accounting_entry_id'=>$canViewAccounting ? $i->accounting_entry_id : null,'items'=>$i->items->map(fn ($item)=>['id'=>$item->id,'description'=>$item->description,'quantity'=>(float)$item->quantity,'unit_price'=>(float)$item->unit_price,'tax_rate'=>(float)$item->tax_rate])->all()]);
 
         $payments = CustomerPayment::where('company_id', $company->id)->with(['client','salesInvoice'])->orderByDesc('payment_date')->get()
             ->map(fn ($p) => ['id'=>$p->id,'reference'=>$p->reference,'client'=>['id'=>$p->client->id,'name'=>$p->client->name],'invoice_id'=>$p->sales_invoice_id,'invoice_reference'=>$p->salesInvoice->reference ?? '—','payment_date'=>$p->payment_date->toDateString(),'payment_method'=>$p->payment_method,'amount'=>(float)$p->amount,'is_posted'=>!is_null($p->accounting_entry_id),'accounting_entry_id'=>$canViewAccounting ? $p->accounting_entry_id : null]);
@@ -132,9 +132,41 @@ class SalesController extends Controller
     {
         if ($order->company_id !== $this->company($request)->id) abort(403);
         if ($order->status === 'invoiced') return back()->with('error', 'Ce devis a déjà été transformé.');
+        $data = $request->validate([
+            'items' => ['nullable', 'array'],
+            'items.*.id' => ['required', 'integer'],
+            'items.*.quantity' => ['required', 'numeric', 'min:0.0001'],
+        ]);
 
-        return \DB::transaction(function () use ($order): \Illuminate\Http\RedirectResponse {
+        return \DB::transaction(function () use ($order, $data, $request): \Illuminate\Http\RedirectResponse {
             $order->load('items');
+            $requested = collect($data['items'] ?? []);
+            $totalHt = $totalTax = 0.0;
+            $selectedItems = collect();
+            foreach ($order->items as $item) {
+                $remaining = max(0, (float) $item->quantity - (float) ($item->converted_quantity ?? 0));
+                if ($remaining <= 0) {
+                    continue;
+                }
+                $quantity = $requested->isEmpty()
+                    ? $remaining
+                    : (float) (($requested->firstWhere('id', $item->id)['quantity'] ?? 0));
+                if ($quantity <= 0) {
+                    continue;
+                }
+                if ($quantity > $remaining + 0.0001) {
+                    throw \Illuminate\Validation\ValidationException::withMessages([
+                        'items' => "La quantité demandée dépasse le solde restant pour « {$item->description} ».",
+                    ]);
+                }
+                $selectedItems->push((object) [
+                    'source' => $item,
+                    'quantity' => $quantity,
+                ]);
+            }
+            if ($selectedItems->isEmpty()) {
+                return back()->with('error', 'Aucune quantité disponible à convertir.');
+            }
             $invoice = SalesInvoice::create([
                 'company_id' => $order->company_id,
                 'client_id' => $order->client_id,
@@ -144,25 +176,40 @@ class SalesController extends Controller
                 'due_date' => now()->addDays(30)->toDateString(),
                 'status' => 'draft',
                 'approval_status' => 'draft',
-                'total_ht' => $order->total_ht,
-                'total_tax' => $order->total_tax,
-                'total_ttc' => $order->total_ttc,
+                'total_ht' => 0,
+                'total_tax' => 0,
+                'total_ttc' => 0,
             ]);
 
-            foreach ($order->items as $item) {
+            foreach ($selectedItems as $selected) {
+                $item = $selected->source;
+                $quantity = (float) $selected->quantity;
+                $ht = $quantity * (float) $item->unit_price;
+                $tax = $ht * (float) $item->tax_rate / 100;
+                $totalHt += $ht;
+                $totalTax += $tax;
                 SalesInvoiceItem::create([
                     'sales_invoice_id' => $invoice->id,
                     'stock_item_id' => $item->stock_item_id,
                     'description' => $item->description,
-                    'quantity' => $item->quantity,
+                    'quantity' => $quantity,
                     'unit_price' => $item->unit_price,
                     'tax_rate' => $item->tax_rate,
-                    'total_ht' => $item->total_ht,
-                    'total_tax' => $item->total_tax,
-                    'total_ttc' => $item->total_ttc,
+                    'total_ht' => $ht,
+                    'total_tax' => $tax,
+                    'total_ttc' => $ht + $tax,
                 ]);
+                $item->increment('converted_quantity', $quantity);
             }
-            $order->update(['status' => 'invoiced']);
+            $invoice->update([
+                'total_ht' => $totalHt,
+                'total_tax' => $totalTax,
+                'total_ttc' => $totalHt + $totalTax,
+            ]);
+            $remaining = $order->items()->get()->contains(fn ($item) =>
+                (float) $item->quantity - (float) ($item->converted_quantity ?? 0) > 0.0001
+            );
+            $order->update(['status' => $remaining ? 'accepted' : 'invoiced']);
 
             return back()->with('success', 'Devis transformé en facture ' . $invoice->reference . '.');
         });
@@ -199,8 +246,13 @@ class SalesController extends Controller
     {
         if ($invoice->company_id !== $this->company($request)->id) abort(403);
         if ($invoice->credit_note_of_id) return back()->with('error', 'Cet avoir est déjà lié à une facture.');
+        $data = $request->validate([
+            'items' => ['nullable', 'array'],
+            'items.*.id' => ['required', 'integer'],
+            'items.*.quantity' => ['required', 'numeric', 'min:0.0001'],
+        ]);
 
-        return \DB::transaction(function () use ($invoice): \Illuminate\Http\RedirectResponse {
+        return \DB::transaction(function () use ($invoice, $data): \Illuminate\Http\RedirectResponse {
             $invoice = SalesInvoice::query()->lockForUpdate()->findOrFail($invoice->id);
             if ($invoice->status === 'cancelled' || ! $invoice->accounting_entry_id) {
                 return back()->with('error', 'Un avoir ne peut être créé que pour une facture comptabilisée et non annulée.');
@@ -208,11 +260,14 @@ class SalesController extends Controller
             if ($invoice->payments()->exists() || (float) $invoice->amount_paid > 0) {
                 return back()->with('error', 'Cette facture a déjà reçu un paiement. Traitez d’abord le remboursement du règlement.');
             }
-            if ($invoice->creditNotes()->where('status', '!=', 'cancelled')->exists()) {
+            $requested = collect($data['items'] ?? []);
+            if ($requested->isEmpty() && $invoice->creditNotes()->where('status', '!=', 'cancelled')->exists()) {
                 return back()->with('error', 'Un avoir intégral existe déjà pour cette facture.');
             }
 
             $invoice->load('items');
+            $requested = collect($data['items'] ?? []);
+            $totalHt = $totalTax = 0.0;
             $credit = SalesInvoice::create([
                 'company_id' => $invoice->company_id,
                 'client_id' => $invoice->client_id,
@@ -222,25 +277,53 @@ class SalesController extends Controller
                 'due_date' => now()->toDateString(),
                 'status' => 'draft',
                 'approval_status' => 'draft',
-                'total_ht' => $invoice->total_ht,
-                'total_tax' => $invoice->total_tax,
-                'total_ttc' => $invoice->total_ttc,
+                'total_ht' => 0,
+                'total_tax' => 0,
+                'total_ttc' => 0,
             ]);
             foreach ($invoice->items as $item) {
+                $quantity = $requested->isEmpty()
+                    ? (float) $item->quantity
+                    : (float) (($requested->firstWhere('id', $item->id)['quantity'] ?? 0));
+                if ($quantity <= 0) {
+                    continue;
+                }
+                $alreadyCredited = $invoice->creditNotes()
+                    ->where('status', '!=', 'cancelled')
+                    ->with('items')
+                    ->get()
+                    ->flatMap(fn ($credit) => $credit->items)
+                    ->when($item->stock_item_id, fn ($collection) => $collection->where('stock_item_id', $item->stock_item_id))
+                    ->filter(fn ($creditItem) => $item->stock_item_id ? true : $creditItem->description === $item->description)
+                    ->sum(fn ($creditItem) => (float) $creditItem->quantity);
+                if ($alreadyCredited + $quantity > (float) $item->quantity + 0.0001) {
+                    throw \Illuminate\Validation\ValidationException::withMessages([
+                        'items' => "La quantité demandée dépasse la ligne de facture « {$item->description} ».",
+                    ]);
+                }
+                $ht = $quantity * (float) $item->unit_price;
+                $tax = $ht * (float) $item->tax_rate / 100;
+                $totalHt += $ht;
+                $totalTax += $tax;
                 SalesInvoiceItem::create([
                     'sales_invoice_id' => $credit->id,
                     'account_id' => $item->account_id,
                     'stock_item_id' => $item->stock_item_id,
                     'warehouse_id' => $item->warehouse_id,
                     'description' => $item->description,
-                    'quantity' => $item->quantity,
+                    'quantity' => $quantity,
                     'unit_price' => $item->unit_price,
                     'tax_rate' => $item->tax_rate,
-                    'total_ht' => $item->total_ht,
-                    'total_tax' => $item->total_tax,
-                    'total_ttc' => $item->total_ttc,
+                    'total_ht' => $ht,
+                    'total_tax' => $tax,
+                    'total_ttc' => $ht + $tax,
                 ]);
             }
+            $credit->update([
+                'total_ht' => $totalHt,
+                'total_tax' => $totalTax,
+                'total_ttc' => $totalHt + $totalTax,
+            ]);
             return back()->with('success', 'Avoir ' . $credit->reference . ' créé.');
         });
     }

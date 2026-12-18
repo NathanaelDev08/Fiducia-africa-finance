@@ -84,6 +84,12 @@
                     <td class="label">Nom</td>
                     <td class="value">{{ $doc['party']['name'] ?? '—' }}</td>
                 </tr>
+                @if(!empty($doc['party']['code']))
+                <tr>
+                    <td class="label">Code tiers</td>
+                    <td class="value">{{ $doc['party']['code'] }}</td>
+                </tr>
+                @endif
                 <tr>
                     <td class="label">Adresse</td>
                     <td class="value">{{ $doc['party']['address'] ?? '—' }}</td>
@@ -100,6 +106,12 @@
                     <td class="label">N° Fiscal</td>
                     <td class="value">{{ $doc['party']['tax_number'] ?? '—' }}</td>
                 </tr>
+                @if(!empty($doc['party']['account_number']))
+                <tr>
+                    <td class="label">Compte tiers</td>
+                    <td class="value">{{ $doc['party']['account_number'] }}</td>
+                </tr>
+                @endif
             </tbody>
         </table>
     </div>
@@ -121,7 +133,16 @@
                 @foreach($doc['items'] as $i => $item)
                 <tr>
                     <td style="text-align:center;">{{ $i + 1 }}</td>
-                    <td>{{ $item['label'] }}</td>
+                    <td>
+                        {{ $item['label'] }}
+                        @if(!empty($item['code']) || !empty($item['warehouse']) || !empty($item['lot']))
+                            <div style="margin-top:3px; font-size:8px; color:#64748b;">
+                                @if(!empty($item['code'])) Réf. article : {{ $item['code'] }} @endif
+                                @if(!empty($item['warehouse'])) · Entrepôt : {{ $item['warehouse'] }} @endif
+                                @if(!empty($item['lot'])) · Lot : {{ $item['lot'] }} @endif
+                            </div>
+                        @endif
+                    </td>
                     <td style="text-align:center;">{{ $item['qty'] }}</td>
                     <td style="text-align:right;">{{ $fmt($item['pu']) }}</td>
                     <td style="text-align:center;">{{ number_format((float)$item['tax'], 0) }}%</td>
@@ -159,6 +180,70 @@
         </table>
     </div>
 
+    @if(!empty($doc['accounting_entry']) || !empty($doc['payments']) || !empty($doc['attachments']) || !empty($doc['credit_notes']) || !empty($doc['notes']))
+    <div class="section" style="margin-top:10px;">
+        <div class="section-title">Informations liées</div>
+        <table class="card">
+            @if(!empty($doc['accounting_entry']))
+            <tr>
+                <td class="label">Écriture comptable</td>
+                <td class="value">{{ $doc['accounting_entry']['reference'] }} — {{ strtoupper($doc['accounting_entry']['status'] ?? '') }} — {{ $fdate($doc['accounting_entry']['entry_date']) }}</td>
+            </tr>
+            @endif
+            @if(!empty($doc['approval_status']))
+            <tr>
+                <td class="label">État du workflow</td>
+                <td class="value">{{ strtoupper($doc['approval_status']) }}@if(!empty($doc['validated_at'])) · validé le {{ $fdate($doc['validated_at']) }}@endif</td>
+            </tr>
+            @endif
+            @foreach($doc['payments'] as $payment)
+            <tr>
+                <td class="label">Paiement {{ $payment['reference'] }}</td>
+                <td class="value">{{ $fdate($payment['date']) }} · {{ $payment['method'] }} · {{ $fmt($payment['amount']) }} {{ $currency }} · {{ $payment['posted'] ? 'Comptabilisé' : 'Non comptabilisé' }}</td>
+            </tr>
+            @endforeach
+            @foreach($doc['credit_notes'] as $credit)
+            <tr>
+                <td class="label">Avoir lié</td>
+                <td class="value">{{ $credit['reference'] }} · {{ $fdate($credit['date']) }} · {{ $fmt($credit['amount']) }} {{ $currency }} · {{ strtoupper($credit['status']) }}</td>
+            </tr>
+            @endforeach
+            @foreach($doc['attachments'] as $attachment)
+            <tr>
+                <td class="label">Pièce jointe</td>
+                <td class="value">{{ $attachment['name'] }}{{ $attachment['type'] ? ' · ' . $attachment['type'] : '' }}</td>
+            </tr>
+            @endforeach
+            @if(!empty($doc['notes']))
+            <tr>
+                <td class="label">Notes</td>
+                <td class="value">{{ $doc['notes'] }}</td>
+            </tr>
+            @endif
+        </table>
+    </div>
+    @endif
+
+    @if(!empty($doc['notes']))
+    <div class="section" style="margin-top:10px;">
+        <div class="section-title">Notes et conditions</div>
+        <table class="card"><tr><td class="value">{{ $doc['notes'] }}</td></tr></table>
+    </div>
+    @endif
+
+    @if(!empty($doc['signature_name']) || !empty($doc['signed_at']))
+    <div class="section" style="margin-top:10px;">
+        <div class="section-title">Validation numérique</div>
+        <table class="card">
+            <tr><td class="label">Signataire</td><td class="value">{{ $doc['signature_name'] ?: '—' }}</td></tr>
+            <tr><td class="label">Signé le</td><td class="value">{{ $doc['signed_at'] ? $fdate($doc['signed_at']) : '—' }}</td></tr>
+            @if(!empty($doc['signature_data']))
+            <tr><td class="label">Signature</td><td class="value"><img src="{{ $doc['signature_data'] }}" style="width:90mm; height:25mm; object-fit:contain;"></td></tr>
+            @endif
+        </table>
+    </div>
+    @endif
+
     <table class="signatures">
         <tr>
             <td>
@@ -182,6 +267,7 @@
 
     <div class="footer">
         Document généré par FIDUCIA ERP le {{ now()->format('d/m/Y à H:i') }}.
+        @if(!empty($doc['trace_url']))<br>Traçabilité : {{ $doc['trace_url'] }}@endif
     </div>
 </div>
 </body>

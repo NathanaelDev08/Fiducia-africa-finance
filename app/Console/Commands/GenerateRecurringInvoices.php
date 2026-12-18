@@ -20,6 +20,7 @@ class GenerateRecurringInvoices extends Command
         SalesInvoice::query()
             ->whereNotNull('recurring_interval')
             ->whereNotNull('next_invoice_date')
+            ->whereNull('recurring_source_id')
             ->whereDate('next_invoice_date', '<=', now()->toDateString())
             ->whereNotIn('status', ['cancelled'])
             ->with('items')
@@ -28,6 +29,17 @@ class GenerateRecurringInvoices extends Command
                 DB::transaction(function () use ($source, &$generated): void {
                     $source = SalesInvoice::query()->lockForUpdate()->findOrFail($source->id);
                     if (! $source->next_invoice_date || $source->next_invoice_date->gt(now())) {
+                        return;
+                    }
+                    $periodKey = $source->next_invoice_date->format('Y-m');
+                    if (SalesInvoice::query()
+                        ->where('company_id', $source->company_id)
+                        ->where('recurring_source_id', $source->id)
+                        ->where('recurring_period_key', $periodKey)
+                        ->exists()) {
+                        $source->update([
+                            'next_invoice_date' => $this->nextDate($source->next_invoice_date, $source->recurring_interval),
+                        ]);
                         return;
                     }
 
@@ -41,6 +53,8 @@ class GenerateRecurringInvoices extends Command
                         'approval_status' => 'draft',
                         'recurring_interval' => $source->recurring_interval,
                         'next_invoice_date' => $this->nextDate($source->next_invoice_date, $source->recurring_interval),
+                        'recurring_source_id' => $source->id,
+                        'recurring_period_key' => $periodKey,
                         'total_ht' => $source->total_ht,
                         'total_tax' => $source->total_tax,
                         'total_ttc' => $source->total_ttc,

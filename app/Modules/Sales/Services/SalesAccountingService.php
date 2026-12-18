@@ -33,9 +33,6 @@ class SalesAccountingService
                 if ($original->company_id !== $invoice->company_id || ! $original->accounting_entry_id || $original->status === 'cancelled') {
                     throw new \Exception('L’avoir doit être lié à une facture de vente comptabilisée et non annulée.');
                 }
-                if ($original->creditNotes()->where('id', '!=', $invoice->id)->where('status', '!=', 'cancelled')->exists()) {
-                    throw new \Exception('Un avoir actif existe déjà pour cette facture.');
-                }
             }
 
             $company = $invoice->company;

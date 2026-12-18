@@ -17,6 +17,8 @@ class FinancialAttachmentController extends Controller
         'customer_payment' => ['table' => 'customer_payments', 'module' => 'sales'],
         'supplier_payment' => ['table' => 'supplier_payments', 'module' => 'purchasing'],
         'tax_declaration' => ['table' => 'tax_declarations', 'module' => 'tax'],
+        'sales_order' => ['table' => 'sales_orders', 'module' => 'sales'],
+        'delivery_note' => ['table' => 'stock_movements', 'module' => 'inventory'],
     ];
 
     public function store(Request $request)
@@ -26,6 +28,8 @@ class FinancialAttachmentController extends Controller
             'entity_type' => ['required', Rule::in(array_keys(self::TARGETS))],
             'record_id' => ['required', 'integer', 'min:1'],
             'file' => ['required', 'file', 'mimes:pdf,png,jpg,jpeg,doc,docx,xls,xlsx', 'max:10240'],
+            'document_type' => ['nullable', 'string', 'max:40'],
+            'is_mandatory' => ['nullable', 'boolean'],
         ]);
         $target = self::TARGETS[$data['entity_type']];
         $target['table'] = $this->resolvedTable($data['entity_type'], $target['table']);
@@ -45,6 +49,8 @@ class FinancialAttachmentController extends Controller
                 'mime_type' => $file->getMimeType() ?: 'application/octet-stream',
                 'file_size' => $file->getSize(),
                 'uploaded_by' => $request->user()->id,
+                'document_type' => $data['document_type'] ?? null,
+                'is_mandatory' => $request->boolean('is_mandatory'),
                 'created_at' => now(),
                 'updated_at' => now(),
             ]);

@@ -20,6 +20,8 @@ use App\Http\Controllers\Settings\SupportAccessRequestController;
 use App\Http\Controllers\SuperAdmin\UserManagementController;
 use App\Http\Controllers\Support\SupportController;
 use App\Http\Controllers\TelemetryController;
+use App\Http\Controllers\AdvancedErpController;
+use App\Http\Controllers\ModuleTraceController;
 use App\Modules\Accounting\Http\Controllers\AccountingController;
 use App\Modules\Assets\Http\Controllers\AssetsController;
 use App\Modules\Hr\Http\Controllers\EmployeeController;
@@ -330,7 +332,7 @@ Route::middleware(['auth'])->prefix('tresorerie')->name('treasury.')->group(func
 });
 
 // ===== Fonctions transverses =====
-Route::middleware(['auth'])->group(function () {
+Route::middleware(['auth', 'set_active_company'])->group(function () {
     Route::get('/devises', [SystemController::class, 'currencies'])->name('currencies.index');
     Route::post('/devises', [SystemController::class, 'storeRate'])->name('currencies.store');
     Route::delete('/devises/{rate}', [SystemController::class, 'destroyRate'])->name('currencies.destroy');
@@ -338,10 +340,25 @@ Route::middleware(['auth'])->group(function () {
     Route::post('/notifications/read-all', [SystemController::class, 'markNotificationsRead'])->name('notifications.read-all');
     Route::post('/notifications/{notification}/read', [SystemController::class, 'markNotificationRead'])->name('notifications.read');
     Route::get('/audit', [SystemController::class, 'audit'])->name('audit.index');
+    Route::get('/audit/export', [SystemController::class, 'exportAudit'])->name('audit.export');
+    Route::get('/integration', [ModuleTraceController::class, 'index'])->name('modules.trace.index');
+    Route::get('/integration/{entityType}/{recordId}', [ModuleTraceController::class, 'show'])
+        ->whereNumber('recordId')
+        ->name('modules.trace');
     Route::get('/imports', [SystemController::class, 'importIndex'])->name('import.index');
     Route::get('/imports/templates/{template}', [SystemController::class, 'downloadImportTemplate'])->name('imports.templates.download');
     Route::post('/imports/employees', [SystemController::class, 'importEmployees'])->name('import.employees');
     Route::post('/imports/journal', [SystemController::class, 'importJournal'])->name('import.journal');
+    Route::get('/operations-avancees', [AdvancedErpController::class, 'index'])->name('advanced.index');
+    Route::post('/operations-avancees/forecast', [AdvancedErpController::class, 'forecast'])->name('advanced.forecast');
+    Route::post('/operations-avancees/refunds', [AdvancedErpController::class, 'storeRefund'])->name('advanced.refunds.store');
+    Route::post('/operations-avancees/refunds/{refund}/post', [AdvancedErpController::class, 'postRefund'])->name('advanced.refunds.post');
+    Route::post('/operations-avancees/notifications', [AdvancedErpController::class, 'storeNotificationSettings'])->name('advanced.notifications.store');
+    Route::post('/operations-avancees/approval-rules', [AdvancedErpController::class, 'storeApprovalRule'])->name('advanced.approval-rules.store');
+    Route::post('/operations-avancees/delegations', [AdvancedErpController::class, 'storeDelegation'])->name('advanced.delegations.store');
+    Route::post('/operations-avancees/quotations/{quotation}/sign', [AdvancedErpController::class, 'signQuotation'])->name('advanced.quotations.sign');
+    Route::post('/operations-avancees/mobile/barcode', [AdvancedErpController::class, 'barcodeLookup'])->name('advanced.mobile.barcode');
+    Route::post('/operations-avancees/mobile/offline-sync', [AdvancedErpController::class, 'syncOffline'])->name('advanced.mobile.offline-sync');
 });
 
 // ===== Formulaire Employé (création / édition) =====

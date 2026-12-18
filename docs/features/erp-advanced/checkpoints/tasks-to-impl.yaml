@@ -1,0 +1,20 @@
+stage: tasks-to-impl
+status: completed
+implemented_tasks:
+  - T201
+  - T202
+  - T203
+  - T204
+  - T205
+  - T206
+  - T207
+  - T208
+  - T209
+  - T210
+  - T211
+  - T212
+verification:
+  php_tests: 162
+  assertions: 1008
+  frontend_build: passed
+  git_diff_check: passed

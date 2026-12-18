@@ -120,6 +120,7 @@ export default function ErpLayout({ children }: PropsWithChildren) {
         { name: 'Documents', href: route('documents.index'), icon: FileText, code: 'documents' },
         { name: 'Paramétrage', href: route('settings.index'), icon: Settings, code: 'settings' },
         { name: 'Historique d’audit', href: route('audit.index'), icon: FileText },
+        { name: 'Traçabilité inter-modules', href: route('modules.trace.index'), icon: MessageSquare },
         { name: 'Donner mon avis', href: route('feedback.index'), icon: MessageSquare },
     ];
 

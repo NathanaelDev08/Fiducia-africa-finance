@@ -95,6 +95,38 @@ class SystemController extends Controller
         return Inertia::render('System/Audit', ['activities' => $activities]);
     }
 
+    public function exportAudit(Request $request): StreamedResponse
+    {
+        $company = $this->company($request);
+        $userIds = $company->users()->pluck('users.id');
+        $activities = \Spatie\Activitylog\Models\Activity::query()
+            ->where(function ($query) use ($userIds): void {
+                $query->whereIn('causer_id', $userIds)->orWhereNull('causer_id');
+            })
+            ->latest()
+            ->limit(5000)
+            ->get();
+
+        return response()->streamDownload(function () use ($activities): void {
+            $output = fopen('php://output', 'w');
+            fputcsv($output, ['date', 'acteur', 'evenement', 'objet', 'avant', 'apres'], ',', '"', '', "\r\n");
+            foreach ($activities as $activity) {
+                $properties = $activity->properties?->toArray() ?? [];
+                fputcsv($output, [
+                    $activity->created_at?->toIso8601String(),
+                    $activity->causer?->name ?? 'Système',
+                    $activity->description,
+                    class_basename((string) $activity->subject_type),
+                    json_encode($properties['old'] ?? [], JSON_UNESCAPED_UNICODE),
+                    json_encode($properties['attributes'] ?? $properties, JSON_UNESCAPED_UNICODE),
+                ], ',', '"', '', "\r\n");
+            }
+            fclose($output);
+        }, 'audit-' . now()->format('Y-m-d') . '.csv', [
+            'Content-Type' => 'text/csv; charset=UTF-8',
+        ]);
+    }
+
     /* ===== RECHERCHE GLOBALE (JSON) ===== */
     public function search(Request $request)
     {

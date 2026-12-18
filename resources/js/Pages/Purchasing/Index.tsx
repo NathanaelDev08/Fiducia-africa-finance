@@ -263,6 +263,7 @@ function InvoicesTab({invoices,suppliers,expenseAccounts,stockItems,warehouses,o
         {key:'status',label:'Statut',align:'center',render:(invoice)=>{const status=INVOICE_STATUS[invoice.status]||INVOICE_STATUS.draft;return <span className={'rounded-full px-2 py-1 text-xs font-semibold '+status.color}>{status.label}</span>}},
         {key:'actions',label:'Actions',sortable:false,align:'right',render:(invoice)=><div className="whitespace-nowrap">
           {canViewAccounting&&invoice.accounting_entry_id&&<Link href={route('accounting.index',{tab:'ecritures',entry_id:invoice.accounting_entry_id})} className="mr-2 text-xs text-indigo-600 hover:underline">Écriture</Link>}
+          <Link href={route('modules.trace',{entityType:'purchase_invoice',recordId:invoice.id})} className="mr-2 text-xs text-slate-600 hover:underline">Traçabilité</Link>
           {canEdit&&invoice.status==='draft'&&invoice.approval_status==='draft'&&<button onClick={()=>router.post(route('purchasing.invoices.submit',invoice.id))} className="mr-2 text-xs text-blue-600 hover:underline">Soumettre</button>}
           {canEdit&&invoice.approval_status==='pending'&&<button onClick={()=>router.post(route('purchasing.invoices.approve',invoice.id))} className="mr-2 text-xs text-green-600 hover:underline">Approuver</button>}
           {canEdit&&invoice.approval_status==='pending'&&<button onClick={()=>router.post(route('purchasing.invoices.reject',invoice.id))} className="mr-2 text-xs text-amber-600 hover:underline">Rejeter</button>}
@@ -393,6 +394,7 @@ function PaymentsTab({payments,suppliers,invoices,onSupplierOpen,onInvoiceOpen,c
         {key:'is_posted',label:'État',align:'center',render:(payment)=>payment.is_posted?'Comptabilisé':'Brouillon'},
         {key:'actions',label:'Actions',sortable:false,align:'right',render:(payment)=><div className="whitespace-nowrap">
         {canViewAccounting&&payment.accounting_entry_id&&<Link href={route('accounting.index',{tab:'ecritures',entry_id:payment.accounting_entry_id})} className="mr-2 text-xs text-indigo-600 hover:underline">Écriture</Link>}
+        <Link href={route('modules.trace',{entityType:'supplier_payment',recordId:payment.id})} className="mr-2 text-xs text-slate-600 hover:underline">Traçabilité</Link>
         {!payment.is_posted&&<>
           {canEdit&&canPostAccounting&&<button onClick={()=>router.post(route('purchasing.payments.post',payment.id))} className="mr-2 text-xs text-purple-600 hover:underline" title="Comptabiliser">Comptabiliser</button>}
           {canDelete&&<button onClick={()=>setDel(payment)} className="text-xs text-red-600 hover:underline">Supprimer</button>}
