@@ -7,7 +7,7 @@ import ViewSwitcher, { ViewMode } from '@/Components/ViewSwitcher';
 import KanbanBoard from '@/Components/KanbanBoard';
 import TabBar from '@/Components/TabBar';
 import FormSections from '@/Components/FormSections';
-import { Activity, Banknote, Building2, Calculator, FileText, Landmark, LayoutGrid, Package, Receipt, Settings as SettingsIcon, ShoppingCart, Users, Wallet } from 'lucide-react';
+import { Activity, Banknote, Building2, Calculator, FileText, KeyRound, Landmark, LayoutGrid, Mail, Package, Pencil, Receipt, Settings as SettingsIcon, ShoppingCart, Shield, UserCheck, UserX, Users, Wallet } from 'lucide-react';
 import type { LucideIcon } from 'lucide-react';
 import { suggestTaxRegime, type TaxRegimeDefinition } from '@/lib/tax-regimes';
 import { useTranslation } from '@/lib/i18n';
@@ -34,6 +34,20 @@ const modulePermissions = [
     { key: 'can_edit', label: 'Modifier' },
     { key: 'can_delete', label: 'Supprimer' },
 ];
+
+const userRoleLabels: Record<string, string> = {
+    admin: 'Administrateur d’entreprise',
+    'admin-company': 'Administrateur d’entreprise',
+    accountant: 'Comptable',
+    'hr-manager': 'Responsable RH',
+    'payroll-manager': 'Gestionnaire de paie',
+    'payroll-approver': 'Validateur de paie',
+    'tax-manager': 'Fiscaliste',
+    commercial: 'Commercial',
+    auditor: 'Auditeur',
+    manager: 'Manager',
+    employee: 'Employé',
+};
 
 export default function SettingsIndex(props: any) {
     const { t } = useTranslation();
@@ -68,7 +82,7 @@ export default function SettingsIndex(props: any) {
 
                 <div className="px-4 py-6 mx-auto max-w-7xl sm:px-6 lg:px-8">
                     {/* ═══ ONGLETS HORIZONTAUX (fusionnés, pas de sidebar) ═══ */}
-                    <div className="mb-6">
+                    <div className="settings-tabs mb-6">
                         <TabBar
                             tabs={(menu || []).map((item: any) => ({
                                 key: item.key,
@@ -1240,52 +1254,88 @@ function UserManagementSection({ users, company, modules }: any) {
 
                 {view === 'list' ? (
                     <div className="overflow-x-auto">
-                        <table className="w-full">
-                            <thead className="text-xs text-left text-gray-500 uppercase border-b bg-gray-50">
+                        <table className="w-full min-w-[1040px] text-sm">
+                            <thead className="border-b border-slate-200 bg-slate-50 text-left text-xs uppercase tracking-wide text-slate-500">
                                 <tr>
-                                    <th className="px-4 py-3">Utilisateur</th>
-                                    <th className="px-4 py-3">Entreprise</th>
-                                    <th className="px-4 py-3">Modules</th>
-                                    <th className="px-4 py-3">Statut</th>
-                                    <th className="px-4 py-3">Actions</th>
+                                    <th className="w-[220px] px-5 py-3.5">Utilisateur</th>
+                                    <th className="w-[180px] px-4 py-3.5">Rôle</th>
+                                    <th className="w-[180px] px-4 py-3.5">Entreprise</th>
+                                    <th className="px-4 py-3.5">Modules autorisés</th>
+                                    <th className="w-[170px] px-4 py-3.5">État du compte</th>
+                                    <th className="w-[220px] px-5 py-3.5">Actions</th>
                                 </tr>
                             </thead>
-                            <tbody className="divide-y divide-gray-200">
-                                {users.map((u: any) => (
-                                    <tr key={u.id} className="hover:bg-gray-50">
-                                        <td className="px-4 py-3">
-                                            <div className="font-medium text-gray-900">{u.name}</div>
-                                            <div className="text-sm text-gray-500">{u.email}</div>
-                                        </td>
-                                        <td className="px-4 py-3 text-sm">{company?.name || '—'}</td>
-                                        <td className="px-4 py-3">
-                                            <div className="flex flex-wrap gap-1">
-                                                {u.modules?.map((m: any) => (
-                                                    <span key={m.id} className="rounded bg-gray-100 px-2 py-0.5 text-xs">
-                                                        {m.name}
-                                                    </span>
-                                                ))}
-                                                {(!u.modules || u.modules.length === 0) && <span className="text-xs text-gray-400">Aucun module</span>}
-                                            </div>
-                                        </td>
-                                        <td className="px-4 py-3">
-                                            <span className={'rounded-full px-2 py-0.5 text-xs ' + (u.pivot?.is_active && u.account_is_active ? 'bg-green-100 text-green-800' : 'bg-red-100 text-red-800')}>
-                                                {u.pivot?.is_active && u.account_is_active ? '● Actif' : '● Inactif'}
-                                            </span>
-                                        </td>
-                                        <td className="px-4 py-3 space-x-2">
-                                            <button type="button" onClick={() => startEditing(u)} className="text-sm text-[#1a3a6a] hover:underline">Modifier les accès</button>
-                                            {u.email_verified_at
-                                                ? <button type="button" onClick={() => router.post('/parametrage/users/' + u.id + '/reset-password')} className="text-sm text-orange-600 hover:underline">Réinitialiser le mot de passe</button>
-                                                : <button type="button" onClick={() => router.post('/parametrage/users/' + u.id + '/resend-activation')} className="text-sm text-orange-600 hover:underline">Renvoyer l’invitation</button>}
-                                            <button type="button" onClick={() => router.post('/parametrage/users/' + u.id + '/toggle')} className="text-sm text-blue-600 hover:underline">
-                                                {u.pivot?.is_active ? 'Désactiver' : 'Activer'}
-                                            </button>
-                                        </td>
-                                    </tr>
-                                ))}
+                            <tbody className="divide-y divide-slate-100">
+                                {users.map((u: any) => {
+                                    const accessEnabled = Boolean(u.pivot?.is_active);
+                                    const accountEnabled = Boolean(u.account_is_active);
+                                    const invitationPending = !u.email_verified_at;
+                                    const status = !accessEnabled || !accountEnabled
+                                        ? { label: 'Désactivé', style: 'bg-rose-50 text-rose-700 ring-rose-200', dot: 'bg-rose-500' }
+                                        : invitationPending
+                                            ? { label: 'Invitation en attente', style: 'bg-amber-50 text-amber-800 ring-amber-200', dot: 'bg-amber-500' }
+                                            : { label: 'Actif', style: 'bg-emerald-50 text-emerald-700 ring-emerald-200', dot: 'bg-emerald-500' };
+
+                                    return (
+                                        <tr key={u.id} className="align-top transition-colors hover:bg-slate-50/80">
+                                            <td className="px-5 py-4">
+                                                <div className="font-semibold text-slate-900">{u.name}</div>
+                                                <div className="mt-1 break-all text-sm text-slate-500">{u.email}</div>
+                                            </td>
+                                            <td className="px-4 py-4">
+                                                <span className="inline-flex max-w-full items-center gap-1.5 rounded-lg bg-slate-100 px-2.5 py-1.5 text-xs font-medium text-slate-700">
+                                                    <Shield aria-hidden="true" className="h-3.5 w-3.5 shrink-0 text-slate-500" />
+                                                    <span>{userRoleLabels[u.pivot?.role] ?? u.pivot?.role ?? '—'}</span>
+                                                </span>
+                                            </td>
+                                            <td className="px-4 py-4 text-sm leading-5 text-slate-700">{company?.name || '—'}</td>
+                                            <td className="px-4 py-4">
+                                                <div className="flex max-w-[360px] flex-wrap gap-1.5">
+                                                    {u.modules?.map((m: any) => (
+                                                        <span key={m.id} className="rounded-md border border-blue-100 bg-blue-50 px-2 py-1 text-xs font-medium text-blue-800">
+                                                            {m.name}
+                                                        </span>
+                                                    ))}
+                                                    {(!u.modules || u.modules.length === 0) && <span className="text-sm text-slate-400">Aucun module attribué</span>}
+                                                </div>
+                                            </td>
+                                            <td className="px-4 py-4">
+                                                <span className={`inline-flex items-center gap-2 whitespace-nowrap rounded-full px-2.5 py-1.5 text-xs font-semibold ring-1 ring-inset ${status.style}`}>
+                                                    <span className={`h-1.5 w-1.5 rounded-full ${status.dot}`} />
+                                                    {status.label}
+                                                </span>
+                                            </td>
+                                            <td className="px-5 py-3.5">
+                                                <div className="flex min-w-[190px] flex-col items-start gap-1">
+                                                    <button type="button" onClick={() => startEditing(u)} className="inline-flex items-center gap-2 rounded-md px-2 py-1 text-sm font-medium text-[#1a3a6a] transition hover:bg-blue-50">
+                                                        <Pencil aria-hidden="true" className="h-3.5 w-3.5" />
+                                                        Modifier les accès
+                                                    </button>
+                                                    {u.email_verified_at
+                                                        ? <button type="button" onClick={() => router.post('/parametrage/users/' + u.id + '/reset-password')} className="inline-flex items-center gap-2 rounded-md px-2 py-1 text-sm font-medium text-orange-700 transition hover:bg-orange-50">
+                                                            <KeyRound aria-hidden="true" className="h-3.5 w-3.5" />
+                                                            Réinitialiser le mot de passe
+                                                        </button>
+                                                        : <button type="button" onClick={() => router.post('/parametrage/users/' + u.id + '/resend-activation')} className="inline-flex items-center gap-2 rounded-md px-2 py-1 text-sm font-medium text-orange-700 transition hover:bg-orange-50">
+                                                            <Mail aria-hidden="true" className="h-3.5 w-3.5" />
+                                                            Renvoyer l’invitation
+                                                        </button>}
+                                                    <button type="button" onClick={() => router.post('/parametrage/users/' + u.id + '/toggle')} className={`inline-flex items-center gap-2 rounded-md px-2 py-1 text-sm font-medium transition ${accessEnabled ? 'text-rose-700 hover:bg-rose-50' : 'text-emerald-700 hover:bg-emerald-50'}`}>
+                                                        {accessEnabled
+                                                            ? <><UserX aria-hidden="true" className="h-3.5 w-3.5" /> Suspendre l’accès entreprise</>
+                                                            : <><UserCheck aria-hidden="true" className="h-3.5 w-3.5" /> Réactiver l’accès entreprise</>}
+                                                    </button>
+                                                </div>
+                                            </td>
+                                        </tr>
+                                    );
+                                })}
                                 {users.length === 0 && (
-                                    <tr><td colSpan={5} className="px-4 py-8 text-center text-gray-500">Aucun utilisateur</td></tr>
+                                    <tr><td colSpan={6} className="px-4 py-12 text-center">
+                                        <Users aria-hidden="true" className="mx-auto mb-2 h-8 w-8 text-slate-300" />
+                                        <p className="font-medium text-slate-700">Aucun utilisateur pour le moment</p>
+                                        <p className="mt-1 text-sm text-slate-500">Créez un compte pour lui attribuer un rôle et des modules.</p>
+                                    </td></tr>
                                 )}
                             </tbody>
                         </table>

@@ -72,12 +72,11 @@ class UserManagementController extends Controller
 
         $flash = [
             $result['email_sent'] ? 'success' : 'error' => $result['email_sent']
-                ? "Utilisateur créé. Le lien d’activation a été envoyé à {$result['user']->email}."
-                : "Utilisateur créé, mais l’e-mail d’activation n’a pas été envoyé. Copiez et transmettez le lien de secours ci-dessous.",
+                ? "Utilisateur créé. L’invitation a été envoyée à {$result['user']->email}. Vous pouvez aussi copier et transmettre le lien ci-dessous."
+                : "Utilisateur créé, mais l’e-mail d’activation n’a pas été envoyé. Copiez et transmettez le lien ci-dessous.",
+            'activation_url' => $result['activation_url'],
+            'created_user' => $this->createdUserDetails($result),
         ];
-        if (! $result['email_sent']) {
-            $flash['activation_url'] = $result['activation_url'];
-        }
 
         return back()->with($flash);
     }
@@ -93,12 +92,11 @@ class UserManagementController extends Controller
 
         $flash = [
             $result['email_sent'] ? 'success' : 'error' => $result['email_sent']
-                ? "Utilisateur créé. Le lien d’activation a été envoyé à {$result['user']->email}."
-                : "Utilisateur créé, mais l’e-mail d’activation n’a pas été envoyé. Copiez et transmettez le lien de secours ci-dessous.",
+                ? "Utilisateur créé. L’invitation a été envoyée à {$result['user']->email}. Vous pouvez aussi copier et transmettre le lien ci-dessous."
+                : "Utilisateur créé, mais l’e-mail d’activation n’a pas été envoyé. Copiez et transmettez le lien ci-dessous.",
+            'activation_url' => $result['activation_url'],
+            'created_user' => $this->createdUserDetails($result),
         ];
-        if (! $result['email_sent']) {
-            $flash['activation_url'] = $result['activation_url'];
-        }
 
         return back()->with($flash);
     }
@@ -227,6 +225,22 @@ class UserManagementController extends Controller
             'module_permissions.*.can_create' => ['sometimes', 'boolean'],
             'module_permissions.*.can_edit' => ['sometimes', 'boolean'],
             'module_permissions.*.can_delete' => ['sometimes', 'boolean'],
+        ];
+    }
+
+    private function createdUserDetails(array $result): array
+    {
+        $user = $result['user']->load(['companies:id,name', 'modules:id,name']);
+        $role = $user->getRoleNames()->first();
+
+        return [
+            'name' => $user->name,
+            'email' => $user->email,
+            'company' => $user->companies->first()?->name,
+            'role' => self::ROLES[$role] ?? $role ?? '—',
+            'modules' => $user->modules->pluck('name')->values()->all(),
+            'email_sent' => $result['email_sent'],
+            'activation_url' => $result['activation_url'],
         ];
     }
 

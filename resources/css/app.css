@@ -228,6 +228,13 @@ main .overflow-x-auto {
     box-shadow: 0 1px 2px rgb(15 23 42 / 0.12);
 }
 
+@media (min-width: 768px) {
+    .settings-tabs .subtab-nav {
+        flex-wrap: wrap;
+        overflow: visible;
+    }
+}
+
 .subtab-active:hover {
     background-color: #142c52;
     color: #fff;

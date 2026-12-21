@@ -62,7 +62,7 @@ class UserActivationMail extends Mailable
                 ];
             });
 
-        return $this->subject('FIDUCIA AFRIC - Activez votre compte')
+        return $this->subject('FIDUCIA AFRICA - Activez votre compte')
             ->view('emails.user-activation', [
                 'memberships' => $memberships,
                 'moduleAccess' => $moduleAccess,
