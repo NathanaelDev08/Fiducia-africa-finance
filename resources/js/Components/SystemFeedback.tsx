@@ -45,6 +45,14 @@ interface Toast {
     type: 'success' | 'error' | 'info';
     text: string;
     activationUrl?: string;
+    createdUser?: {
+        name: string;
+        email: string;
+        company: string | null;
+        role: string;
+        modules: string[];
+        email_sent: boolean;
+    };
     copyMessage?: string;
 }
 
@@ -77,21 +85,33 @@ export default function SystemFeedback() {
     useEffect(() => {
         patchConfirm();
         const items: Toast[] = [];
-        if (flash.success) items.push({ id: Date.now() + 1, type: 'success', text: flash.success });
-        if (flash.error) items.push({
+        if (flash.created_user) items.push({
+            id: Date.now() + 1,
+            type: flash.created_user.email_sent ? 'success' : 'error',
+            text: '',
+            activationUrl: flash.created_user.activation_url,
+            createdUser: flash.created_user,
+        });
+        else if (flash.success) items.push({
+            id: Date.now() + 1,
+            type: 'success',
+            text: flash.success,
+            activationUrl: flash.activation_url || undefined,
+        });
+        if (!flash.created_user && flash.error) items.push({
             id: Date.now() + 2,
             type: 'error',
             text: flash.error,
             activationUrl: flash.activation_url || undefined,
         });
-        if (flash.info) items.push({ id: Date.now() + 3, type: 'info', text: flash.info });
+        if (!flash.created_user && flash.info) items.push({ id: Date.now() + 3, type: 'info', text: flash.info });
         if (items.length) {
             setToasts((t) => [...t, ...items]);
             items.filter((item) => !item.activationUrl).forEach((item) =>
                 setTimeout(() => setToasts((t) => t.filter((x) => x.id !== item.id)), 5000)
             );
         }
-    }, [flash.success, flash.error, flash.info, flash.activation_url]);
+    }, [flash.success, flash.error, flash.info, flash.activation_url, flash.created_user]);
 
     if (toasts.length === 0) return null;
 
@@ -118,11 +138,61 @@ export default function SystemFeedback() {
                         style={{ animation: 'sf-slidein .3s ease' }}
                     >
                         <Icon className="h-5 w-5 shrink-0" aria-hidden="true" />
-                        {t.activationUrl ? (
+                        {t.createdUser ? (
+                            <div className="min-w-0 flex-1 space-y-3">
+                                <div>
+                                    <h2 className="text-base font-semibold">{translate('Compte créé')}</h2>
+                                    <p className="mt-1 text-xs">
+                                        {t.createdUser.email_sent
+                                            ? translate('Invitation envoyée par e-mail.')
+                                            : translate('E-mail non envoyé. Transmettez le lien d’activation manuellement.')}
+                                    </p>
+                                </div>
+                                <dl className="grid grid-cols-[auto_1fr] gap-x-3 gap-y-1 text-xs">
+                                    <dt className="font-semibold">{translate('Nom')}</dt>
+                                    <dd>{t.createdUser.name}</dd>
+                                    <dt className="font-semibold">{translate('E-mail')}</dt>
+                                    <dd className="break-all">{t.createdUser.email}</dd>
+                                    <dt className="font-semibold">{translate('Entreprise')}</dt>
+                                    <dd>{t.createdUser.company || '—'}</dd>
+                                    <dt className="font-semibold">{translate('Rôle')}</dt>
+                                    <dd>{t.createdUser.role}</dd>
+                                </dl>
+                                <div>
+                                    <p className="mb-1 text-xs font-semibold">{translate('Modules autorisés')}</p>
+                                    <div className="flex flex-wrap gap-1">
+                                        {t.createdUser.modules.map((module) => (
+                                            <span key={module} className="rounded bg-white/15 px-2 py-0.5 text-xs">{module}</span>
+                                        ))}
+                                    </div>
+                                </div>
+                                {t.activationUrl && (
+                                    <div className="space-y-2 border-t border-white/20 pt-2">
+                                        <label className="block text-xs font-semibold">{translate('Lien à transmettre (valide 24 heures)')}</label>
+                                        <input
+                                            aria-label={translate('Lien d’activation à transmettre')}
+                                            readOnly
+                                            value={t.activationUrl}
+                                            onFocus={(event) => event.currentTarget.select()}
+                                            className="w-full rounded-md border border-white/30 bg-black/10 px-2 py-1 text-xs text-white"
+                                        />
+                                        <button
+                                            type="button"
+                                            onClick={() => copyActivationLink(t.id, t.activationUrl!)}
+                                            className="rounded-md bg-white/15 px-3 py-1.5 text-xs font-semibold hover:bg-white/25"
+                                        >
+                                            {translate('Copier le lien')}
+                                        </button>
+                                        {t.copyMessage && <span role="status" className="ml-2 text-xs">{translate(t.copyMessage)}</span>}
+                                        <p className="text-xs">{translate('L’utilisateur choisira son mot de passe après activation.')}</p>
+                                    </div>
+                                )}
+                            </div>
+                        ) : t.activationUrl ? (
                             <div className="min-w-0 flex-1 space-y-2">
                                 <p>{translate(t.text)}</p>
                                 <input
-                                    aria-label={translate('Lien d’activation de secours')}
+                                    aria-label={translate('Lien d’activation à transmettre')}
                                     readOnly
                                     value={t.activationUrl}
                                     onFocus={(event) => event.currentTarget.select()}

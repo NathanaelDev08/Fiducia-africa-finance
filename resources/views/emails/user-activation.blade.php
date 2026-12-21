@@ -33,6 +33,9 @@
                 Activer mon compte
             </a>
         </p>
+        <p>Si le bouton ne s’affiche pas, utilisez ce lien :
+            <a href="{{ $activationUrl }}">{{ $activationUrl }}</a>
+        </p>
         <p>Après avoir défini votre mot de passe, connectez-vous ici :
             <a href="{{ $loginUrl }}">{{ $loginUrl }}</a>.
             Entrez votre adresse e-mail et votre mot de passe. Lors de votre première connexion, saisissez également le code à usage unique qui vous sera envoyé par e-mail.

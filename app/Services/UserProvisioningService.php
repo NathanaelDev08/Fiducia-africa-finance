@@ -37,7 +37,7 @@ class UserProvisioningService
         return [
             'user' => $provisioned['user'],
             'email_sent' => $emailSent,
-            'activation_url' => $emailSent ? null : $activationUrl,
+            'activation_url' => $activationUrl,
         ];
     }
 

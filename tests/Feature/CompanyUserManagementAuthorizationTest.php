@@ -95,6 +95,17 @@ class CompanyUserManagementAuthorizationTest extends TestCase
         $response->assertRedirect();
         $user = User::where('email', 'new-employee@example.com')->first();
         $this->assertNotNull($user);
+        $activationUrl = $response->getSession()->get('activation_url');
+        $this->assertIsString($activationUrl);
+        $path = parse_url($activationUrl, PHP_URL_PATH);
+        $this->assertIsString($path);
+        $this->assertTrue(app(UserActivationService::class)->isValid($user, basename($path)));
+        $createdUser = $response->getSession()->get('created_user');
+        $this->assertSame('new-employee@example.com', $createdUser['email']);
+        $this->assertSame('Acme acme-2', $createdUser['company']);
+        $this->assertSame('Employé', $createdUser['role']);
+        $this->assertSame(['Hr'], $createdUser['modules']);
+        $this->assertTrue($createdUser['email_sent']);
         $this->assertTrue((bool) $user->must_change_password);
         $this->assertFalse($user->hasRole('super-admin'));
         $this->assertTrue($user->hasModule('hr'));
@@ -158,8 +169,18 @@ class CompanyUserManagementAuthorizationTest extends TestCase
         ]);
 
         $response->assertRedirect();
-        $response->assertSessionMissing('activation_url');
+        $activationUrl = $response->getSession()->get('activation_url');
+        $this->assertIsString($activationUrl);
         $user = User::where('email', 'tenant-employee@example.com')->firstOrFail();
+        $path = parse_url($activationUrl, PHP_URL_PATH);
+        $this->assertIsString($path);
+        $this->assertTrue(app(UserActivationService::class)->isValid($user, basename($path)));
+        $createdUser = $response->getSession()->get('created_user');
+        $this->assertSame('tenant-employee@example.com', $createdUser['email']);
+        $this->assertSame('Acme acme-admin-create', $createdUser['company']);
+        $this->assertSame('Employé', $createdUser['role']);
+        $this->assertSame(['Hr'], $createdUser['modules']);
+        $this->assertTrue($createdUser['email_sent']);
         $this->assertTrue($user->companies()->where('companies.id', $company->id)->exists());
         $this->assertNull($user->email_verified_at);
         $this->assertTrue($user->first_login_otp_required);
