@@ -37,6 +37,7 @@ class HrCrudController extends Controller
             'has_cmu' => 'nullable|boolean',
             'has_cnps' => 'nullable|boolean',
         ]);
+        $data['salaire_categoriel'] = $data['base_salary'];
         $data['has_cmu'] = $request->boolean('has_cmu');
         $data['has_cnps'] = $request->has('has_cnps') ? $request->boolean('has_cnps') : true;
         EmployeeContract::create(array_merge($data, [
@@ -60,6 +61,7 @@ class HrCrudController extends Controller
             'has_cnps' => 'nullable|boolean',
             'status' => 'in:active,expired,terminated',
         ]);
+        $data['salaire_categoriel'] = $data['base_salary'];
         $data['has_cmu'] = $request->boolean('has_cmu');
         $data['has_cnps'] = $request->has('has_cnps') ? $request->boolean('has_cnps') : true;
         $contract->update($data);

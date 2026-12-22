@@ -49,6 +49,8 @@ class StoreEmployeeRequest extends FormRequest
             'contract.trial_period_end_date' => ['nullable', 'date'],
             'contract.working_hours_per_week' => ['nullable', 'numeric', 'min:0', 'max:168'],
             'contract.base_salary' => ['required_with:contract.contract_type_id', 'numeric', 'min:0'],
+            'contract.salaire_categoriel' => ['nullable', 'numeric', 'min:0'],
+            'contract.sursalaire' => ['nullable', 'numeric', 'min:0'],
         ];
     }
 

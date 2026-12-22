@@ -148,16 +148,10 @@ function ContractModal({mode,item,allEmployees,contractTypes,cnpsEmployeeRate,on
   const [start,setStart]=useState(item?.start_date||new Date().toISOString().slice(0,10));
   const [end,setEnd]=useState(item?.end_date||'');
   const [salary,setSalary]=useState(item?item.base_salary!=null?String(item.base_salary):'0':'0');
-  const [categoriel,setCategoriel]=useState(item?.salaire_categoriel!=null?String(item.salaire_categoriel):'');
+  const [categoriel,setCategoriel]=useState(item?.base_salary!=null?String(item.base_salary):'');
+  const [sursalaire,setSursalaire]=useState(item?.sursalaire!=null?String(item.sursalaire):'0');
   const [hasCmu,setHasCmu]=useState(item?.has_cmu??false);
   const [hasCnps,setHasCnps]=useState(item?.has_cnps??true);
-
-  // Sursalaire = complément versé au-delà du salaire catégoriel (grille conventionnelle).
-  // Affiché en lecture seule et recalculé en direct ; jamais négatif.
-  const baseSalaryNum = parseFloat(salary)||0;
-  const categorielNum = parseFloat(categoriel)||0;
-  const sursalaireIsNegative = categorielNum > baseSalaryNum && categoriel !== '';
-  const sursalaire = Math.max(0, baseSalaryNum - categorielNum);
 
   // Prévisualisation CMU : 500 FCFA x (1 salarié + nombre de personnes à charge).
   // On compte de préférence les enfants réellement enregistrés (table employee_children) ;
@@ -170,7 +164,7 @@ function ContractModal({mode,item,allEmployees,contractTypes,cnpsEmployeeRate,on
 
   const submit=(e:React.FormEvent)=>{e.preventDefault();
     const payload={employee_id:employeeId,contract_type_id:typeId||null,contract_number:number,start_date:start,end_date:end||null,
-      base_salary:salary,salaire_categoriel:categoriel||null,sursalaire:String(sursalaire),has_cmu:hasCmu,has_cnps:hasCnps};
+      base_salary:salary,salaire_categoriel:salary,sursalaire:sursalaire||'0',has_cmu:hasCmu,has_cnps:hasCnps};
     const onSuccess=()=>{notifyPayrollDataUpdated();onClose();};
     if(mode==='create')router.post(route('hr.contracts.store'),payload,{onSuccess});
     else router.put(route('hr.contracts.update',item!.id),{...payload,employee_id:undefined},{onSuccess});};
@@ -193,12 +187,11 @@ function ContractModal({mode,item,allEmployees,contractTypes,cnpsEmployeeRate,on
       ) },
       { title: 'Rémunération et cotisations', description: 'Salaire contractuel et cotisations applicables', content: (
         <div className="space-y-3">
-          <div><label className="block text-sm font-medium text-gray-700 mb-1">Salaire de base (total) *</label><input type="number" min="0" value={salary} onChange={e=>setSalary(e.target.value)} className="w-full rounded-md border-gray-300 text-sm" required/></div>
-          <div><label className="block text-sm font-medium text-gray-700 mb-1">Salaire catégoriel</label><input type="number" min="0" value={categoriel} onChange={e=>setCategoriel(e.target.value)} className="w-full rounded-md border-gray-300 text-sm" placeholder="Selon grille conventionnelle"/></div>
+          <div><label className="block text-sm font-medium text-gray-700 mb-1">Salaire de base (total) *</label><input type="number" min="0" value={salary} onChange={e=>{setSalary(e.target.value);setCategoriel(e.target.value)}} className="w-full rounded-md border-gray-300 text-sm" required/></div>
+          <div><label className="block text-sm font-medium text-gray-700 mb-1">Salaire catégoriel</label><input type="number" min="0" value={categoriel} readOnly className="w-full rounded-md border-gray-200 bg-gray-50 text-sm text-gray-600"/></div>
           <div>
-            <label className="block text-sm font-medium text-gray-700 mb-1">Sursalaire (calculé)</label>
-            <input type="text" readOnly value={formatMoney(sursalaire)} className="w-full rounded-md border-gray-200 bg-gray-50 text-sm text-gray-600"/>
-            {sursalaireIsNegative&&<p className="text-xs text-yellow-600 mt-1">Attention : le catégoriel dépasse le salaire de base; le sursalaire est ramené à 0.</p>}
+            <label className="block text-sm font-medium text-gray-700 mb-1">Sursalaire</label>
+            <input type="number" min="0" step="1" value={sursalaire} onChange={e=>setSursalaire(e.target.value)} className="w-full rounded-md border-gray-300 text-sm" placeholder="Montant complémentaire"/>
           </div>
           <div className="border-t pt-3 space-y-2">
             <label className="flex items-center gap-2 text-sm text-gray-700">

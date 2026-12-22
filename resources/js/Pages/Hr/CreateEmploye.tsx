@@ -62,6 +62,8 @@ export default function CreateEmploye({ departments, positions, contractTypes, a
             trial_period_end_date: '',
             working_hours_per_week: 40,
             base_salary: '',
+            salaire_categoriel: '',
+            sursalaire: '0',
         },
     });
 
@@ -118,7 +120,9 @@ export default function CreateEmploye({ departments, positions, contractTypes, a
                                 <div><InputLabel required>Type de contrat</InputLabel><SelectInput className="w-full" value={data.contract.contract_type_id} onChange={(e) => setData('contract', { ...data.contract, contract_type_id: e.target.value })} options={contractTypes.map(ct => ({ value: ct.id, label: ct.name }))} placeholder="Sélectionner" /><InputError message={errors['contract.contract_type_id']} className="mt-1" /></div>
                                 <div><InputLabel required>Date de début</InputLabel><TextInput type="date" className="w-full" value={data.contract.start_date} onChange={(e) => setData('contract', { ...data.contract, start_date: e.target.value })} /></div>
                                 <div><InputLabel>Date de fin (CDD)</InputLabel><TextInput type="date" className="w-full" value={data.contract.end_date} onChange={(e) => setData('contract', { ...data.contract, end_date: e.target.value })} /></div>
-                                <div><InputLabel required>Salaire de base (FCFA)</InputLabel><TextInput type="number" className="w-full" value={data.contract.base_salary} onChange={(e) => setData('contract', { ...data.contract, base_salary: e.target.value })} min="0" step="1" /><InputError message={errors['contract.base_salary']} className="mt-1" /></div>
+                                <div><InputLabel required>Salaire de base (FCFA)</InputLabel><TextInput type="number" className="w-full" value={data.contract.base_salary} onChange={(e) => setData('contract', { ...data.contract, base_salary: e.target.value, salaire_categoriel: e.target.value })} min="0" step="1" /><InputError message={errors['contract.base_salary']} className="mt-1" /></div>
+                                <div><InputLabel>Salaire catégoriel (FCFA)</InputLabel><TextInput type="number" className="w-full bg-gray-50 dark:bg-gray-800" value={data.contract.salaire_categoriel} readOnly /><InputError message={errors['contract.salaire_categoriel']} className="mt-1" /></div>
+                                <div><InputLabel>Sursalaire (FCFA)</InputLabel><TextInput type="number" className="w-full" value={data.contract.sursalaire} onChange={(e) => setData('contract', { ...data.contract, sursalaire: e.target.value })} min="0" step="1" /><InputError message={errors['contract.sursalaire']} className="mt-1" /></div>
                                 <div><InputLabel>Heures/semaine</InputLabel><TextInput type="number" className="w-full" value={data.contract.working_hours_per_week} onChange={(e) => setData('contract', { ...data.contract, working_hours_per_week: parseInt(e.target.value) || 0 })} min="0" max="168" /></div>
                                 <div><InputLabel>Fin période d'essai</InputLabel><TextInput type="date" className="w-full" value={data.contract.trial_period_end_date} onChange={(e) => setData('contract', { ...data.contract, trial_period_end_date: e.target.value })} /></div>
                             </div>
