@@ -103,6 +103,7 @@ class UserProvisioningService
         $user->companies()->attach($company->id, [
             'role' => $pivotRole,
             'is_active' => true,
+            'permissions' => json_encode($this->companyPermissionsFromModuleSync($moduleSync)),
         ]);
 
         $role = Role::firstOrCreate(['name' => $requestedRole, 'guard_name' => 'web']);
@@ -132,14 +133,21 @@ class UserProvisioningService
         );
 
         DB::transaction(function () use ($user, $company, $data, $requestedRole, $moduleSync): void {
+            $storedPermissions = DB::table('company_user')
+                ->where('company_id', $company->id)
+                ->where('user_id', $user->id)
+                ->value('permissions');
+            $permissions = array_replace(
+                $this->decodePermissions($storedPermissions),
+                $this->companyPermissionsFromModuleSync($moduleSync),
+            );
+
             $user->update(['name' => $data['name']]);
             $user->companies()->updateExistingPivot($company->id, [
                 'role' => $requestedRole,
                 'is_active' => true,
+                'permissions' => json_encode($permissions),
             ]);
-            $role = Role::firstOrCreate(['name' => $requestedRole, 'guard_name' => 'web']);
-            $user->syncRoles([$role]);
-            $user->modules()->sync($moduleSync);
         });
     }
 
@@ -212,6 +220,38 @@ class UserProvisioningService
         }
 
         return $moduleSync;
+    }
+
+    private function companyPermissionsFromModuleSync(array $moduleSync): array
+    {
+        $moduleCodes = SystemModule::query()
+            ->whereIn('id', array_keys($moduleSync))
+            ->pluck('code', 'id');
+        $modules = [];
+
+        foreach ($moduleSync as $moduleId => $permissions) {
+            $code = $moduleCodes->get($moduleId);
+            if ($code !== null) {
+                $modules[$code] = $permissions;
+            }
+        }
+
+        return ['modules' => $modules];
+    }
+
+    private function decodePermissions(mixed $permissions): array
+    {
+        if (is_array($permissions)) {
+            return $permissions;
+        }
+
+        if (! is_string($permissions) || $permissions === '') {
+            return [];
+        }
+
+        $decoded = json_decode($permissions, true);
+
+        return is_array($decoded) ? $decoded : [];
     }
 
     private function isCompanyAdminFor(User $user, Company $company): bool

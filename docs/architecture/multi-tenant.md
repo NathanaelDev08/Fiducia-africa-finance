@@ -4,6 +4,7 @@
 
 - `companies` reste l’unité de cloisonnement des données comptables.
 - `company_user` demeure la source de vérité des adhésions entreprise existantes. Il est étendu avec `permissions`; aucune seconde table d’adhésions entreprise n’est créée.
+- Un compte `users` conserve un seul e-mail et un seul mot de passe, et peut être associé à plusieurs sociétés via `company_user`. Le rôle et les permissions de modules sont lus depuis l’adhésion de la société active, pas depuis une société voisine.
 - `cabinets`, `cabinet_memberships` et `cabinet_company_access` apportent les relations cabinet, les mandats explicites et les droits associés.
 - `companies.management_mode` accepte `CABINET_MANAGED`, `SELF_MANAGED` et `HYBRID`. Une société existante est ajoutée comme `SELF_MANAGED` et sans cabinet afin de ne pas créer de mandat implicite.
 - `users.type` vaut `COMPANY` par défaut. Les comptes cabinet sont explicitement promus en `CABINET`. Le super-admin a un accès complet aux sociétés actives et non bloquées, y compris sans adhésion directe.
@@ -32,7 +33,7 @@ Les adhésions et mandats portent des permissions JSON. La forme canonique est :
 }
 ```
 
-Le niveau `access_level` (`read`, `accounting`, `full`, ou `explicit`) est descriptif; les booléens JSON sont la décision effective. `company.manage_company` autorise la modification des informations et l’archivage/restauration; `company.manage_members` autorise la gestion des comptes entreprise. Le middleware `module` vérifie les quatre actions pour un mandat cabinet ou une adhésion entreprise ayant des permissions explicites. Si une ancienne adhésion entreprise n’a pas de permissions, les autorisations de modules déjà présentes dans Fiducia sont conservées. Un ancien mandat `full` sans les nouvelles clés est interprété comme accordant ces deux permissions, afin de préserver son comportement.
+Le niveau `access_level` (`read`, `accounting`, `full`, ou `explicit`) est descriptif; les booléens JSON sont la décision effective. `company.manage_company` autorise la modification des informations et l’archivage/restauration; `company.manage_members` autorise la gestion des comptes entreprise. Le middleware `module` vérifie les quatre actions à partir du mandat ou de l’adhésion de la société active. La migration de permissions copie les droits globaux existants dans chaque adhésion afin de préserver les accès actuels; toute modification ultérieure ne change que la société active. L’interface d’administration peut associer un e-mail déjà enregistré : aucun deuxième compte ni mot de passe n’est créé, et l’utilisateur conserve ses identifiants. Un ancien mandat `full` sans les nouvelles clés est interprété comme accordant ces deux permissions, afin de préserver son comportement.
 
 `CABINET_MANAGED` exige une relation `cabinet_company_access` active et des permissions. `HYBRID` exige une relation et des permissions explicites. Pour `SELF_MANAGED`, une relation n’est utilisable que si `mandate=true`, valeur définie par une action explicite de rattachement; une simple présence de `cabinet_id` ne suffit pas. Le compte cabinet doit aussi avoir une adhésion active à ce cabinet. Les permissions actives du membre sont intersectées avec celles du mandat lorsqu’elles sont fournies.
 
@@ -55,8 +56,8 @@ La base de données n’active pas de RLS PostgreSQL dans cette évolution: la g
 |---|---|
 | `GET /me/companies` | Retourne uniquement les sociétés autorisées. |
 | `POST /companies` | Super-admin ou membre `owner`/`admin` d’un cabinet; crée la société et son contexte comptable par défaut. Le mode, et les permissions hybrides, sont validés côté serveur. |
-| `POST /companies/{companyId}/members` | Admin de la société, mandat cabinet avec `company.manage_members`, ou super-admin; ajoute un utilisateur `COMPANY`. |
-| `DELETE /companies/{companyId}/members/{userId}` | Révoque l’adhésion sans supprimer l’historique; effet immédiat. |
+| `POST /companies/{companyId}/members` | Société active obligatoire; admin de la société, mandat cabinet avec `company.manage_members`, ou super-admin; associe un utilisateur `COMPANY` existant en conservant son mot de passe. |
+| `DELETE /companies/{companyId}/members/{userId}` | Société active obligatoire; révoque l’adhésion sans supprimer l’historique; effet immédiat. |
 | `POST /cabinet/companies/{companyId}/link` | Admin/owner du cabinet ou super-admin; lie explicitement la société et enregistre permissions et mandat. |
 | `DELETE /cabinet/companies/{companyId}/link` | Révoque le mandat; l’affiliation et les données de la société ne sont pas supprimées. |
 | `POST /auth/switch-company` | Accepte `company_id` uniquement après résolution serveur; retourne `403` si non autorisé. |
@@ -93,7 +94,7 @@ Procédure de déploiement : sauvegarder la base; déployer le code et appliquer
 - sociétés clientes invisibles si leur mandat est révoqué ou appartient à un autre cabinet;
 - société archivée exclue des contextes comptables et restaurable sans perte des données;
 - gestion des utilisateurs limitée par `company.manage_members`;
-- utilisateur multi-sociétés limité à ses adhésions actives;
+- utilisateur multi-sociétés limité à ses adhésions actives; son rôle et ses modules peuvent différer par société, avec le même compte et mot de passe;
 - adhésion ou mandat révoqué bloqué dès la requête suivante;
 - permissions module d’un mandat vérifiées pour les actions métier;
 - rapports, exports et recherches traversent les routes nécessitant un contexte société.

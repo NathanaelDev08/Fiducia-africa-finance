@@ -393,8 +393,10 @@ Route::middleware(['auth', 'verified', 'tenant.audit'])->group(function () {
     Route::get('/me/companies', [TenantManagementController::class, 'companies'])->name('tenant.companies');
     Route::post('/companies', [TenantManagementController::class, 'createCompany'])->name('tenant.companies.create');
     Route::post('/companies/{company}/members', [TenantManagementController::class, 'addCompanyMember'])
+        ->middleware('company.required')
         ->name('tenant.companies.members.add');
     Route::delete('/companies/{company}/members/{member}', [TenantManagementController::class, 'removeCompanyMember'])
+        ->middleware('company.required')
         ->name('tenant.companies.members.remove');
     Route::post('/cabinet/companies/{company}/link', [TenantManagementController::class, 'linkCabinet'])
         ->name('tenant.cabinet.link');

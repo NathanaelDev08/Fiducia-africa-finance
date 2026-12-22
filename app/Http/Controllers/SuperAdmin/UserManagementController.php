@@ -115,9 +115,9 @@ class UserManagementController extends Controller
         $this->authorizeCompanyAdmin($request->user(), $company);
         $this->assertCompanyMember($user, $company);
         abort_if(
-            $user->companies()->where('companies.id', '!=', $company->id)->exists(),
-            409,
-            'Les permissions de ce compte sont partagées avec une autre entreprise et ne peuvent pas être modifiées ici.',
+            $user->isSuperAdmin() && ! $request->user()->isSuperAdmin(),
+            403,
+            'Un administrateur de société ne peut pas modifier un compte super-administrateur.',
         );
 
         $validated = $request->validate([

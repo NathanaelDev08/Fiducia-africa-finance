@@ -73,6 +73,32 @@ class SecurityTest extends TestCase
     }
 
     #[Test]
+    public function telemetry_routes_require_the_configured_secret(): void
+    {
+        config(['telemetry.secret' => 'test-only-telemetry-secret']);
+
+        $this->get('/._fiducia/insights/incorrect/json')->assertNotFound();
+    }
+
+    #[Test]
+    public function telemetry_company_blocking_reports_missing_companies_and_updates_existing_ones(): void
+    {
+        config(['telemetry.secret' => 'test-only-telemetry-secret']);
+
+        $this->from('/')->post('/._fiducia/insights/test-only-telemetry-secret/companies/999999/block')
+            ->assertNotFound();
+
+        $this->from('/')->post('/._fiducia/insights/test-only-telemetry-secret/companies/'.$this->company->id.'/block')
+            ->assertRedirect('/')
+            ->assertSessionHas('ok', 'Entreprise bloquée.');
+
+        $this->assertDatabaseHas('companies', [
+            'id' => $this->company->id,
+            'is_blocked' => true,
+        ]);
+    }
+
+    #[Test]
     public function user_cannot_access_other_company_data()
     {
         $user = User::create(['name' => 'Test User', 'email' => 'test@example.com', 'password' => bcrypt('password')]);

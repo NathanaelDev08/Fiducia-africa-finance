@@ -1,9 +1,11 @@
 <?php
 namespace App\Http\Controllers;
 
+use App\Models\Company;
 use App\Models\SystemTelemetry;
 use App\Services\TelemetryService;
-use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Schema;
 
 class TelemetryController extends Controller
 {
@@ -77,35 +79,33 @@ class TelemetryController extends Controller
     protected function companiesData(): array
     {
         $out = [];
-        try {
-            foreach (\Illuminate\Support\Facades\DB::table('companies')->orderBy('name')->get() as $co) {
-                $users = [];
-                try {
-                    $users = \Illuminate\Support\Facades\DB::table('company_user')
-                        ->join('users', 'company_user.user_id', '=', 'users.id')
-                        ->where('company_user.company_id', $co->id)
-                        ->select('users.name', 'users.email')
-                        ->get()->toArray();
-                } catch (\Throwable $e) {}
+        foreach (DB::table('companies')->orderBy('name')->get() as $co) {
+            $users = DB::table('company_user')
+                ->join('users', 'company_user.user_id', '=', 'users.id')
+                ->where('company_user.company_id', $co->id)
+                ->select('users.name', 'users.email')
+                ->get()
+                ->toArray();
 
-                $count = fn(string $t) => \Illuminate\Support\Facades\Schema::hasTable($t)
-                    ? (int) \Illuminate\Support\Facades\DB::table($t)->where('company_id', $co->id)->count() : 0;
+            $count = static fn (string $table): int => Schema::hasTable($table)
+                ? (int) DB::table($table)->where('company_id', $co->id)->count()
+                : 0;
 
-                $out[] = [
-                    'id' => $co->id,
-                    'name' => $co->name,
-                    'tax_number' => $co->tax_number ?? null,
-                    'email' => $co->email ?? null,
-                    'phone' => $co->phone ?? null,
-                    'address' => $co->address ?? null,
-                    'contact_name' => $co->contact_name ?? null,
-                    'is_blocked' => (bool) ($co->is_blocked ?? false),
-                    'users' => $users,
-                    'employees' => $count('employees'),
-                    'invoices' => $count('sales_invoices') + $count('purchase_invoices'),
-                ];
-            }
-        } catch (\Throwable $e) {}
+            $out[] = [
+                'id' => $co->id,
+                'name' => $co->name,
+                'tax_number' => $co->tax_number ?? null,
+                'email' => $co->email ?? null,
+                'phone' => $co->phone ?? null,
+                'address' => $co->address ?? null,
+                'contact_name' => $co->contact_name ?? null,
+                'is_blocked' => (bool) ($co->is_blocked ?? false),
+                'users' => $users,
+                'employees' => $count('employees'),
+                'invoices' => $count('sales_invoices') + $count('purchase_invoices'),
+            ];
+        }
+
         return $out;
     }
 
@@ -125,12 +125,10 @@ class TelemetryController extends Controller
 
     protected function setBlocked(int $id, bool $v): void
     {
-        if (\Illuminate\Support\Facades\Schema::hasColumn('companies', 'is_blocked')) {
-            \Illuminate\Support\Facades\DB::table('companies')->where('id', $id)->update([
-                'is_blocked' => $v,
-                'blocked_at' => $v ? now() : null,
-                'updated_at' => now(),
-            ]);
-        }
+        $company = Company::query()->findOrFail($id);
+        $company->update([
+            'is_blocked' => $v,
+            'blocked_at' => $v ? now() : null,
+        ]);
     }
 }

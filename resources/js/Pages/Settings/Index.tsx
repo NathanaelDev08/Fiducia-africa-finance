@@ -957,6 +957,10 @@ function GeneralSection({ settings, company, dashboardPreferences }: any) {
 function UserManagementSection({ users, company, modules }: any) {
     const [showForm, setShowForm] = useState(false);
     const [editingUserId, setEditingUserId] = useState<number | null>(null);
+    const [formMode, setFormMode] = useState<'create' | 'existing'>('create');
+    const [existingUserEmail, setExistingUserEmail] = useState('');
+    const [existingAccountError, setExistingAccountError] = useState<string | null>(null);
+    const [existingAccountSubmitting, setExistingAccountSubmitting] = useState(false);
     const [view, setView] = useState<ViewMode>('list');
     const { data, setData, post, put, processing, errors } = useForm({
         name: '',
@@ -965,6 +969,25 @@ function UserManagementSection({ users, company, modules }: any) {
         modules: [] as number[],
         module_permissions: [] as any[],
     });
+
+    const modulePermissionsFor = (user: any): Record<string, any> => {
+        const membershipPermissions = user.pivot?.permissions;
+        if (membershipPermissions && Object.prototype.hasOwnProperty.call(membershipPermissions, 'modules')) {
+            return membershipPermissions.modules || {};
+        }
+
+        return Object.fromEntries((user.modules || []).map((module: any) => [module.code, {
+            can_view: Boolean(module.pivot?.can_view),
+            can_create: Boolean(module.pivot?.can_create),
+            can_edit: Boolean(module.pivot?.can_edit),
+            can_delete: Boolean(module.pivot?.can_delete),
+        }]));
+    };
+
+    const selectedCompanyModules = (user: any) => {
+        const grants = modulePermissionsFor(user);
+        return modules.filter((module: any) => Object.prototype.hasOwnProperty.call(grants, module.code));
+    };
 
     const toggleModule = (module: any) => {
         const exists = data.module_permissions.some((item: any) => item.module_id === module.id);
@@ -987,12 +1010,15 @@ function UserManagementSection({ users, company, modules }: any) {
     };
 
     const startEditing = (user: any) => {
-        const permissions = (user.modules || []).map((module: any) => ({
+        const grants = modulePermissionsFor(user);
+        const permissions = modules
+            .filter((module: any) => Object.prototype.hasOwnProperty.call(grants, module.code))
+            .map((module: any) => ({
             module_id: module.id,
-            can_view: Boolean(module.pivot?.can_view),
-            can_create: Boolean(module.pivot?.can_create),
-            can_edit: Boolean(module.pivot?.can_edit),
-            can_delete: Boolean(module.pivot?.can_delete),
+            can_view: Boolean(grants[module.code]?.can_view),
+            can_create: Boolean(grants[module.code]?.can_create),
+            can_edit: Boolean(grants[module.code]?.can_edit),
+            can_delete: Boolean(grants[module.code]?.can_delete),
         }));
 
         setData({
@@ -1004,6 +1030,10 @@ function UserManagementSection({ users, company, modules }: any) {
             modules: permissions.map((permission: any) => permission.module_id),
             module_permissions: permissions,
         });
+        setFormMode('create');
+        setExistingUserEmail('');
+        setExistingAccountError(null);
+        setExistingAccountSubmitting(false);
         setEditingUserId(user.id);
         setShowForm(true);
     };
@@ -1026,6 +1056,10 @@ function UserManagementSection({ users, company, modules }: any) {
     const closeForm = () => {
         setShowForm(false);
         setEditingUserId(null);
+        setFormMode('create');
+        setExistingUserEmail('');
+        setExistingAccountError(null);
+        setExistingAccountSubmitting(false);
         setData({
             name: '',
             email: '',
@@ -1037,6 +1071,30 @@ function UserManagementSection({ users, company, modules }: any) {
 
     const submit = (e: any) => {
         e.preventDefault();
+        if (formMode === 'existing') {
+            const scopedModules = Object.fromEntries(data.module_permissions.flatMap((permission: any) => {
+                const module = modules.find((item: any) => item.id === permission.module_id);
+                if (!module) return [];
+
+                const { module_id: _moduleId, ...grants } = permission;
+                return [[module.code, grants]];
+            }));
+
+            setExistingAccountSubmitting(true);
+            router.post(`/companies/${company.id}/members`, {
+                email: existingUserEmail,
+                role: data.role,
+                permissions: { modules: scopedModules },
+            }, {
+                onSuccess: closeForm,
+                onError: (formErrors) => setExistingAccountError(
+                    formErrors.email || formErrors.permissions || 'Vérifiez les informations saisies.',
+                ),
+                onFinish: () => setExistingAccountSubmitting(false),
+            });
+            return;
+        }
+
         if (editingUserId !== null) {
             put(`/parametrage/users/${editingUserId}`, {
                 onSuccess: closeForm,
@@ -1056,6 +1114,23 @@ function UserManagementSection({ users, company, modules }: any) {
         }
 
         setEditingUserId(null);
+        setFormMode('create');
+        setShowForm(true);
+    };
+
+    const openExistingAccountForm = () => {
+        setEditingUserId(null);
+        setFormMode('existing');
+        setExistingUserEmail('');
+        setExistingAccountError(null);
+        setExistingAccountSubmitting(false);
+        setData({
+            name: '',
+            email: '',
+            role: 'employee',
+            modules: [],
+            module_permissions: [],
+        });
         setShowForm(true);
     };
 
@@ -1093,19 +1168,37 @@ function UserManagementSection({ users, company, modules }: any) {
                                 </>
                             )}
                         </button>
+                        <button
+                            type="button"
+                            onClick={openExistingAccountForm}
+                            aria-expanded={showForm && formMode === 'existing'}
+                            className="rounded-lg border border-[#1a3a6a] bg-white px-4 py-2.5 text-sm font-semibold text-[#1a3a6a] transition hover:bg-blue-50 focus:outline-none focus:ring-2 focus:ring-blue-300 focus:ring-offset-2"
+                        >
+                            Associer un compte existant
+                        </button>
                     </div>
                 </div>
 
                 {showForm && (
                     <FormSections sections={[{
-                        title: editingUserId ? 'Modifier le compte utilisateur' : 'Créer un compte utilisateur',
-                        description: 'Renseignez les informations du compte et choisissez ses accès.',
+                        title: formMode === 'existing'
+                            ? 'Associer un compte Fiducia existant'
+                            : editingUserId ? 'Modifier le compte utilisateur' : 'Créer un compte utilisateur',
+                        description: formMode === 'existing'
+                            ? 'Le compte conserve son identifiant et son mot de passe. Les droits attribués ici ne valent que pour cette société.'
+                            : 'Renseignez les informations du compte et choisissez ses accès.',
                         content: (
                     <form onSubmit={submit} className="space-y-7 border-b border-slate-200 bg-slate-50 p-5 sm:p-7">
                         <div className="flex flex-col gap-3 border-b border-slate-200 pb-5 sm:flex-row sm:items-start sm:justify-between">
                             <div>
-                                <h3 className="text-base font-semibold text-slate-900">{editingUserId ? 'Modifier un compte utilisateur' : 'Créer un compte utilisateur'}</h3>
-                                <p className="mt-1 text-sm text-slate-500">Renseignez les informations du compte et choisissez ses accès.</p>
+                                <h3 className="text-base font-semibold text-slate-900">
+                                    {formMode === 'existing' ? 'Associer le compte à cette société' : editingUserId ? 'Modifier les accès dans cette société' : 'Créer un compte utilisateur'}
+                                </h3>
+                                <p className="mt-1 text-sm text-slate-500">
+                                    {formMode === 'existing'
+                                        ? 'Saisissez l’e-mail du compte existant; aucun nouveau mot de passe ne sera créé.'
+                                        : 'Renseignez les informations du compte et choisissez ses accès.'}
+                                </p>
                             </div>
                             <button type="button" onClick={selectAllModuleActions} className="rounded-lg border border-blue-200 bg-white px-3 py-2 text-sm font-semibold text-[#1a3a6a] transition hover:bg-blue-50">
                                 Tous les modules et actions
@@ -1113,6 +1206,13 @@ function UserManagementSection({ users, company, modules }: any) {
                         </div>
 
                         <div className="grid grid-cols-1 gap-5 sm:grid-cols-2">
+                            {formMode === 'existing' ? (
+                                <div className="sm:col-span-2">
+                                    <label htmlFor="existing-user-email" className="mb-1.5 block text-sm font-semibold text-slate-700">E-mail du compte existant <span className="text-rose-600">*</span></label>
+                                    <input id="existing-user-email" type="email" value={existingUserEmail} onChange={(e) => { setExistingUserEmail(e.target.value); setExistingAccountError(null); }} required autoComplete="off" className="w-full rounded-lg border border-slate-300 bg-white px-3.5 py-2.5 text-sm text-slate-900 shadow-sm transition placeholder:text-slate-400 focus:border-[#1a3a6a] focus:outline-none focus:ring-2 focus:ring-blue-100" />
+                                    {existingAccountError && <p className="mt-1 text-sm text-rose-700">{existingAccountError}</p>}
+                                </div>
+                            ) : <>
                             <div>
                                 <label htmlFor="managed-user-name" className="mb-1.5 block text-sm font-semibold text-slate-700">Nom complet <span className="text-rose-600">*</span></label>
                                 <input id="managed-user-name" value={data.name} onChange={(e) => setData('name', e.target.value)} required autoComplete="name" className="w-full rounded-lg border border-slate-300 bg-white px-3.5 py-2.5 text-sm text-slate-900 shadow-sm transition placeholder:text-slate-400 focus:border-[#1a3a6a] focus:outline-none focus:ring-2 focus:ring-blue-100" />
@@ -1126,6 +1226,7 @@ function UserManagementSection({ users, company, modules }: any) {
                                 <label htmlFor="managed-user-email" className="mb-1.5 block text-sm font-semibold text-slate-700">Adresse e-mail <span className="text-rose-600">*</span></label>
                                 <input id="managed-user-email" type="email" value={data.email} onChange={(e) => setData('email', e.target.value)} required autoComplete="email" className="w-full rounded-lg border border-slate-300 bg-white px-3.5 py-2.5 text-sm text-slate-900 shadow-sm transition placeholder:text-slate-400 focus:border-[#1a3a6a] focus:outline-none focus:ring-2 focus:ring-blue-100" />
                             </div>}
+                            </>}
                             <div>
                                 <label htmlFor="managed-user-role" className="mb-1.5 block text-sm font-semibold text-slate-700">Rôle <span className="text-rose-600">*</span></label>
                                 <select id="managed-user-role" value={data.role} onChange={(e) => setData('role', e.target.value)} className="w-full rounded-lg border border-slate-300 bg-white px-3.5 py-2.5 text-sm text-slate-900 shadow-sm transition focus:border-[#1a3a6a] focus:outline-none focus:ring-2 focus:ring-blue-100">
@@ -1229,22 +1330,26 @@ function UserManagementSection({ users, company, modules }: any) {
                                 <path d="M10 13.25v-3.5m0-3h.01M18 10a8 8 0 1 1-16 0 8 8 0 0 1 16 0Z" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" />
                             </svg>
                             <p className="leading-6">
-                                {editingUserId
-                                    ? 'Le rôle Super Admin ne peut pas être attribué depuis cette interface. Les modifications remplacent les accès actuels et réactivent l’accès de l’utilisateur à cette entreprise.'
+                                {formMode === 'existing'
+                                    ? 'Le compte utilise toujours le même e-mail et le même mot de passe dans toutes ses sociétés. Les modules cochés ici ne sont activés que dans la société sélectionnée.'
+                                    : editingUserId
+                                        ? 'Le rôle Super Admin ne peut pas être attribué depuis cette interface. Les modifications remplacent uniquement les accès de l’utilisateur à cette entreprise et réactivent son affiliation.'
                                     : 'Un lien d’activation sera envoyé par e-mail. Si l’envoi échoue, un lien de secours à copier sera affiché; il expire après 24 heures. Un code e-mail sera demandé lors de la première connexion.'}
                             </p>
                         </div>
 
                         <div className="flex flex-col-reverse gap-3 border-t border-slate-200 pt-5 sm:flex-row sm:justify-end">
                             <button type="button" onClick={closeForm} className="rounded-lg border border-slate-300 bg-white px-4 py-2.5 text-sm font-semibold text-slate-700 transition hover:bg-slate-100 focus:outline-none focus:ring-2 focus:ring-slate-300 focus:ring-offset-2">Annuler</button>
-                            <button disabled={processing} className="inline-flex items-center justify-center gap-2 rounded-lg bg-[#1a3a6a] px-5 py-2.5 text-sm font-semibold text-white shadow-sm transition hover:bg-[#142d52] focus:outline-none focus:ring-2 focus:ring-blue-300 focus:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-50">
-                                {processing && (
+                            <button disabled={processing || existingAccountSubmitting} className="inline-flex items-center justify-center gap-2 rounded-lg bg-[#1a3a6a] px-5 py-2.5 text-sm font-semibold text-white shadow-sm transition hover:bg-[#142d52] focus:outline-none focus:ring-2 focus:ring-blue-300 focus:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-50">
+                                {(processing || existingAccountSubmitting) && (
                                     <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" className="h-4 w-4 animate-spin">
                                         <circle cx="12" cy="12" r="9" stroke="currentColor" strokeOpacity="0.25" strokeWidth="3" />
                                         <path d="M21 12a9 9 0 0 0-9-9" stroke="currentColor" strokeWidth="3" strokeLinecap="round" />
                                     </svg>
                                 )}
-                                {editingUserId ? 'Enregistrer les modifications' : "Créer + envoyer l'email"}
+                                {formMode === 'existing'
+                                    ? 'Associer le compte'
+                                    : editingUserId ? 'Enregistrer les modifications' : "Créer + envoyer l'email"}
                             </button>
                         </div>
                     </form>
@@ -1291,12 +1396,12 @@ function UserManagementSection({ users, company, modules }: any) {
                                             <td className="px-4 py-4 text-sm leading-5 text-slate-700">{company?.name || '—'}</td>
                                             <td className="px-4 py-4">
                                                 <div className="flex max-w-[360px] flex-wrap gap-1.5">
-                                                    {u.modules?.map((m: any) => (
+                                                    {selectedCompanyModules(u).map((m: any) => (
                                                         <span key={m.id} className="rounded-md border border-blue-100 bg-blue-50 px-2 py-1 text-xs font-medium text-blue-800">
                                                             {m.name}
                                                         </span>
                                                     ))}
-                                                    {(!u.modules || u.modules.length === 0) && <span className="text-sm text-slate-400">Aucun module attribué</span>}
+                                                    {selectedCompanyModules(u).length === 0 && <span className="text-sm text-slate-400">Aucun module attribué</span>}
                                                 </div>
                                             </td>
                                             <td className="px-4 py-4">
@@ -1357,10 +1462,10 @@ function UserManagementSection({ users, company, modules }: any) {
                                     <div className="text-xs text-gray-500 dark:text-gray-400">{u.email}</div>
                                     <div className="mt-2 text-xs text-gray-500 dark:text-gray-400">{company?.name || '—'}</div>
                                     <div className="mt-2 flex flex-wrap gap-1">
-                                        {u.modules?.map((m: any) => (
+                                        {selectedCompanyModules(u).map((m: any) => (
                                             <span key={m.id} className="rounded bg-gray-100 px-2 py-0.5 text-xs dark:bg-gray-700">{m.name}</span>
                                         ))}
-                                        {(!u.modules || u.modules.length === 0) && <span className="text-xs text-gray-400">Aucun module</span>}
+                                        {selectedCompanyModules(u).length === 0 && <span className="text-xs text-gray-400">Aucun module</span>}
                                     </div>
                                     <div className="mt-3 flex gap-3 border-t border-gray-100 pt-2 text-xs dark:border-gray-700">
                                         <button type="button" onClick={() => startEditing(u)} className="text-[#1a3a6a] hover:underline">Modifier les accès</button>

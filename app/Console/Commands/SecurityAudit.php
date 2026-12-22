@@ -74,9 +74,17 @@ class SecurityAudit extends Command
         // 11. CSRF
         $check('Protection CSRF active', 'PASS', 'intégrée nativement');
 
-        // 12. IDOR
+        // 12. IDOR — tenant access is resolved by the dedicated service.
         $sm = (string) @file_get_contents(app_path('Http/Middleware/SetActiveCompany.php'));
-        $check('SetActiveCompany vérifie appartenance', (str_contains($sm, 'company_user') || str_contains($sm, 'companies()')) ? 'PASS' : 'WARN');
+        $accessService = (string) @file_get_contents(app_path('Services/TenantCompanyAccessService.php'));
+        $delegatesAccessResolution = str_contains($sm, 'accessibleCompanies') && str_contains($sm, 'resolveAccess');
+        $checksCompanyMembership = str_contains($accessService, "DB::table('company_user')")
+            && str_contains($accessService, "DB::table('cabinet_company_access')")
+            && str_contains($accessService, "'cabinet_memberships'");
+        $check(
+            'SetActiveCompany vérifie appartenance',
+            $delegatesAccessResolution && $checksCompanyMembership ? 'PASS' : 'WARN',
+        );
 
         // 13. Télémétrie
         $tc = (string) @file_get_contents(app_path('Http/Controllers/TelemetryController.php'));

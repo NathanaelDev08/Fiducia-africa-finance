@@ -10,6 +10,7 @@ use App\Models\SystemModule;
 use App\Models\User;
 use App\Services\UserActivationService;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Mail;
 use Spatie\Permission\Models\Role;
 use Tests\TestCase;
@@ -309,6 +310,16 @@ class CompanyUserManagementAuthorizationTest extends TestCase
         $this->assertTrue((bool) $pivot->can_create);
         $this->assertFalse((bool) $pivot->can_edit);
         $this->assertFalse((bool) $pivot->can_delete);
+        $membership = json_decode(
+            DB::table('company_user')->where('company_id', $company->id)->where('user_id', $user->id)->value('permissions'),
+            true,
+        );
+        $this->assertSame([
+            'can_view' => true,
+            'can_create' => true,
+            'can_edit' => false,
+            'can_delete' => false,
+        ], $membership['modules']['settings']);
     }
 
     public function test_company_admin_can_create_users_for_the_active_company(): void
@@ -495,7 +506,7 @@ class CompanyUserManagementAuthorizationTest extends TestCase
 
         $member = User::factory()->create(['email' => 'existing-member@example.com']);
         $member->companies()->attach($company->id, ['role' => 'employee', 'is_active' => false]);
-        $member->assignRole('super-admin');
+        $member->assignRole('employee');
 
         $hr = $this->makeModule('hr');
         $accounting = $this->makeModule('accounting');
@@ -527,7 +538,7 @@ class CompanyUserManagementAuthorizationTest extends TestCase
 
         $member->refresh();
         $this->assertSame('KOKO ANGE INONCENT', $member->name);
-        $this->assertTrue($member->hasRole('manager'));
+        $this->assertSame('employee', $member->getRoleNames()->first());
         $this->assertFalse($member->hasRole('super-admin'));
         $this->assertDatabaseHas('company_user', [
             'company_id' => $company->id,
@@ -536,13 +547,20 @@ class CompanyUserManagementAuthorizationTest extends TestCase
             'is_active' => true,
         ]);
 
+        $membershipPermissions = json_decode(
+            DB::table('company_user')
+                ->where('company_id', $company->id)
+                ->where('user_id', $member->id)
+                ->value('permissions'),
+            true,
+        );
         foreach ([$hr, $accounting] as $module) {
-            $pivot = $member->modules()->where('system_modules.id', $module->id)->first()?->pivot;
-            $this->assertNotNull($pivot);
-            $this->assertTrue((bool) $pivot->can_view);
-            $this->assertTrue((bool) $pivot->can_create);
-            $this->assertTrue((bool) $pivot->can_edit);
-            $this->assertTrue((bool) $pivot->can_delete);
+            $this->assertSame([
+                'can_view' => true,
+                'can_create' => true,
+                'can_edit' => true,
+                'can_delete' => true,
+            ], $membershipPermissions['modules'][$module->code]);
         }
     }
 
@@ -572,7 +590,7 @@ class CompanyUserManagementAuthorizationTest extends TestCase
         $this->assertTrue($member->fresh()->hasRole('super-admin'));
     }
 
-    public function test_company_admin_cannot_edit_a_shared_account_or_assign_super_admin(): void
+    public function test_company_admin_can_edit_only_this_company_access_for_a_shared_account(): void
     {
         $company = $this->makeCompany('acme-edit-shared');
         $otherCompany = $this->makeCompany('acme-edit-shared-other');
@@ -580,9 +598,13 @@ class CompanyUserManagementAuthorizationTest extends TestCase
         $companyAdmin->companies()->attach($company->id, ['role' => 'admin', 'is_active' => true]);
         $companyAdmin->assignRole('admin-company');
         $member = User::factory()->create(['email' => 'shared-member@example.com']);
-        $member->companies()->attach([
-            $company->id => ['role' => 'employee', 'is_active' => true],
-            $otherCompany->id => ['role' => 'employee', 'is_active' => true],
+        $member->companies()->attach($company->id, ['role' => 'employee', 'is_active' => true]);
+        $member->companies()->attach($otherCompany->id, [
+            'role' => 'employee',
+            'is_active' => true,
+            'permissions' => json_encode(['modules' => [
+                'hr' => ['can_view' => false, 'can_create' => false],
+            ]]),
         ]);
         $member->assignRole('employee');
         $module = $this->makeModule('hr');
@@ -593,7 +615,8 @@ class CompanyUserManagementAuthorizationTest extends TestCase
                 'role' => 'manager',
                 'modules' => [$module->id],
             ])
-            ->assertStatus(409);
+            ->assertRedirect()
+            ->assertSessionHasNoErrors();
 
         $singleCompanyMember = User::factory()->create(['email' => 'single-company-member@example.com']);
         $singleCompanyMember->companies()->attach($company->id, ['role' => 'employee', 'is_active' => true]);
@@ -609,5 +632,82 @@ class CompanyUserManagementAuthorizationTest extends TestCase
 
         $this->assertSame('employee', $member->fresh()->getRoleNames()->first());
         $this->assertSame('employee', $singleCompanyMember->fresh()->getRoleNames()->first());
+        $this->assertDatabaseHas('company_user', [
+            'company_id' => $company->id,
+            'user_id' => $member->id,
+            'role' => 'manager',
+        ]);
+        $this->assertDatabaseHas('company_user', [
+            'company_id' => $otherCompany->id,
+            'user_id' => $member->id,
+            'role' => 'employee',
+        ]);
+        $otherCompanyPermissions = json_decode(
+            DB::table('company_user')
+                ->where('company_id', $otherCompany->id)
+                ->where('user_id', $member->id)
+                ->value('permissions'),
+            true,
+        );
+        $this->assertFalse($otherCompanyPermissions['modules']['hr']['can_view']);
+    }
+
+    public function test_company_admin_can_associate_an_existing_account_without_changing_its_password(): void
+    {
+        $companyA = $this->makeCompany('shared-account-a');
+        $companyB = $this->makeCompany('shared-account-b');
+        $admin = User::factory()->create(['email' => 'shared-account-admin@example.com']);
+        $admin->companies()->attach($companyA->id, ['role' => 'admin', 'is_active' => true]);
+        $admin->assignRole('admin-company');
+        $member = User::factory()->create([
+            'email' => 'existing-account@example.com',
+            'password' => 'ExistingPassword123',
+        ]);
+        $member->companies()->attach($companyB->id, [
+            'role' => 'employee',
+            'is_active' => true,
+            'permissions' => json_encode(['modules' => [
+                'accounting' => ['can_view' => false, 'can_create' => false],
+            ]]),
+        ]);
+        $module = $this->makeModule('accounting');
+        $passwordHash = $member->password;
+
+        $this->actingAs($admin)
+            ->post("/companies/{$companyA->id}/members", [
+                'email' => 'EXISTING-ACCOUNT@example.com',
+                'role' => 'employee',
+                'permissions' => ['modules' => [
+                    'accounting' => ['can_view' => true, 'can_create' => false],
+                ]],
+            ])
+            ->assertRedirect()
+            ->assertSessionHasNoErrors();
+
+        $this->assertSame($passwordHash, $member->fresh()->password);
+        $this->assertSame(1, User::query()->where('email', 'existing-account@example.com')->count());
+        $this->assertDatabaseHas('company_user', [
+            'company_id' => $companyA->id,
+            'user_id' => $member->id,
+            'role' => 'employee',
+            'is_active' => true,
+        ]);
+
+        $companyAPermissions = json_decode(
+            DB::table('company_user')
+                ->where('company_id', $companyA->id)
+                ->where('user_id', $member->id)
+                ->value('permissions'),
+            true,
+        );
+        $companyBPermissions = json_decode(
+            DB::table('company_user')
+                ->where('company_id', $companyB->id)
+                ->where('user_id', $member->id)
+                ->value('permissions'),
+            true,
+        );
+        $this->assertTrue($companyAPermissions['modules'][$module->code]['can_view']);
+        $this->assertFalse($companyBPermissions['modules'][$module->code]['can_view']);
     }
 }

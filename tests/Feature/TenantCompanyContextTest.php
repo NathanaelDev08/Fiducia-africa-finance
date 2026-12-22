@@ -9,6 +9,7 @@ use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Route;
+use Spatie\Permission\Models\Permission;
 use Spatie\Permission\Models\Role;
 use Tests\TestCase;
 
@@ -37,6 +38,15 @@ class TenantCompanyContextTest extends TestCase
             ->get('/_test/cabinet-accounting', fn () => response()->json(['ok' => true]));
         Route::middleware(['web', 'auth', 'company.required', 'module:accounting'])
             ->post('/_test/cabinet-accounting', fn () => response()->json(['ok' => true]));
+        Route::middleware(['web', 'auth', 'company.required', 'module:accounting'])
+            ->get('/_test/company-accounting', fn () => response()->json(['ok' => true]));
+        Route::middleware(['web', 'auth', 'company.required', 'module:dashboard'])
+            ->get('/_test/company-dashboard', fn () => response()->json(['ok' => true]));
+        Route::middleware(['web', 'auth', 'company.required'])
+            ->get('/_test/company-role', fn (Request $request) => response()->json([
+                'is_manager' => $request->user()->hasAnyRole(['manager']),
+                'can_calculate_payroll' => $request->user()->can('payroll.calculate'),
+            ]));
     }
 
     public function test_context_uses_only_an_active_company_membership(): void
@@ -345,6 +355,66 @@ class TenantCompanyContextTest extends TestCase
         $this->actingAs($user)->withSession(['active_company_id' => $company->id]);
         $this->get('/_test/cabinet-accounting')->assertOk();
         $this->post('/_test/cabinet-accounting')->assertForbidden();
+    }
+
+    public function test_module_permissions_are_scoped_to_the_active_company_even_when_global_grants_exist(): void
+    {
+        $user = User::factory()->create();
+        $companyA = $this->createCompany('module-scope-a');
+        $companyB = $this->createCompany('module-scope-b');
+        $module = \App\Models\SystemModule::updateOrCreate(
+            ['code' => 'accounting'],
+            [
+                'name' => 'Comptabilité',
+                'route' => 'accounting.index',
+                'is_active' => true,
+                'is_base_module' => false,
+                'display_order' => 1,
+            ],
+        );
+        $user->modules()->attach($module->id, [
+            'can_view' => true,
+            'can_create' => true,
+            'can_edit' => true,
+            'can_delete' => true,
+        ]);
+        $payrollPermission = Permission::findOrCreate('payroll.calculate', 'web');
+        $managerRole = Role::firstOrCreate(['name' => 'manager', 'guard_name' => 'web']);
+        $managerRole->givePermissionTo($payrollPermission);
+        $user->assignRole($managerRole);
+        $user->companies()->attach($companyA->id, [
+            'role' => 'manager',
+            'is_active' => true,
+            'permissions' => json_encode(['modules' => [
+                'accounting' => ['can_view' => true, 'can_create' => false],
+            ]]),
+        ]);
+        $user->companies()->attach($companyB->id, [
+            'role' => 'employee',
+            'is_active' => true,
+            'permissions' => json_encode(['modules' => [
+                'accounting' => ['can_view' => false, 'can_create' => false],
+            ]]),
+        ]);
+
+        $this->actingAs($user)
+            ->withSession(['active_company_id' => $companyA->id])
+            ->get('/_test/company-accounting')
+            ->assertOk();
+        $this->get('/_test/company-dashboard')->assertOk();
+        $this->get('/_test/company-role')->assertJson([
+            'is_manager' => true,
+            'can_calculate_payroll' => true,
+        ]);
+
+        $this->withSession(['active_company_id' => $companyB->id])
+            ->get('/_test/company-accounting')
+            ->assertForbidden();
+        $this->get('/_test/company-dashboard')->assertOk();
+        $this->get('/_test/company-role')->assertJson([
+            'is_manager' => false,
+            'can_calculate_payroll' => false,
+        ]);
     }
 
     private function createCompany(string $slug, bool $isActive = true, bool $isBlocked = false): Company

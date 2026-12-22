@@ -4,6 +4,7 @@ namespace App\Http\Middleware;
 
 use App\Models\Company;
 use App\Services\TenantCompanyAccessService;
+use App\Support\TenantAccessContext;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Schema;
@@ -30,14 +31,7 @@ class HandleInertiaRequests extends Middleware
                 'user' => $request->user(),
                 'isSuperAdmin' => $request->user()?->isSuperAdmin() ?? false,
             ],
-            'modulePermissions' => $request->user()?->modules
-                ->mapWithKeys(fn ($module): array => [$module->code => [
-                    'can_view' => (bool) $module->pivot->can_view,
-                    'can_create' => (bool) $module->pivot->can_create,
-                    'can_edit' => (bool) $module->pivot->can_edit,
-                    'can_delete' => (bool) $module->pivot->can_delete,
-                ]])
-                ->all() ?? [],
+            'modulePermissions' => $this->modulePermissionsFor($request),
             'flash' => [
                 'success' => $request->session()->get('success'),
                 'error' => $request->session()->get('error'),
@@ -113,5 +107,25 @@ class HandleInertiaRequests extends Middleware
         return is_array($preferences) && ($preferences['home_view'] ?? null) === 'launcher'
             ? 'launcher'
             : 'dashboard';
+    }
+
+    private function modulePermissionsFor(Request $request): array
+    {
+        $context = $request->attributes->get('tenant_access');
+        if ($context instanceof TenantAccessContext
+            && ($context->source === 'cabinet_mandate'
+                || ($context->source === 'company_membership'
+                    && array_key_exists('modules', $context->permissions)))) {
+            return $context->permissions['modules'] ?? [];
+        }
+
+        return $request->user()?->modules
+            ->mapWithKeys(fn ($module): array => [$module->code => [
+                'can_view' => (bool) $module->pivot->can_view,
+                'can_create' => (bool) $module->pivot->can_create,
+                'can_edit' => (bool) $module->pivot->can_edit,
+                'can_delete' => (bool) $module->pivot->can_delete,
+            ]])
+            ->all() ?? [];
     }
 }

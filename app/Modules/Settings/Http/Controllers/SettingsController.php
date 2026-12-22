@@ -151,7 +151,7 @@ class SettingsController extends Controller
 
             $data['users'] = $company->users()
                 ->with(['modules'])
-                ->withPivot(['role', 'is_active'])
+                ->withPivot(['role', 'is_active', 'permissions'])
                 ->orderBy('name')
                 ->get([
                     'users.id',
@@ -162,6 +162,16 @@ class SettingsController extends Controller
                     'users.last_seen_at',
                     'users.created_at',
                 ]);
+            $data['users']->each(function ($user): void {
+                $permissions = $user->pivot->permissions;
+                if (is_string($permissions)) {
+                    $permissions = json_decode($permissions, true);
+                }
+                $user->pivot->setAttribute(
+                    'permissions',
+                    is_array($permissions) ? $permissions : [],
+                );
+            });
             $data['modules'] = \App\Models\SystemModule::where('is_active', true)->orderBy('display_order')->get();
         }
 

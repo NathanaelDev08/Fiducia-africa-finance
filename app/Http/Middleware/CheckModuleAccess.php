@@ -12,6 +12,11 @@ class CheckModuleAccess
         if ($user->isSuperAdmin()) return $next($request);
 
         $requiredPermissions = $this->requiredPermissions($request);
+        $mod = SystemModule::where('code', $code)->first();
+        if ($mod?->is_base_module && $requiredPermissions === ['can_view']) {
+            return $next($request);
+        }
+
         $tenantAccess = $request->attributes->get('tenant_access');
 
         if ($tenantAccess?->source === 'cabinet_mandate') {
@@ -36,12 +41,6 @@ class CheckModuleAccess
                 );
             }
 
-            return $next($request);
-        }
-
-        $mod = SystemModule::where('code', $code)->first();
-
-        if ($mod?->is_base_module && $requiredPermissions === ['can_view']) {
             return $next($request);
         }
 

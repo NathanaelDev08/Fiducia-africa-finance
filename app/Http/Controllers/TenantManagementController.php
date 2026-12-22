@@ -16,6 +16,7 @@ use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Validator;
 use Illuminate\Validation\Rule;
+use Illuminate\Validation\ValidationException;
 use Inertia\Inertia;
 
 class TenantManagementController extends Controller
@@ -174,13 +175,15 @@ class TenantManagementController extends Controller
         ], 201);
     }
 
-    public function addCompanyMember(Request $request, Company $company): JsonResponse
+    public function addCompanyMember(Request $request, Company $company): JsonResponse|RedirectResponse
     {
         $data = $request->validate([
-            'user_id' => ['required', 'integer', 'exists:users,id'],
+            'user_id' => ['nullable', 'required_without:email', 'integer', 'exists:users,id'],
+            'email' => ['nullable', 'required_without:user_id', 'email', 'max:255'],
             'role' => ['required', Rule::in(['admin', 'admin-company', 'manager', 'accountant', 'hr-manager', 'employee'])],
-            'permissions' => ['sometimes', 'array'],
-            'permissions.modules' => ['sometimes', 'array'],
+            'permissions' => ['required', 'array'],
+            'permissions.modules' => ['required', 'array', 'min:1'],
+            'permissions.modules.*' => ['required', 'array'],
             'permissions.modules.*.can_view' => ['sometimes', 'boolean'],
             'permissions.modules.*.can_create' => ['sometimes', 'boolean'],
             'permissions.modules.*.can_edit' => ['sometimes', 'boolean'],
@@ -195,14 +198,36 @@ class TenantManagementController extends Controller
             || ($context->source === 'company_membership' && in_array($context->role, ['admin', 'admin-company'], true))
             || ($context->source === 'cabinet_mandate' && $context->allows('company.manage_members')), 403);
 
-        $member = User::query()->findOrFail($data['user_id']);
+        abort_if(
+            ! $actor->isSuperAdmin()
+                && $context->source === 'company_membership'
+                && in_array($data['role'], ['admin', 'admin-company'], true),
+            403,
+            'Seul le super-administrateur ou un cabinet mandaté peut attribuer le rôle administrateur.',
+        );
+
+        $moduleCodes = array_keys($data['permissions']['modules']);
+        $activeModuleCount = SystemModule::query()
+            ->where('is_active', true)
+            ->whereIn('code', $moduleCodes)
+            ->count();
+        abort_unless($activeModuleCount === count($moduleCodes), 422, 'Un ou plusieurs modules sont invalides ou inactifs.');
+
+        $member = isset($data['email'])
+            ? User::query()->where('email', strtolower(trim($data['email'])))->first()
+            : User::query()->findOrFail($data['user_id']);
+        if (! $member || ! $member->is_active) {
+            throw ValidationException::withMessages([
+                'email' => 'Aucun compte Fiducia actif ne correspond à cette adresse.',
+            ]);
+        }
         abort_unless(($member->type ?? 'COMPANY') === 'COMPANY', 422, 'Seuls les utilisateurs de type entreprise peuvent être affiliés à une société.');
 
         DB::table('company_user')->updateOrInsert(
             ['company_id' => $company->id, 'user_id' => $member->id],
             [
                 'role' => $data['role'],
-                'permissions' => isset($data['permissions']) ? json_encode($data['permissions']) : null,
+                'permissions' => json_encode($data['permissions']),
                 'is_active' => true,
                 'updated_at' => now(),
                 'created_at' => now(),
@@ -213,7 +238,9 @@ class TenantManagementController extends Controller
             'role' => $data['role'],
         ]);
 
-        return response()->json(['status' => 'active'], 201);
+        return $request->expectsJson()
+            ? response()->json(['status' => 'active'], 201)
+            : back()->with('success', "{$member->name} a été associé à {$company->name}. Son mot de passe reste inchangé.");
     }
 
     public function removeCompanyMember(Request $request, Company $company, User $member): JsonResponse

@@ -44,14 +44,14 @@ GitHub et la console d'hébergement.
 
 | Couche | Technologies constatées | Source principale |
 |---|---|---|
-| Serveur | PHP, Laravel 11 | `composer.json`, `app/`, `routes/` |
+| Serveur | PHP 8.3+, Laravel 13 | `composer.json`, `app/`, `routes/` |
 | Interface | Inertia Laravel/React 2, React 18, TypeScript, Vite 6 | `package.json`, `resources/js/` |
 | Styles | Tailwind CSS 3, PostCSS | `tailwind.config.js`, `resources/css/` |
 | Données | Eloquent; SQLite pour les tests et le développement possible; PostgreSQL pour la production configurée | `config/database.php`, `database/migrations/` |
 | Stockage de fichiers | disques Laravel local/public ou S3-compatible | `config/filesystems.php` |
 | Conteneur | image PHP-FPM, Nginx et Supervisor; assets compilés à la construction | `Dockerfile`, `docker/` |
 
-`composer.json` déclare PHP `^8.2`; l'image du `Dockerfile` utilise PHP 8.4.
+`composer.json` déclare PHP `^8.3`; l'image du `Dockerfile` utilise PHP 8.4.
 Les mises à jour de runtime doivent respecter les dépendances Composer et être
 validées par les tests et le build TypeScript.
 
@@ -225,7 +225,7 @@ peut donc modifier la base. Vérifier les logs et la santé `/up` après déploi
 ### Prérequis
 
 - Git
-- PHP 8.2 ou compatible avec `composer.json`, Composer
+- PHP 8.3 ou compatible avec `composer.json`, Composer
 - Node.js/npm compatibles avec `package-lock.json`
 - SQLite pour le développement local ou PostgreSQL de développement
 - Docker seulement si l'on travaille sur la construction ou l'exécution conteneurisée

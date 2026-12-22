@@ -17,7 +17,7 @@ Utilisez toujours ce lien pour vous connecter :
 
 ## Démarrage local rapide
 
-Prérequis : PHP 8.2+, Composer, Node.js/npm et les extensions PHP requises par
+Prérequis : PHP 8.3+, Composer, Node.js/npm et les extensions PHP requises par
 Laravel et PostgreSQL/SQLite.
 
 ```bash

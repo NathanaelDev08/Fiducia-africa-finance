@@ -3,6 +3,7 @@
 namespace Tests\Feature;
 
 use App\Models\Company;
+use App\Models\SystemModule;
 use App\Models\User;
 use Illuminate\Database\Schema\Blueprint;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -45,5 +46,51 @@ class CompanyUserPivotCompatibilityTest extends TestCase
             ->where('company_id', $company->id)
             ->where('user_id', $user->id)
             ->value('is_active'));
+    }
+
+    public function test_it_copies_existing_global_module_grants_into_each_company_membership(): void
+    {
+        $company = Company::create([
+            'name' => 'Entreprise avec modules historiques',
+            'slug' => 'entreprise-modules-historiques',
+            'currency' => 'XOF',
+            'timezone' => 'Africa/Abidjan',
+            'is_active' => true,
+        ]);
+        $user = User::factory()->create();
+        $module = SystemModule::updateOrCreate(
+            ['code' => 'accounting'],
+            [
+                'name' => 'Comptabilité',
+                'route' => 'accounting.index',
+                'is_active' => true,
+                'is_base_module' => false,
+                'display_order' => 1,
+            ],
+        );
+        $user->companies()->attach($company->id, ['role' => 'accountant', 'is_active' => true]);
+        $user->modules()->attach($module->id, [
+            'can_view' => true,
+            'can_create' => false,
+            'can_edit' => true,
+            'can_delete' => false,
+        ]);
+
+        $migration = require database_path('migrations/2026_12_22_140000_scope_company_module_permissions.php');
+        $migration->up();
+
+        $permissions = json_decode(
+            DB::table('company_user')
+                ->where('company_id', $company->id)
+                ->where('user_id', $user->id)
+                ->value('permissions'),
+            true,
+        );
+        $this->assertSame([
+            'can_view' => true,
+            'can_create' => false,
+            'can_edit' => true,
+            'can_delete' => false,
+        ], $permissions['modules']['accounting']);
     }
 }
