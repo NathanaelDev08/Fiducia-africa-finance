@@ -12,10 +12,10 @@ interface Employee { id:number; matricule:string; full_name:string; email:string
 interface Department { id:number; code:string; name:string; is_active:boolean; positions_count:number; employees_count:number; }
 interface Position { id:number; code:string; name:string; is_active:boolean; department:{id:number;name:string}|null; employees_count:number; employees:{id:number;matricule:string;full_name:string}[]; }
 interface ContractType { id:number; code:string; name:string; is_active:boolean; }
-interface Contract { id:number; contract_number:string|null; employee:{id:number;full_name:string;matricule:string;dependents_count:number;children_count:number}; contract_type:string; contract_type_id:number|null; start_date:string; end_date:string|null; base_salary:number; salaire_categoriel:number|null; sursalaire:number|null; has_cmu:boolean; has_cnps:boolean; status:string; }
+interface Contract { id:number; contract_number:string|null; employee:{id:number;first_name:string;last_name:string;full_name:string;matricule:string;sex:string|null;birth_date:string|null;birth_place:string|null;nationality:string|null;id_card_number:string|null;cnps_number:string|null;phone:string|null;email:string|null;address:string|null;dependents_count:number;children_count:number;marital_status:string|null;tax_parts:number|null;position_id:number|null}; contract_type:string; contract_type_id:number|null; start_date:string; end_date:string|null; base_salary:number; salaire_categoriel:number|null; sursalaire:number|null; has_cmu:boolean; has_cnps:boolean; status:string; }
 interface Leave { id:number; employee:{id:number;full_name:string;matricule:string}; leave_type:string; start_date:string; end_date:string; days_count:number; status:string; }
 interface Doc { id:number; employee:{id:number;full_name:string;matricule:string}; document_type:string; name:string; file_path:string|null; file_url:string|null; expires_at:string|null; status:string; }
-interface AllEmployee { id:number; full_name:string; matricule:string; dependents_count:number; children_count:number; }
+interface AllEmployee { id:number; first_name:string;last_name:string; full_name:string; matricule:string;sex:string|null;birth_date:string|null;birth_place:string|null;nationality:string|null;id_card_number:string|null;cnps_number:string|null;phone:string|null;email:string|null;address:string|null; dependents_count:number; children_count:number; marital_status:string|null; tax_parts:number|null; position_id:number|null; position_name:string|null; }
 interface LeaveBalance { id:number; matricule:string; full_name:string; balance:number; threshold_reached:boolean; }
 interface Props { employees:Employee[]; departments:Department[]; positions:Position[]; contractTypes:ContractType[]; contracts?:Contract[]; leaves?:Leave[]; documents?:Doc[]; allEmployees:AllEmployee[]; allDepartments:{id:number;name:string}[]; stats:any; initialTab:string; cnpsEmployeeRate:number; leaveBalances?:LeaveBalance[]; }
 
@@ -49,7 +49,7 @@ export default function Index(p:Props){
         <TabBar tabs={tabs} activeKey={tab} onChange={setTab} ariaLabel="Navigation des ressources humaines" />
         <div className="rounded-b-2xl border border-t-0 border-slate-200 bg-white p-4 shadow-sm sm:p-6 lg:p-8">
           {tab==='employes'&&<EmployesTab {...p}/>}
-          {tab==='contrats'&&<ContratsTab contracts={contracts} allEmployees={p.allEmployees} contractTypes={p.contractTypes} cnpsEmployeeRate={p.cnpsEmployeeRate}/>}
+          {tab==='contrats'&&<ContratsTab contracts={contracts} allEmployees={p.allEmployees} contractTypes={p.contractTypes} positions={p.positions} cnpsEmployeeRate={p.cnpsEmployeeRate}/>}
           {tab==='conges'&&<CongesTab leaves={leaves} allEmployees={p.allEmployees} leaveBalances={p.leaveBalances}/>}
           {tab==='documents'&&<DocumentsTab documents={documents} allEmployees={p.allEmployees}/>}
           {tab==='departements'&&<DepartementsTab data={p.departments}/>}
@@ -101,7 +101,7 @@ function EmployesTab({employees,stats,allDepartments}:any){
 }
 
 /* ===== CONTRATS (CRUD) ===== */
-function ContratsTab({contracts = [],allEmployees,contractTypes,cnpsEmployeeRate}:{contracts?:Contract[];allEmployees:AllEmployee[];contractTypes:ContractType[];cnpsEmployeeRate:number}){
+function ContratsTab({contracts = [],allEmployees,contractTypes,positions,cnpsEmployeeRate}:{contracts?:Contract[];allEmployees:AllEmployee[];contractTypes:ContractType[];positions:Position[];cnpsEmployeeRate:number}){
   const {canCreate,canEdit,canDelete}=useModulePermissions('hr');
   const [modal,setModal]=useState<null|{mode:'create'}|{mode:'edit';item:Contract}>(null);
   const [del,setDel]=useState<Contract|null>(null);
@@ -136,13 +136,13 @@ function ContratsTab({contracts = [],allEmployees,contractTypes,cnpsEmployeeRate
           <td className="p-3 text-right">{canEdit&&<button onClick={()=>setModal({mode:'edit',item:c})} className="text-blue-600 hover:underline text-xs mr-3">Modifier</button>}
           {canDelete&&<button onClick={()=>setDel(c)} className="text-red-600 hover:underline text-xs">Supprimer</button>}</td>
         </tr>))}</tbody></table></div>
-    {modal&&<ContractModal mode={modal.mode} item={modal.mode==='edit'?modal.item:undefined} allEmployees={allEmployees} contractTypes={contractTypes} cnpsEmployeeRate={cnpsEmployeeRate} onClose={()=>setModal(null)}/>}
+    {modal&&<ContractModal mode={modal.mode} item={modal.mode==='edit'?modal.item:undefined} allEmployees={allEmployees} positions={positions} contractTypes={contractTypes} cnpsEmployeeRate={cnpsEmployeeRate} onClose={()=>setModal(null)}/>}
     {del&&<ConfirmDelete label={'contrat '+del.employee.full_name} onClose={()=>setDel(null)} onConfirm={()=>router.delete(route('hr.contracts.destroy',del.id))}/>}
   </div>);
 }
 
-function ContractModal({mode,item,allEmployees,contractTypes,cnpsEmployeeRate,onClose}:{mode:'create'|'edit';item?:Contract;allEmployees:AllEmployee[];contractTypes:ContractType[];cnpsEmployeeRate:number;onClose:()=>void}){
-  const [employeeId,setEmployeeId]=useState('');
+function ContractModal({mode,item,allEmployees,positions,contractTypes,cnpsEmployeeRate,onClose}:{mode:'create'|'edit';item?:Contract;allEmployees:AllEmployee[];positions:Position[];contractTypes:ContractType[];cnpsEmployeeRate:number;onClose:()=>void}){
+  const [employeeId,setEmployeeId]=useState(item?.employee?.id!=null?String(item.employee.id):'');
   const [typeId,setTypeId]=useState(item?.contract_type_id!=null?String(item.contract_type_id):'');
   const [number,setNumber]=useState(item?.contract_number||'');
   const [start,setStart]=useState(item?.start_date||new Date().toISOString().slice(0,10));
@@ -150,6 +150,21 @@ function ContractModal({mode,item,allEmployees,contractTypes,cnpsEmployeeRate,on
   const [salary,setSalary]=useState(item?item.base_salary!=null?String(item.base_salary):'0':'0');
   const [categoriel,setCategoriel]=useState(item?.base_salary!=null?String(item.base_salary):'');
   const [sursalaire,setSursalaire]=useState(item?.sursalaire!=null?String(item.sursalaire):'0');
+  const [maritalStatus,setMaritalStatus]=useState(item?.employee?.marital_status||'');
+  const [dependentsCount,setDependentsCount]=useState(item?.employee?.dependents_count!=null?String(item.employee.dependents_count):'0');
+  const [taxParts,setTaxParts]=useState(item?.employee?.tax_parts!=null?String(item.employee.tax_parts):'');
+  const [positionId,setPositionId]=useState(item?.employee?.position_id!=null?String(item.employee.position_id):'');
+  const [firstName,setFirstName]=useState(item?.employee?.first_name||'');
+  const [lastName,setLastName]=useState(item?.employee?.last_name||'');
+  const [sex,setSex]=useState(item?.employee?.sex||'');
+  const [birthDate,setBirthDate]=useState(item?.employee?.birth_date||'');
+  const [birthPlace,setBirthPlace]=useState(item?.employee?.birth_place||'');
+  const [nationality,setNationality]=useState(item?.employee?.nationality||'');
+  const [idCardNumber,setIdCardNumber]=useState(item?.employee?.id_card_number||'');
+  const [cnpsNumber,setCnpsNumber]=useState(item?.employee?.cnps_number||'');
+  const [phone,setPhone]=useState(item?.employee?.phone||'');
+  const [email,setEmail]=useState(item?.employee?.email||'');
+  const [address,setAddress]=useState(item?.employee?.address||'');
   const [hasCmu,setHasCmu]=useState(item?.has_cmu??false);
   const [hasCnps,setHasCnps]=useState(item?.has_cnps??true);
 
@@ -164,7 +179,12 @@ function ContractModal({mode,item,allEmployees,contractTypes,cnpsEmployeeRate,on
 
   const submit=(e:React.FormEvent)=>{e.preventDefault();
     const payload={employee_id:employeeId,contract_type_id:typeId||null,contract_number:number,start_date:start,end_date:end||null,
-      base_salary:salary,salaire_categoriel:salary,sursalaire:sursalaire||'0',has_cmu:hasCmu,has_cnps:hasCnps};
+      base_salary:salary,salaire_categoriel:salary,sursalaire:sursalaire||'0',
+      marital_status:maritalStatus||null,dependents_count:dependentsCount||'0',tax_parts:taxParts||null,
+      position_id:positionId||null,first_name:firstName,last_name:lastName,sex:sex||null,birth_date:birthDate||null,
+      birth_place:birthPlace||null,nationality:nationality||null,id_card_number:idCardNumber||null,
+      cnps_number:cnpsNumber||null,phone:phone||null,email:email||null,address:address||null,
+      has_cmu:hasCmu,has_cnps:hasCnps};
     const onSuccess=()=>{notifyPayrollDataUpdated();onClose();};
     if(mode==='create')router.post(route('hr.contracts.store'),payload,{onSuccess});
     else router.put(route('hr.contracts.update',item!.id),{...payload,employee_id:undefined},{onSuccess});};
@@ -173,16 +193,48 @@ function ContractModal({mode,item,allEmployees,contractTypes,cnpsEmployeeRate,on
       { title: 'Employé et période', description: 'Affectation et dates du contrat', content: (
         <div className="space-y-3">
           {mode==='create'&&<div><label className="block text-sm font-medium text-gray-700 mb-1">Employé *</label>
-            <select value={employeeId} onChange={e=>setEmployeeId(e.target.value)} className="w-full rounded-md border-gray-300 text-sm" required>
+            <select value={employeeId} onChange={e=>{
+              const id=e.target.value;
+              setEmployeeId(id);
+              const employee=allEmployees.find(emp=>String(emp.id)===id);
+              if(employee){
+                setMaritalStatus(employee.marital_status||'');
+                setDependentsCount(String(employee.dependents_count||0));
+                setTaxParts(employee.tax_parts!=null?String(employee.tax_parts):'');
+                setPositionId(employee.position_id!=null?String(employee.position_id):'');
+                setFirstName(employee.first_name||'');setLastName(employee.last_name||'');setSex(employee.sex||'');
+                setBirthDate(employee.birth_date||'');setBirthPlace(employee.birth_place||'');setNationality(employee.nationality||'');
+                setIdCardNumber(employee.id_card_number||'');setCnpsNumber(employee.cnps_number||'');
+                setPhone(employee.phone||'');setEmail(employee.email||'');setAddress(employee.address||'');
+              }
+            }} className="w-full rounded-md border-gray-300 text-sm" required>
               <option value="">—</option>{allEmployees.map((e)=><option key={e.id} value={e.id}>{e.matricule} - {e.full_name}</option>)}</select></div>}
           <div><label className="block text-sm font-medium text-gray-700 mb-1">Type</label>
             <select value={typeId} onChange={e=>setTypeId(e.target.value)} className="w-full rounded-md border-gray-300 text-sm">
               <option value="">—</option>{contractTypes.map((t)=><option key={t.id} value={t.id}>{t.name}</option>)}</select></div>
+          <div><label className="block text-sm font-medium text-gray-700 mb-1">Poste de l'employé</label>
+            <select value={positionId} onChange={e=>setPositionId(e.target.value)} className="w-full rounded-md border-gray-300 text-sm">
+              <option value="">— Aucun poste —</option>{positions.map((position)=><option key={position.id} value={position.id}>{position.name}</option>)}</select></div>
           <Input label="N° contrat" value={number} onChange={setNumber}/>
           <div className="grid grid-cols-2 gap-3">
             <div><label className="block text-sm font-medium text-gray-700 mb-1">Début *</label><input type="date" value={start} onChange={e=>setStart(e.target.value)} className="w-full rounded-md border-gray-300 text-sm" required/></div>
             <div><label className="block text-sm font-medium text-gray-700 mb-1">Fin</label><input type="date" value={end} onChange={e=>setEnd(e.target.value)} className="w-full rounded-md border-gray-300 text-sm"/></div>
           </div>
+        </div>
+      ) },
+      { title: 'Informations personnelles', description: 'Identité et coordonnées de l’employé', content: (
+        <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+          <div><label className="block text-sm font-medium text-gray-700 mb-1">Nom *</label><input value={lastName} onChange={e=>setLastName(e.target.value)} className="w-full rounded-md border-gray-300 text-sm" required/></div>
+          <div><label className="block text-sm font-medium text-gray-700 mb-1">Prénom *</label><input value={firstName} onChange={e=>setFirstName(e.target.value)} className="w-full rounded-md border-gray-300 text-sm" required/></div>
+          <div><label className="block text-sm font-medium text-gray-700 mb-1">Sexe</label><select value={sex} onChange={e=>setSex(e.target.value)} className="w-full rounded-md border-gray-300 text-sm"><option value="">—</option><option value="M">Masculin</option><option value="F">Féminin</option></select></div>
+          <div><label className="block text-sm font-medium text-gray-700 mb-1">Date de naissance</label><input type="date" value={birthDate} onChange={e=>setBirthDate(e.target.value)} className="w-full rounded-md border-gray-300 text-sm"/></div>
+          <div><label className="block text-sm font-medium text-gray-700 mb-1">Lieu de naissance</label><input value={birthPlace} onChange={e=>setBirthPlace(e.target.value)} className="w-full rounded-md border-gray-300 text-sm"/></div>
+          <div><label className="block text-sm font-medium text-gray-700 mb-1">Nationalité</label><input value={nationality} onChange={e=>setNationality(e.target.value)} className="w-full rounded-md border-gray-300 text-sm"/></div>
+          <div><label className="block text-sm font-medium text-gray-700 mb-1">N° pièce d’identité</label><input value={idCardNumber} onChange={e=>setIdCardNumber(e.target.value)} className="w-full rounded-md border-gray-300 text-sm"/></div>
+          <div><label className="block text-sm font-medium text-gray-700 mb-1">N° CNPS</label><input value={cnpsNumber} onChange={e=>setCnpsNumber(e.target.value)} className="w-full rounded-md border-gray-300 text-sm"/></div>
+          <div><label className="block text-sm font-medium text-gray-700 mb-1">Téléphone</label><input value={phone} onChange={e=>setPhone(e.target.value)} className="w-full rounded-md border-gray-300 text-sm"/></div>
+          <div><label className="block text-sm font-medium text-gray-700 mb-1">Email</label><input type="email" value={email} onChange={e=>setEmail(e.target.value)} className="w-full rounded-md border-gray-300 text-sm"/></div>
+          <div className="sm:col-span-2"><label className="block text-sm font-medium text-gray-700 mb-1">Adresse</label><textarea value={address} onChange={e=>setAddress(e.target.value)} rows={2} className="w-full rounded-md border-gray-300 text-sm"/></div>
         </div>
       ) },
       { title: 'Rémunération et cotisations', description: 'Salaire contractuel et cotisations applicables', content: (
@@ -192,6 +244,22 @@ function ContractModal({mode,item,allEmployees,contractTypes,cnpsEmployeeRate,on
           <div>
             <label className="block text-sm font-medium text-gray-700 mb-1">Sursalaire</label>
             <input type="number" min="0" step="1" value={sursalaire} onChange={e=>setSursalaire(e.target.value)} className="w-full rounded-md border-gray-300 text-sm" placeholder="Montant complémentaire"/>
+          </div>
+          <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
+            <div>
+              <label className="block text-sm font-medium text-gray-700 mb-1">Situation matrimoniale</label>
+              <select value={maritalStatus} onChange={e=>setMaritalStatus(e.target.value)} className="w-full rounded-md border-gray-300 text-sm">
+                <option value="">—</option><option value="single">Célibataire</option><option value="married">Marié(e)</option><option value="divorced">Divorcé(e)</option><option value="widowed">Veuf(ve)</option>
+              </select>
+            </div>
+            <div>
+              <label className="block text-sm font-medium text-gray-700 mb-1">Nombre d'enfants</label>
+              <input type="number" min="0" value={dependentsCount} onChange={e=>setDependentsCount(e.target.value)} className="w-full rounded-md border-gray-300 text-sm"/>
+            </div>
+            <div>
+              <label className="block text-sm font-medium text-gray-700 mb-1">Nombre de parts fiscales</label>
+              <input type="number" min="0" max="20" step="0.5" value={taxParts} onChange={e=>setTaxParts(e.target.value)} className="w-full rounded-md border-gray-300 text-sm" placeholder="Ex. 2"/>
+            </div>
           </div>
           <div className="border-t pt-3 space-y-2">
             <label className="flex items-center gap-2 text-sm text-gray-700">

@@ -34,6 +34,21 @@ class HrCrudController extends Controller
             'base_salary' => 'required|numeric|min:0',
             'salaire_categoriel' => 'nullable|numeric|min:0',
             'sursalaire' => 'nullable|numeric|min:0',
+            'marital_status' => 'nullable|in:single,married,divorced,widowed',
+            'dependents_count' => 'nullable|integer|min:0',
+            'tax_parts' => 'nullable|numeric|min:0|max:20',
+            'position_id' => ['nullable', 'exists:positions,id'],
+            'first_name' => 'sometimes|required|string|max:255',
+            'last_name' => 'sometimes|required|string|max:255',
+            'sex' => 'nullable|in:M,F',
+            'birth_date' => 'nullable|date',
+            'birth_place' => 'nullable|string|max:255',
+            'nationality' => 'nullable|string|max:100',
+            'id_card_number' => 'nullable|string|max:100',
+            'cnps_number' => 'nullable|string|max:100',
+            'phone' => 'nullable|string|max:30',
+            'email' => 'nullable|email|max:255',
+            'address' => 'nullable|string',
             'has_cmu' => 'nullable|boolean',
             'has_cnps' => 'nullable|boolean',
         ]);
@@ -44,6 +59,23 @@ class HrCrudController extends Controller
             'company_id' => $company->id,
             'status' => 'active',
         ]));
+        Employee::find($data['employee_id'])?->update([
+            'marital_status' => $request->input('marital_status') ?: null,
+            'dependents_count' => (int) $request->input('dependents_count', 0),
+            'tax_parts' => $request->filled('tax_parts') ? $request->input('tax_parts') : null,
+            'position_id' => $request->input('position_id') ?: null,
+            'first_name' => $request->input('first_name') ?: null,
+            'last_name' => $request->input('last_name') ?: null,
+            'sex' => $request->input('sex') ?: null,
+            'birth_date' => $request->input('birth_date') ?: null,
+            'birth_place' => $request->input('birth_place') ?: null,
+            'nationality' => $request->input('nationality') ?: null,
+            'id_card_number' => $request->input('id_card_number') ?: null,
+            'cnps_number' => $request->input('cnps_number') ?: null,
+            'phone' => $request->input('phone') ?: null,
+            'email' => $request->input('email') ?: null,
+            'address' => $request->input('address') ?: null,
+        ]);
         return back()->with('success', 'Contrat créé.');
     }
 
@@ -57,6 +89,21 @@ class HrCrudController extends Controller
             'base_salary' => 'required|numeric|min:0',
             'salaire_categoriel' => 'nullable|numeric|min:0',
             'sursalaire' => 'nullable|numeric|min:0',
+            'marital_status' => 'nullable|in:single,married,divorced,widowed',
+            'dependents_count' => 'nullable|integer|min:0',
+            'tax_parts' => 'nullable|numeric|min:0|max:20',
+            'position_id' => ['nullable', 'exists:positions,id'],
+            'first_name' => 'sometimes|required|string|max:255',
+            'last_name' => 'sometimes|required|string|max:255',
+            'sex' => 'nullable|in:M,F',
+            'birth_date' => 'nullable|date',
+            'birth_place' => 'nullable|string|max:255',
+            'nationality' => 'nullable|string|max:100',
+            'id_card_number' => 'nullable|string|max:100',
+            'cnps_number' => 'nullable|string|max:100',
+            'phone' => 'nullable|string|max:30',
+            'email' => 'nullable|email|max:255',
+            'address' => 'nullable|string',
             'has_cmu' => 'nullable|boolean',
             'has_cnps' => 'nullable|boolean',
             'status' => 'in:active,expired,terminated',
@@ -65,6 +112,23 @@ class HrCrudController extends Controller
         $data['has_cmu'] = $request->boolean('has_cmu');
         $data['has_cnps'] = $request->has('has_cnps') ? $request->boolean('has_cnps') : true;
         $contract->update($data);
+        $contract->employee->update([
+            'marital_status' => $request->input('marital_status') ?: null,
+            'dependents_count' => (int) $request->input('dependents_count', 0),
+            'tax_parts' => $request->filled('tax_parts') ? $request->input('tax_parts') : null,
+            'position_id' => $request->input('position_id') ?: null,
+            'first_name' => $request->input('first_name') ?: null,
+            'last_name' => $request->input('last_name') ?: null,
+            'sex' => $request->input('sex') ?: null,
+            'birth_date' => $request->input('birth_date') ?: null,
+            'birth_place' => $request->input('birth_place') ?: null,
+            'nationality' => $request->input('nationality') ?: null,
+            'id_card_number' => $request->input('id_card_number') ?: null,
+            'cnps_number' => $request->input('cnps_number') ?: null,
+            'phone' => $request->input('phone') ?: null,
+            'email' => $request->input('email') ?: null,
+            'address' => $request->input('address') ?: null,
+        ]);
         return back()->with('success', 'Contrat mis à jour.');
     }
 

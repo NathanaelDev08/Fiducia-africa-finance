@@ -13,7 +13,7 @@ interface Props { employee:any|null; departments:Dept[]; positions:Pos[]; contra
 const emptyForm = {
   first_name:'', last_name:'', sex:'', birth_date:'', birth_place:'', nationality:'',
   id_card_number:'', cnps_number:'', email:'', phone:'', address:'', marital_status:'',
-  dependents_count:0, hire_date:new Date().toISOString().slice(0,10), seniority_date:'',
+  dependents_count:0, tax_parts:'', hire_date:new Date().toISOString().slice(0,10), seniority_date:'',
   department_id:'', position_id:'', payment_method:'bank', bank_name:'', bank_account:'',
   mobile_money:'', status:'active',
 };
@@ -27,7 +27,7 @@ export default function Form({employee,departments,positions,customFieldDefiniti
     birth_date:employee.birth_date||'', birth_place:employee.birth_place||'', nationality:employee.nationality||'',
     id_card_number:employee.id_card_number||'', cnps_number:employee.cnps_number||'', email:employee.email||'',
     phone:employee.phone||'', address:employee.address||'', marital_status:employee.marital_status||'',
-    dependents_count:employee.dependents_count??0, hire_date:employee.hire_date||'', seniority_date:employee.seniority_date||'',
+    dependents_count:employee.dependents_count??0, tax_parts:employee.tax_parts!=null?String(employee.tax_parts):'', hire_date:employee.hire_date||'', seniority_date:employee.seniority_date||'',
     department_id:employee.department_id||'', position_id:employee.position_id||'', payment_method:employee.payment_method||'bank',
     bank_name:employee.bank_name||'', bank_account:employee.bank_account||'', mobile_money:employee.mobile_money||'', status:employee.status||'active',
   } : emptyForm);
@@ -89,6 +89,7 @@ export default function Form({employee,departments,positions,customFieldDefiniti
               <Field label="Téléphone"><input value={form.phone} onChange={e=>set('phone',e.target.value)} className="w-full rounded-md border-gray-300 text-sm"/></Field>
               <Field label="Situation matrimoniale"><select value={form.marital_status} onChange={e=>set('marital_status',e.target.value)} className="w-full rounded-md border-gray-300 text-sm"><option value="">—</option><option value="single">Célibataire</option><option value="married">Marié(e)</option><option value="divorced">Divorcé(e)</option><option value="widowed">Veuf(ve)</option></select></Field>
               <Field label="Nombre d'enfants" error={errors.dependents_count}><input type="number" min="0" value={form.dependents_count} onChange={e=>set('dependents_count',+e.target.value)} className="w-full rounded-md border-gray-300 text-sm"/></Field>
+              <Field label="Nombre de parts fiscales" error={errors.tax_parts}><input type="number" min="0" max="20" step="0.5" value={form.tax_parts} onChange={e=>set('tax_parts',e.target.value)} className="w-full rounded-md border-gray-300 text-sm" placeholder="Ex. 2"/></Field>
               <div className="md:col-span-2"><Field label="Adresse"><textarea value={form.address} onChange={e=>set('address',e.target.value)} rows={2} className="w-full rounded-md border-gray-300 text-sm"/></Field></div>
             </div>
             ) },

@@ -1,4 +1,4 @@
-import { ReactNode, useId, useState } from 'react';
+import { ReactNode, useEffect, useId, useRef, useState } from 'react';
 import { flushSync } from 'react-dom';
 import { ChevronDown } from 'lucide-react';
 import { useTranslation } from '@/lib/i18n';
@@ -12,14 +12,48 @@ export interface FormSectionDefinition {
 export default function FormSections({ sections }: { sections: FormSectionDefinition[] }) {
     const { t } = useTranslation();
     const componentId = useId().replace(/:/g, '');
+    const rootRef = useRef<HTMLDivElement>(null);
     const [activeIndex, setActiveIndex] = useState(0);
     const [expandedSections, setExpandedSections] = useState<Set<number>>(() => new Set([0]));
+    const [completion, setCompletion] = useState(0);
 
     if (sections.length === 0) {
         return null;
     }
 
-    const progress = ((activeIndex + 1) / sections.length) * 100;
+    const sectionProgress = ((activeIndex + 1) / sections.length) * 100;
+
+    const updateCompletion = () => {
+        const root = rootRef.current;
+        if (!root) return;
+        const controls = Array.from(root.closest('form')?.querySelectorAll<HTMLElement>(
+            'input:not([type="button"]):not([type="submit"]):not([type="hidden"]):not([readonly]), select, textarea'
+        ) ?? []).filter((control) => {
+            if (control instanceof HTMLInputElement && (control.type === 'checkbox' || control.type === 'radio')) {
+                return control.type === 'checkbox';
+            }
+            return control.offsetParent !== null || control === document.activeElement;
+        });
+        if (controls.length === 0) {
+            setCompletion(0);
+            return;
+        }
+        const filled = controls.filter((control) => {
+            if (control instanceof HTMLInputElement) {
+                if (control.type === 'checkbox') return control.checked;
+                return control.value.trim() !== '';
+            }
+            if (control instanceof HTMLSelectElement) return control.value !== '';
+            if (control instanceof HTMLTextAreaElement) return control.value.trim() !== '';
+            return false;
+        }).length;
+        setCompletion(Math.round((filled / controls.length) * 100));
+    };
+
+    useEffect(() => {
+        const frame = window.requestAnimationFrame(updateCompletion);
+        return () => window.cancelAnimationFrame(frame);
+    }, []);
 
     const toggleSection = (index: number) => {
         setActiveIndex(index);
@@ -36,7 +70,10 @@ export default function FormSections({ sections }: { sections: FormSectionDefini
 
     return (
         <div
+            ref={rootRef}
             className="space-y-4"
+            onInputCapture={updateCompletion}
+            onChangeCapture={updateCompletion}
             onInvalidCapture={(event) => {
                 if (!(event.target instanceof HTMLElement)) {
                     return;
@@ -60,7 +97,7 @@ export default function FormSections({ sections }: { sections: FormSectionDefini
                         </p>
                     </div>
                     <span className="rounded-full bg-brand-navy-light px-3 py-1 text-sm font-semibold text-brand-navy dark:bg-gray-700 dark:text-brand-gold">
-                        {Math.round(progress)} %
+                        {completion > 0 ? `${completion} % renseigné` : `${Math.round(sectionProgress)} % section active`}
                     </span>
                 </div>
                 <div
@@ -73,7 +110,7 @@ export default function FormSections({ sections }: { sections: FormSectionDefini
                 >
                     <div
                         className="h-full rounded-full bg-brand-gold transition-[width] duration-300"
-                        style={{ width: `${progress}%` }}
+                        style={{ width: `${completion > 0 ? completion : sectionProgress}%` }}
                     />
                 </div>
                 <div className="mt-4 flex gap-2 overflow-x-auto pb-1">

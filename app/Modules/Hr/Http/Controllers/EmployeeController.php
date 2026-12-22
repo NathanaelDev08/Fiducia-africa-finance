@@ -47,6 +47,7 @@ class EmployeeController extends Controller
             'address' => 'nullable|string',
             'marital_status' => 'nullable|in:single,married,divorced,widowed',
             'dependents_count' => 'nullable|integer|min:0',
+            'tax_parts' => 'nullable|numeric|min:0|max:20',
             'spouse_name' => 'nullable|string|max:255',
             'spouse_profession' => 'nullable|string|max:255',
             'spouse_employer' => 'nullable|string|max:255',
@@ -74,7 +75,9 @@ class EmployeeController extends Controller
             'birth_place' => $e->birth_place, 'nationality' => $e->nationality,
             'id_card_number' => $e->id_card_number, 'cnps_number' => $e->cnps_number,
             'email' => $e->email, 'phone' => $e->phone, 'address' => $e->address,
+            'position_id' => $e->position_id,
             'marital_status' => $e->marital_status, 'dependents_count' => (int) ($e->dependents_count ?? 0),
+            'tax_parts' => $e->tax_parts !== null ? (float) $e->tax_parts : null,
             'spouse_name' => $e->spouse_name, 'spouse_profession' => $e->spouse_profession, 'spouse_employer' => $e->spouse_employer,
             'hire_date' => $e->hire_date?->toDateString(), 'seniority_date' => $e->seniority_date?->toDateString(),
             'department_id' => $e->department_id, 'position_id' => $e->position_id,
@@ -216,8 +219,14 @@ class EmployeeController extends Controller
         $contracts = EmployeeContract::where('company_id', $company->id)
             ->with(['employee' => fn ($q) => $q->withCount('children'), 'contractType'])->orderByDesc('start_date')->get()
             ->map(fn ($c) => ['id' => $c->id, 'contract_number' => $c->contract_number,
-                'employee' => ['id' => $c->employee->id, 'full_name' => trim(($c->employee->first_name ?? '') . ' ' . ($c->employee->last_name ?? '')), 'matricule' => $c->employee->matricule,
-                    'dependents_count' => (int) ($c->employee->dependents_count ?? 0), 'children_count' => (int) ($c->employee->children_count ?? 0)],
+                'employee' => ['id' => $c->employee->id, 'first_name' => $c->employee->first_name, 'last_name' => $c->employee->last_name,
+                    'full_name' => trim(($c->employee->first_name ?? '') . ' ' . ($c->employee->last_name ?? '')), 'matricule' => $c->employee->matricule,
+                    'sex' => $c->employee->sex, 'birth_date' => $c->employee->birth_date?->toDateString(), 'birth_place' => $c->employee->birth_place,
+                    'nationality' => $c->employee->nationality, 'id_card_number' => $c->employee->id_card_number, 'cnps_number' => $c->employee->cnps_number,
+                    'phone' => $c->employee->phone, 'email' => $c->employee->email, 'address' => $c->employee->address,
+                    'dependents_count' => (int) ($c->employee->dependents_count ?? 0), 'children_count' => (int) ($c->employee->children_count ?? 0),
+                    'marital_status' => $c->employee->marital_status, 'tax_parts' => $c->employee->tax_parts !== null ? (float) $c->employee->tax_parts : null,
+                    'position_id' => $c->employee->position_id],
                 'contract_type' => $c->contractType->name ?? '—', 'contract_type_id' => $c->contract_type_id, 'start_date' => $c->start_date?->toDateString(),
                 'end_date' => $c->end_date?->toDateString(), 'base_salary' => (float) $c->base_salary,
                 'salaire_categoriel' => $c->salaire_categoriel !== null ? (float) $c->salaire_categoriel : null,
@@ -253,9 +262,16 @@ class EmployeeController extends Controller
 
         $allEmployees = Employee::where('company_id', $company->id)->where('status', 'active')
             ->withCount('children')
-            ->orderBy('last_name')->get(['id', 'matricule', 'first_name', 'last_name', 'dependents_count'])
-            ->map(fn ($e) => ['id' => $e->id, 'full_name' => trim($e->first_name . ' ' . $e->last_name), 'matricule' => $e->matricule,
-                'dependents_count' => (int) ($e->dependents_count ?? 0), 'children_count' => (int) ($e->children_count ?? 0)]);
+            ->orderBy('last_name')                        ->with('position')
+            ->get(['id', 'matricule', 'first_name', 'last_name', 'sex', 'birth_date', 'birth_place', 'nationality', 'id_card_number', 'cnps_number', 'phone', 'email', 'address', 'dependents_count', 'marital_status', 'tax_parts', 'position_id'])
+            ->map(fn ($e) => ['id' => $e->id, 'first_name' => $e->first_name, 'last_name' => $e->last_name,
+                'full_name' => trim($e->first_name . ' ' . $e->last_name), 'matricule' => $e->matricule,
+                'sex' => $e->sex, 'birth_date' => $e->birth_date?->toDateString(), 'birth_place' => $e->birth_place,
+                'nationality' => $e->nationality, 'id_card_number' => $e->id_card_number, 'cnps_number' => $e->cnps_number,
+                'phone' => $e->phone, 'email' => $e->email, 'address' => $e->address,
+                'dependents_count' => (int) ($e->dependents_count ?? 0), 'children_count' => (int) ($e->children_count ?? 0),
+                'marital_status' => $e->marital_status, 'tax_parts' => $e->tax_parts !== null ? (float) $e->tax_parts : null,
+                'position_id' => $e->position_id, 'position_name' => $e->position?->name]);
 
         // Cumul des congés acquis par employé actif (calculé, non stocké) pour l'onglet Congés.
         $leaveBalances = Employee::where('company_id', $company->id)->active()->whereNotNull('hire_date')

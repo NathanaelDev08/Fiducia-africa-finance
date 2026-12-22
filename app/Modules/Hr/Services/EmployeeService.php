@@ -46,6 +46,7 @@ class EmployeeService
                 'email' => $data['email'] ?? null,
                 'marital_status' => $data['marital_status'] ?? null,
                 'dependents_count' => $data['dependents_count'] ?? 0,
+                'tax_parts' => $data['tax_parts'] ?? null,
                 'hire_date' => $data['hire_date'],
                 'seniority_date' => $data['seniority_date'] ?? $data['hire_date'],
                 'department_id' => $data['department_id'] ?? null,

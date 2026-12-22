@@ -49,6 +49,7 @@ class Employee extends Model
         'email',
         'marital_status',
         'dependents_count',
+        'tax_parts',
         'spouse_name',
         'spouse_profession',
         'spouse_employer',
@@ -77,6 +78,7 @@ class Employee extends Model
         'seniority_date' => 'date',
         'exit_date' => 'date',
         'dependents_count' => 'integer',
+        'tax_parts' => 'decimal:1',
         'leave_alert_sent_at' => 'datetime',
         'custom_fields' => 'array',
     ];
@@ -165,6 +167,10 @@ class Employee extends Model
      */
     public function taxParts(): float
     {
+        if ($this->tax_parts !== null) {
+            return (float) $this->tax_parts;
+        }
+
         $childrenCount = $this->relationLoaded('children') ? $this->children->count() : $this->children()->count();
         if ($childrenCount === 0 && (int) $this->dependents_count > 0) {
             $childrenCount = (int) $this->dependents_count;
