@@ -4,6 +4,7 @@ namespace App\Models;
 
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsToMany;
+use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Database\Eloquent\SoftDeletes;
 use Illuminate\Support\Str;
@@ -11,6 +12,12 @@ use Illuminate\Support\Str;
 class Company extends Model
 {
     use SoftDeletes;
+
+    public const MANAGEMENT_MODES = [
+        'CABINET_MANAGED',
+        'SELF_MANAGED',
+        'HYBRID',
+    ];
 
     public const TAX_REGIMES = [
         'tce',
@@ -44,6 +51,8 @@ class Company extends Model
         'archived_at',
         'is_blocked',
         'blocked_at',
+        'cabinet_id',
+        'management_mode',
     ];
 
     protected $casts = [
@@ -76,8 +85,18 @@ class Company extends Model
     public function users(): BelongsToMany
     {
         return $this->belongsToMany(User::class)
-            ->withPivot('role', 'is_active')
+            ->withPivot('role', 'is_active', 'permissions')
             ->withTimestamps();
+    }
+
+    public function cabinet(): BelongsTo
+    {
+        return $this->belongsTo(Cabinet::class);
+    }
+
+    public function cabinetAccess(): HasMany
+    {
+        return $this->hasMany(CabinetCompanyAccess::class);
     }
 
     public function subscriptions(): HasMany

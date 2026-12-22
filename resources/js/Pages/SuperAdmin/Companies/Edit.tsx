@@ -8,9 +8,12 @@ interface Company {
     address: string | null; rccm: string | null; tax_id: string | null; tax_regime: string | null;
     annual_turnover: string | null; currency: string; timezone: string;
     tax_activity: string | null; has_approved_management_center: boolean; tax_service_center: string | null;
+    cabinet_id: number | null; management_mode: string; cabinet_access?: Array<{ access_level: string }>;
 }
 
-export default function Edit({ company, taxRegimes = [] }: { company: Company; taxRegimes?: TaxRegimeDefinition[] }) {
+interface CabinetOption { id: number; name: string; }
+
+export default function Edit({ company, taxRegimes = [], cabinets = [] }: { company: Company; taxRegimes?: TaxRegimeDefinition[]; cabinets?: CabinetOption[] }) {
     const { data, setData, put, processing, errors } = useForm({
         name: company.name,
         short_name: company.short_name || '',
@@ -26,6 +29,9 @@ export default function Edit({ company, taxRegimes = [] }: { company: Company; t
         tax_service_center: company.tax_service_center || 'cdi',
         currency: company.currency,
         timezone: company.timezone,
+        management_mode: company.management_mode || 'SELF_MANAGED',
+        cabinet_id: company.cabinet_id ? String(company.cabinet_id) : '',
+        cabinet_access_level: company.cabinet_access?.[0]?.access_level || 'full',
     });
 
     const submit = (e: React.FormEvent) => {
@@ -51,6 +57,32 @@ export default function Edit({ company, taxRegimes = [] }: { company: Company; t
                             <input type="text" value={data.name} onChange={(e) => setData('name', e.target.value)} required className="mt-1 w-full rounded border px-3 py-2" />
                             {errors.name && <p className="text-sm text-red-600">{errors.name}</p>}
                         </div>
+                        <div>
+                            <label className="block text-sm font-medium">Mode de gestion *</label>
+                            <select value={data.management_mode} onChange={(e) => setData('management_mode', e.target.value)} className="mt-1 w-full rounded border px-3 py-2">
+                                <option value="SELF_MANAGED">Entreprise autonome</option>
+                                <option value="CABINET_MANAGED">Gérée par le cabinet</option>
+                                <option value="HYBRID">Hybride (droits explicites)</option>
+                            </select>
+                        </div>
+                        <div>
+                            <label className="block text-sm font-medium">Cabinet associé</label>
+                            <select value={data.cabinet_id} onChange={(e) => setData('cabinet_id', e.target.value)} className="mt-1 w-full rounded border px-3 py-2">
+                                <option value="">Aucun cabinet</option>
+                                {cabinets.map((cabinet) => <option key={cabinet.id} value={cabinet.id}>{cabinet.name}</option>)}
+                            </select>
+                            {errors.cabinet_id && <p className="text-sm text-red-600">{errors.cabinet_id}</p>}
+                        </div>
+                        {data.cabinet_id && (
+                            <div>
+                                <label className="block text-sm font-medium">Droits du cabinet</label>
+                                <select value={data.cabinet_access_level} onChange={(e) => setData('cabinet_access_level', e.target.value)} className="mt-1 w-full rounded border px-3 py-2">
+                                    <option value="read">Lecture seule</option>
+                                    <option value="accounting">Comptabilité uniquement</option>
+                                    <option value="full">Gestion complète</option>
+                                </select>
+                            </div>
+                        )}
                         <div>
                             <label className="block text-sm font-medium">Nom abrégé</label>
                             <input type="text" value={data.short_name} onChange={(e) => setData('short_name', e.target.value)} className="mt-1 w-full rounded border px-3 py-2" />

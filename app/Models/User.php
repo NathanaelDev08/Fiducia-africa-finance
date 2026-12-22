@@ -37,6 +37,7 @@ class User extends Authenticatable
         'is_support_account',
         'invited_by_type',
         'invited_by',
+        'type',
     ];
 
     protected $hidden = [
@@ -56,13 +57,21 @@ class User extends Authenticatable
             'first_login_otp_required' => 'boolean',
             'first_login_otp_verified_at' => 'datetime',
             'is_support_account' => 'boolean',
+            'type' => 'string',
         ];
     }
 
     public function companies(): BelongsToMany
     {
         return $this->belongsToMany(Company::class)
-            ->withPivot('role', 'is_active')
+            ->withPivot('role', 'is_active', 'permissions')
+            ->withTimestamps();
+    }
+
+    public function cabinets(): BelongsToMany
+    {
+        return $this->belongsToMany(Cabinet::class, 'cabinet_memberships')
+            ->withPivot(['role', 'permissions', 'is_active'])
             ->withTimestamps();
     }
 

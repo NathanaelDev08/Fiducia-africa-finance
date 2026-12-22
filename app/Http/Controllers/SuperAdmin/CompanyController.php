@@ -4,6 +4,7 @@ namespace App\Http\Controllers\SuperAdmin;
 
 use App\Http\Controllers\Controller;
 use App\Models\Company;
+use App\Models\Cabinet;
 use App\Models\Plan;
 use App\Models\SystemModule;
 use App\Models\Subscription;
@@ -11,6 +12,8 @@ use App\Modules\Tax\Services\CompanyTaxProfileService;
 use App\Modules\Tax\Services\TaxRegimeService;
 use App\Services\TenantProvisioningService;
 use App\Services\CompanyUsageService;
+use App\Services\TenantAuditService;
+use App\Services\TenantCompanyAccessService;
 use App\Services\UserProvisioningService;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -24,6 +27,8 @@ class CompanyController extends Controller
         private TenantProvisioningService $provisioning,
         private UserProvisioningService $users,
         private CompanyUsageService $usage,
+        private TenantCompanyAccessService $tenantAccess,
+        private TenantAuditService $audit,
     ) {
         $this->middleware('module:settings');
     }
@@ -46,6 +51,7 @@ class CompanyController extends Controller
     {
         return Inertia::render('SuperAdmin/Companies/Create', [
             'taxRegimes' => app(TaxRegimeService::class)->catalog(),
+            'cabinets' => Cabinet::query()->where('status', 'active')->orderBy('name')->get(['id', 'name']),
         ]);
     }
 
@@ -69,11 +75,26 @@ class CompanyController extends Controller
             'admin_name' => 'required|string|max:255',
             'admin_email' => 'required|email|max:255|unique:users,email',
             'admin_password' => 'required|string|min:8|max:255|confirmed',
+            'management_mode' => ['nullable', Rule::in(Company::MANAGEMENT_MODES)],
+            'cabinet_id' => ['nullable', 'integer', Rule::exists('cabinets', 'id')->where('status', 'active')],
+            'cabinet_access_level' => ['nullable', Rule::in(['read', 'accounting', 'full'])],
         ]);
 
+        $managementMode = $validated['management_mode'] ?? 'SELF_MANAGED';
+        $cabinetId = $validated['cabinet_id'] ?? null;
+        if ($managementMode !== 'SELF_MANAGED' && ! $cabinetId) {
+            return back()->withErrors(['cabinet_id' => 'Un cabinet doit être associé à ce mode de gestion.'])->withInput();
+        }
+
         try {
-            [$company, $provisionedAdmin] = DB::transaction(function () use ($validated, $request) {
+            [$company, $provisionedAdmin] = DB::transaction(function () use ($validated, $request, $managementMode, $cabinetId) {
                 $company = $this->provisioning->createCompany($validated, $request->user()?->id);
+                $this->syncCabinetLink(
+                    $company,
+                    $cabinetId,
+                    $managementMode,
+                    $validated['cabinet_access_level'] ?? 'full',
+                );
                 $moduleIds = SystemModule::query()->where('is_active', true)->pluck('id')->all();
                 $modulePermissions = array_map(fn ($moduleId) => [
                     'module_id' => $moduleId,
@@ -119,7 +140,11 @@ class CompanyController extends Controller
 
     public function show(Company $company)
     {
-        $company->load(['users' => fn($q) => $q->withPivot(['role', 'is_active'])]);
+        $company->load([
+            'users' => fn($q) => $q->withPivot(['role', 'is_active']),
+            'cabinet',
+            'cabinetAccess',
+        ]);
 
         $stats = [
             'employees' => $company->employees()->count(),
@@ -140,9 +165,12 @@ class CompanyController extends Controller
 
     public function edit(Company $company)
     {
+        $company->load('cabinetAccess');
+
         return Inertia::render('SuperAdmin/Companies/Edit', [
             'company' => $company,
             'taxRegimes' => app(TaxRegimeService::class)->catalog(),
+            'cabinets' => Cabinet::query()->where('status', 'active')->orderBy('name')->get(['id', 'name']),
         ]);
     }
 
@@ -163,11 +191,26 @@ class CompanyController extends Controller
             'tax_service_center' => 'nullable|in:cdi,dme,dge',
             'currency' => 'required|in:XOF,EUR,USD,GBP',
             'timezone' => 'required|string',
+            'management_mode' => ['nullable', Rule::in(Company::MANAGEMENT_MODES)],
+            'cabinet_id' => ['nullable', 'integer', Rule::exists('cabinets', 'id')->where('status', 'active')],
+            'cabinet_access_level' => ['nullable', Rule::in(['read', 'accounting', 'full'])],
         ]);
 
+        $managementMode = $validated['management_mode'] ?? ($company->management_mode ?: 'SELF_MANAGED');
+        $cabinetId = array_key_exists('cabinet_id', $validated) ? $validated['cabinet_id'] : $company->cabinet_id;
+        if ($managementMode !== 'SELF_MANAGED' && ! $cabinetId) {
+            return back()->withErrors(['cabinet_id' => 'Un cabinet doit être associé à ce mode de gestion.'])->withInput();
+        }
+
         $profileFields = ['tax_regime', 'annual_turnover', 'tax_activity', 'has_approved_management_center', 'tax_service_center'];
-        DB::transaction(function () use ($company, $validated, $profileFields, $request): void {
+        DB::transaction(function () use ($company, $validated, $profileFields, $request, $managementMode, $cabinetId): void {
             $company->update(array_diff_key($validated, array_flip($profileFields)));
+            $this->syncCabinetLink(
+                $company,
+                $cabinetId,
+                $managementMode,
+                $validated['cabinet_access_level'] ?? 'full',
+            );
             app(CompanyTaxProfileService::class)->update(
                 $company,
                 array_intersect_key($validated, array_flip($profileFields)),
@@ -233,5 +276,42 @@ class CompanyController extends Controller
         } catch (\Exception $e) {
             return back()->with('error', 'Impossible de supprimer : ' . $e->getMessage());
         }
+    }
+
+    private function syncCabinetLink(Company $company, ?int $cabinetId, string $managementMode, string $accessLevel): void
+    {
+        $previousCabinetId = $company->cabinet_id;
+        $company->update([
+            'cabinet_id' => $cabinetId,
+            'management_mode' => $managementMode,
+        ]);
+
+        DB::table('cabinet_company_access')
+            ->where('company_id', $company->id)
+            ->update(['is_active' => false, 'updated_at' => now()]);
+
+        if (! $cabinetId) {
+            if ($previousCabinetId) {
+                $this->audit->record(request()->user(), $company, 'company.cabinet_unlinked', 'cabinet:'.$previousCabinetId, 'success');
+            }
+
+            return;
+        }
+
+        DB::table('cabinet_company_access')->updateOrInsert(
+            ['cabinet_id' => $cabinetId, 'company_id' => $company->id],
+            [
+                'access_level' => $accessLevel,
+                'permissions' => json_encode($this->tenantAccess->permissionsForLevel($accessLevel)),
+                'mandate' => true,
+                'is_active' => true,
+                'created_at' => now(),
+                'updated_at' => now(),
+            ],
+        );
+        $this->audit->record(request()->user(), $company, 'company.cabinet_linked', 'cabinet:'.$cabinetId, 'success', [
+            'access_level' => $accessLevel,
+            'management_mode' => $managementMode,
+        ]);
     }
 }

@@ -35,6 +35,9 @@ export default function Index({ auth, companies, filters, metrics }: any) {
                     <h1 className="text-2xl font-bold"> Gestion des Entreprises</h1>
                     <div className="flex items-center gap-3">
                         <ViewSwitcher value={view} onChange={setView} />
+                        <Link href="/super-admin/cabinets" className="rounded border px-4 py-2 text-sm text-gray-700 hover:bg-gray-50">
+                            Cabinets
+                        </Link>
                         <Link href="/super-admin/companies/create" className="rounded bg-blue-600 px-4 py-2 text-white hover:bg-blue-700">
                             + Nouvelle entreprise
                         </Link>

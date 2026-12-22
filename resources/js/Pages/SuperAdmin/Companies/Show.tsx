@@ -10,6 +10,8 @@ interface CompanyDetail {
     id: number; name: string; short_name: string | null; slug: string; email: string | null; phone: string | null;
     address: string | null; rccm: string | null; tax_id: string | null; currency: string; timezone: string;
     is_active: boolean; suspended_at: string | null; users: CompanyUser[];
+    cabinet_id: number | null; management_mode: string; cabinet?: { id: number; name: string } | null;
+    cabinet_access?: Array<{ access_level: string; is_active: boolean }>;
 }
 interface Stats { employees: number; payslips: number; clients: number; invoices: number; }
 const formatMoney = (v: number) => (v || 0).toLocaleString('fr-FR') + ' FCFA';
@@ -80,6 +82,9 @@ export default function Show({ company, stats, subscription, plans }: { company:
                             <Info label="N° fiscal" value={company.tax_id} />
                             <Info label="Devise" value={company.currency} />
                             <Info label="Fuseau horaire" value={company.timezone} />
+                            <Info label="Mode de gestion" value={company.management_mode} />
+                            <Info label="Cabinet" value={company.cabinet?.name ?? null} />
+                            <Info label="Niveau d’accès cabinet" value={company.cabinet_access?.[0]?.access_level ?? null} />
                             {company.suspended_at && <Info label="Suspendue depuis" value={new Date(company.suspended_at).toLocaleDateString('fr-FR')} />}
                         </dl>
                     </div>

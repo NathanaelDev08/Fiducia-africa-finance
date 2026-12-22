@@ -33,6 +33,7 @@ return Application::configure(basePath: dirname(__DIR__))
             'module' => \App\Http\Middleware\CheckModuleAccess::class,
             'set_active_company' => \App\Http\Middleware\SetActiveCompany::class,
             'company.required' => \App\Http\Middleware\EnsureCompanyActive::class,
+            'tenant.audit' => \App\Http\Middleware\AuditTenantAccess::class,
             'role' => \App\Http\Middleware\CheckRole::class,
             'support.account' => \App\Http\Middleware\EnsureSupportAccount::class,
         ]);

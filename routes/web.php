@@ -5,6 +5,7 @@ use App\Http\Controllers\AppLauncherController;
 use App\Http\Controllers\Auth\FirstLoginOtpController;
 use App\Http\Controllers\Auth\ForcePasswordChangeController;
 use App\Http\Controllers\CompanySwitchController;
+use App\Http\Controllers\TenantManagementController;
 use App\Http\Controllers\DocumentController;
 use App\Http\Controllers\ErpDashboardController;
 use App\Http\Controllers\FeedbackController;
@@ -85,7 +86,7 @@ Route::middleware(['auth', 'support.account'])->prefix('support')->name('support
     Route::post('/end', [SupportController::class, 'endSession'])->name('end');
 });
 
-Route::middleware(['auth', 'verified'])->group(function () {
+Route::middleware(['auth', 'verified', 'company.required'])->group(function () {
     Route::get('/dashboard', ErpDashboardController::class)->name('dashboard');
     Route::get('/applications', AppLauncherController::class)->name('applications.index');
     Route::patch('/dashboard/preferences', [ErpDashboardController::class, 'updatePreferences'])->name('dashboard.preferences');
@@ -122,17 +123,18 @@ Route::middleware(['auth', 'verified'])->group(function () {
     Route::get('/rapports/paie', [RapportsController::class, 'paie'])->name('reports.paie');
     Route::get('/rapports/fiscaux', [RapportsController::class, 'fiscaux'])->name('reports.fiscaux');
 
-    // Routes Profil
+});
+
+Route::middleware(['auth', 'verified'])->group(function () {
     Route::get('/profile', [ProfileController::class, 'edit'])->name('profile.edit');
     Route::patch('/profile', [ProfileController::class, 'update'])->name('profile.update');
     Route::delete('/profile', [ProfileController::class, 'destroy'])->name('profile.destroy');
-
 });
 
 require __DIR__.'/auth.php';
 
 // ===== États financiers (Reporting) =====
-Route::middleware(['auth'])->prefix('rapports')->name('reporting.')->group(function () {
+Route::middleware(['auth', 'company.required'])->prefix('rapports')->name('reporting.')->group(function () {
     Route::get('/', [ReportingController::class, 'index'])->name('index');
     Route::get('/balance', [ReportingController::class, 'trialBalance'])->name('trial-balance');
     Route::get('/resultat', [ReportingController::class, 'profitAndLoss'])->name('profit-and-loss');
@@ -140,14 +142,14 @@ Route::middleware(['auth'])->prefix('rapports')->name('reporting.')->group(funct
 });
 
 // ===== Exports CSV Reporting =====
-Route::middleware(['auth'])->prefix('rapports')->name('reporting.')->group(function () {
+Route::middleware(['auth', 'company.required'])->prefix('rapports')->name('reporting.')->group(function () {
     Route::get('/export/balance', [ReportingController::class, 'exportTrialBalance'])->name('export-balance');
     Route::get('/export/resultat', [ReportingController::class, 'exportProfitAndLoss'])->name('export-resultat');
     Route::get('/export/bilan', [ReportingController::class, 'exportBalanceSheet'])->name('export-bilan');
 });
 
 // ===== Module Paie (complet) =====
-Route::middleware(['auth', 'set_active_company'])->prefix('paie')->name('payroll.')->group(function () {
+Route::middleware(['auth', 'set_active_company', 'company.required'])->prefix('paie')->name('payroll.')->group(function () {
     Route::get('/', [PayrollController::class, 'index'])->name('index');
     Route::get('/create', [PayrollController::class, 'create'])->name('create');
     Route::post('/', [PayrollController::class, 'store'])->name('store');
@@ -162,7 +164,7 @@ Route::middleware(['auth', 'set_active_company'])->prefix('paie')->name('payroll
 });
 
 // ===== Onglets Paie (données spécifiques) =====
-Route::middleware(['auth', 'set_active_company'])->prefix('paie')->name('payroll.')->group(function () {
+Route::middleware(['auth', 'set_active_company', 'company.required'])->prefix('paie')->name('payroll.')->group(function () {
     Route::get('/bulletins', [PayrollController::class, 'bulletins'])->name('bulletins');
     Route::get('/calculs', [PayrollController::class, 'calculs'])->name('calculs');
     Route::get('/integration', [PayrollController::class, 'integration'])->name('integration');
@@ -171,7 +173,7 @@ Route::middleware(['auth', 'set_active_company'])->prefix('paie')->name('payroll
 });
 
 // ===== CRUD Employés (RH) =====
-Route::middleware(['auth'])->prefix('hr')->name('hr.')->group(function () {
+Route::middleware(['auth', 'company.required'])->prefix('hr')->name('hr.')->group(function () {
     Route::get('/employees', [EmployeeController::class, 'index'])->name('employees.index');
     Route::post('/employees', [EmployeeController::class, 'store'])->name('employees.store');
     Route::get('/employees/{employee}', [EmployeeController::class, 'show'])->name('employees.show')->where('employee', '[0-9]+');
@@ -182,7 +184,7 @@ Route::middleware(['auth'])->prefix('hr')->name('hr.')->group(function () {
     Route::post('/employees/{employee}/photo', [EmployeeController::class, 'storePhoto'])->name('employees.photo.store');
 });
 
-Route::middleware(['auth', 'set_active_company'])->prefix('record-activities')->name('record-activities.')->group(function () {
+Route::middleware(['auth', 'set_active_company', 'company.required'])->prefix('record-activities')->name('record-activities.')->group(function () {
     Route::get('/{entityType}/{recordId}', [RecordActivityController::class, 'index'])
         ->where(['entityType' => 'employee|client|supplier|sales_invoice|purchase_invoice|pay_run|cash_register', 'recordId' => '[0-9]+'])
         ->name('index');
@@ -192,7 +194,7 @@ Route::middleware(['auth', 'set_active_company'])->prefix('record-activities')->
 });
 
 // ===== CRUD Référentiels RH =====
-Route::middleware(['auth'])->prefix('hr')->name('hr.')->group(function () {
+Route::middleware(['auth', 'company.required'])->prefix('hr')->name('hr.')->group(function () {
     Route::get('/referentials', [ReferentialController::class, 'index'])->name('referentials.index');
     Route::post('/referentials/departments', [ReferentialController::class, 'storeDepartment'])->name('referentials.departments.store');
     Route::put('/referentials/departments/{department}', [ReferentialController::class, 'updateDepartment'])->name('referentials.departments.update');
@@ -206,13 +208,13 @@ Route::middleware(['auth'])->prefix('hr')->name('hr.')->group(function () {
 });
 
 // Route temporaire pour visualiser le nouveau CRUD Employés
-Route::middleware(['auth'])->get('/hr/crud', [EmployeeController::class, 'index'])->name('hr.crud');
+Route::middleware(['auth', 'company.required'])->get('/hr/crud', [EmployeeController::class, 'index'])->name('hr.crud');
 
 // Redirige l'ancienne URL /rh vers /hr
 Route::redirect('/rh', '/hr');
 
 // ===== CRUD Comptabilité =====
-Route::middleware(['auth'])->prefix('accounting')->name('accounting.')->group(function () {
+Route::middleware(['auth', 'company.required'])->prefix('accounting')->name('accounting.')->group(function () {
     Route::post('/accounts', [AccountingController::class, 'storeAccount'])->name('accounts.store');
     Route::post('/accounts/import', [AccountingController::class, 'importAccounts'])->name('accounts.import');
     Route::put('/accounts/{account}', [AccountingController::class, 'updateAccount'])->name('accounts.update');
@@ -227,7 +229,7 @@ Route::middleware(['auth'])->prefix('accounting')->name('accounting.')->group(fu
 });
 
 // ===== CRUD Contrats / Congés / Documents =====
-Route::middleware(['auth'])->prefix('hr')->name('hr.')->group(function () {
+Route::middleware(['auth', 'company.required'])->prefix('hr')->name('hr.')->group(function () {
     Route::post('/contracts', [HrCrudController::class, 'storeContract'])->name('contracts.store');
     Route::put('/contracts/{contract}', [HrCrudController::class, 'updateContract'])->name('contracts.update');
     Route::delete('/contracts/{contract}', [HrCrudController::class, 'destroyContract'])->name('contracts.destroy');
@@ -242,7 +244,7 @@ Route::middleware(['auth'])->prefix('hr')->name('hr.')->group(function () {
 });
 
 // ===== Module Achats =====
-Route::middleware(['auth'])->prefix('achats')->name('purchasing.')->group(function () {
+Route::middleware(['auth', 'company.required'])->prefix('achats')->name('purchasing.')->group(function () {
     Route::get('/', [PurchasingController::class, 'index'])->name('index');
     Route::post('/suppliers', [PurchasingController::class, 'storeSupplier'])->name('suppliers.store');
     Route::put('/suppliers/{supplier}', [PurchasingController::class, 'updateSupplier'])->name('suppliers.update');
@@ -264,7 +266,7 @@ Route::middleware(['auth'])->prefix('achats')->name('purchasing.')->group(functi
 });
 
 // ===== Module Ventes =====
-Route::middleware(['auth'])->prefix('ventes')->name('sales.')->group(function () {
+Route::middleware(['auth', 'company.required'])->prefix('ventes')->name('sales.')->group(function () {
     Route::get('/', [SalesController::class, 'index'])->name('index');
     Route::post('/clients', [SalesController::class, 'storeClient'])->name('clients.store');
     Route::put('/clients/{client}', [SalesController::class, 'updateClient'])->name('clients.update');
@@ -289,7 +291,7 @@ Route::middleware(['auth'])->prefix('ventes')->name('sales.')->group(function ()
 });
 
 // ===== Module Immobilisations =====
-Route::middleware(['auth'])->prefix('immobilisations')->name('assets.')->group(function () {
+Route::middleware(['auth', 'company.required'])->prefix('immobilisations')->name('assets.')->group(function () {
     Route::get('/', [AssetsController::class, 'index'])->name('index');
     Route::post('/assets', [AssetsController::class, 'storeAsset'])->name('store');
     Route::put('/assets/{asset}', [AssetsController::class, 'updateAsset'])->name('update');
@@ -299,7 +301,7 @@ Route::middleware(['auth'])->prefix('immobilisations')->name('assets.')->group(f
 });
 
 // ===== Module Stock & Inventaire =====
-Route::middleware(['auth'])->prefix('stock')->name('inventory.')->group(function () {
+Route::middleware(['auth', 'company.required'])->prefix('stock')->name('inventory.')->group(function () {
     Route::get('/', [InventoryController::class, 'index'])->name('index');
     Route::post('/items', [InventoryController::class, 'storeItem'])->name('items.store');
     Route::put('/items/{item}', [InventoryController::class, 'updateItem'])->name('items.update');
@@ -309,9 +311,9 @@ Route::middleware(['auth'])->prefix('stock')->name('inventory.')->group(function
 });
 
 // ===== Module Trésorerie =====
-Route::middleware(['auth'])->get('/caisse', [CashController::class, 'index'])->name('cash.index');
+Route::middleware(['auth', 'company.required'])->get('/caisse', [CashController::class, 'index'])->name('cash.index');
 
-Route::middleware(['auth'])->prefix('tresorerie')->name('treasury.')->group(function () {
+Route::middleware(['auth', 'company.required'])->prefix('tresorerie')->name('treasury.')->group(function () {
     Route::get('/', [TreasuryController::class, 'index'])->name('index');
     Route::post('/statements', [TreasuryController::class, 'storeStatement'])->name('store');
     Route::post('/statements/import', [TreasuryController::class, 'importStatement'])->name('import');
@@ -332,7 +334,7 @@ Route::middleware(['auth'])->prefix('tresorerie')->name('treasury.')->group(func
 });
 
 // ===== Fonctions transverses =====
-Route::middleware(['auth', 'set_active_company'])->group(function () {
+Route::middleware(['auth', 'set_active_company', 'company.required'])->group(function () {
     Route::get('/devises', [SystemController::class, 'currencies'])->name('currencies.index');
     Route::post('/devises', [SystemController::class, 'storeRate'])->name('currencies.store');
     Route::delete('/devises/{rate}', [SystemController::class, 'destroyRate'])->name('currencies.destroy');
@@ -362,19 +364,35 @@ Route::middleware(['auth', 'set_active_company'])->group(function () {
 });
 
 // ===== Formulaire Employé (création / édition) =====
-Route::middleware(['auth'])->group(function () {
+Route::middleware(['auth', 'company.required'])->group(function () {
     Route::get('/hr/employees/create', [EmployeeController::class, 'create'])->name('hr.employees.create');
     Route::get('/hr/employees/{employee}/edit', [EmployeeController::class, 'edit'])->name('hr.employees.edit');
 });
 
 // ===== Changement d'entreprise =====
-Route::middleware(['auth'])->group(function () {
+Route::middleware(['auth', 'tenant.audit'])->group(function () {
     Route::get('/companies', [CompanySwitchController::class, 'index'])->name('companies.index');
+    Route::get('/companies/select', [CompanySwitchController::class, 'choose'])->name('companies.choose');
     Route::post('/companies/{company}/switch', [CompanySwitchController::class, 'switch'])->name('companies.switch');
 });
 
+Route::middleware(['auth', 'verified', 'tenant.audit'])->group(function () {
+    Route::get('/me/companies', [TenantManagementController::class, 'companies'])->name('tenant.companies');
+    Route::post('/companies', [TenantManagementController::class, 'createCompany'])->name('tenant.companies.create');
+    Route::post('/companies/{company}/members', [TenantManagementController::class, 'addCompanyMember'])
+        ->name('tenant.companies.members.add');
+    Route::delete('/companies/{company}/members/{member}', [TenantManagementController::class, 'removeCompanyMember'])
+        ->name('tenant.companies.members.remove');
+    Route::post('/cabinet/companies/{company}/link', [TenantManagementController::class, 'linkCabinet'])
+        ->name('tenant.cabinet.link');
+    Route::delete('/cabinet/companies/{company}/link', [TenantManagementController::class, 'unlinkCabinet'])
+        ->name('tenant.cabinet.unlink');
+    Route::post('/auth/switch-company', [TenantManagementController::class, 'switchCompany'])
+        ->name('tenant.company.switch');
+});
+
 // ===== Recherche globale =====
-Route::middleware(['auth'])->group(function () {
+Route::middleware(['auth', 'company.required'])->group(function () {
     Route::get('/recherche', [SystemController::class, 'searchPage'])->name('search');
     Route::get('/recherche/json', [SystemController::class, 'search'])->name('search.json');
 });
@@ -389,7 +407,7 @@ Route::middleware(['auth'])->group(function () {
 });
 
 // ===== Module Paramétrage (Settings) =====
-Route::middleware(['auth'])->prefix('parametrage')->name('settings.')->group(function () {
+Route::middleware(['auth', 'company.required'])->prefix('parametrage')->name('settings.')->group(function () {
     Route::get('/', [SettingsController::class, 'index'])->name('index');
     Route::post('/custom-fields', [CustomFieldController::class, 'store'])->name('custom-fields.store');
     Route::delete('/custom-fields/{customField}', [CustomFieldController::class, 'destroy'])->name('custom-fields.destroy');
@@ -407,18 +425,18 @@ Route::middleware(['auth'])->prefix('parametrage')->name('settings.')->group(fun
 });
 
 // ===== Bulletin : aperçu (stream) + suppression =====
-Route::middleware(['auth'])->group(function () {
+Route::middleware(['auth', 'company.required'])->group(function () {
     Route::delete('/paie/bulletins/{payslip}', [PayrollController::class, 'payslipDestroy'])->name('payroll.payslip.destroy');
 });
 
 // ===== Routes bulletin PDF et aperçu =====
-Route::middleware(['auth'])->group(function () {
+Route::middleware(['auth', 'company.required'])->group(function () {
     Route::get('/paie/bulletins/{payslip}/pdf', [PayrollController::class, 'payslipPdf'])->name('payroll.payslip.pdf');
     Route::get('/paie/bulletins/{payslip}/apercu', [PayrollController::class, 'payslipView'])->name('payroll.payslip.view');
 });
 
 // ===== Fiscalité : onglets + actions =====
-Route::middleware(['auth'])->prefix('fiscalite')->name('tax.')->group(function () {
+Route::middleware(['auth', 'company.required'])->prefix('fiscalite')->name('tax.')->group(function () {
     Route::get('/', [TaxController::class, 'index'])->name('index');
     Route::post('/taxes', [TaxController::class, 'storeTax'])->name('taxes.store');
     Route::put('/taxes/{tax}', [TaxController::class, 'updateTax'])->name('taxes.update');
@@ -451,7 +469,7 @@ Route::middleware(['auth'])->prefix('fiscalite')->name('tax.')->group(function (
 });
 
 // ===== Documents : factures + reçus PDF =====
-Route::middleware(['auth'])->prefix('documents')->name('documents.')->group(function () {
+Route::middleware(['auth', 'company.required'])->prefix('documents')->name('documents.')->group(function () {
     Route::post('/pieces-jointes', [\App\Http\Controllers\FinancialAttachmentController::class, 'store'])->name('attachments.store');
     Route::get('/pieces-jointes/{attachmentId}', [\App\Http\Controllers\FinancialAttachmentController::class, 'download'])->whereNumber('attachmentId')->name('attachments.download');
     Route::get('/factures/{id}/apercu', [DocumentController::class, 'invoiceView'])->name('invoice.view');
@@ -465,7 +483,7 @@ Route::middleware(['auth'])->prefix('documents')->name('documents.')->group(func
 });
 
 // ===== Centre des documents + devis/commandes =====
-Route::middleware(['auth'])->prefix('documents')->name('documents.')->group(function () {
+Route::middleware(['auth', 'company.required'])->prefix('documents')->name('documents.')->group(function () {
     Route::get('/', [DocumentController::class, 'index'])->name('index');
     Route::get('/devis/{id}/apercu', [DocumentController::class, 'orderView'])->name('order.view');
     Route::get('/devis/{id}/pdf', [DocumentController::class, 'orderPdf'])->name('order.pdf');
@@ -492,7 +510,7 @@ Route::middleware(['auth', 'throttle:5,1'])->group(function () {
         ->name('password.force-update');
 });
 // ═══ Routes Paramètres (Settings) ═══
-Route::middleware(['auth'])->prefix('parametrage')->name('settings.')->group(function () {
+Route::middleware(['auth', 'company.required'])->prefix('parametrage')->name('settings.')->group(function () {
     Route::get('/', [SettingsController::class, 'index'])
         ->name('index');
     Route::put('/company/{company}', [SettingsController::class, 'updateCompany'])
@@ -512,7 +530,7 @@ Route::middleware(['auth', 'super.admin'])->prefix('super-admin')->name('um.')->
 });
 
 // ═══ Settings CRUD (ajout) ═══
-Route::middleware(['auth'])->prefix('parametrage/crud')->name('settings.crud.')->group(function () {
+Route::middleware(['auth', 'company.required'])->prefix('parametrage/crud')->name('settings.crud.')->group(function () {
     Route::post('/taxes', [SettingsController::class, 'storeTax'])->name('tax.store');
     Route::put('/taxes/{id}', [SettingsController::class, 'updateTax'])->name('tax.update');
     Route::delete('/taxes/{id}', [SettingsController::class, 'destroyTax'])->name('tax.destroy');

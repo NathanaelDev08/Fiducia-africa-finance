@@ -337,7 +337,14 @@ class CompanyUserManagementAuthorizationTest extends TestCase
                 'role' => 'employee',
                 'modules' => [$module->id],
             ])
-            ->assertSessionHasErrors('company_id');
+            ->assertForbidden();
+
+        $this->assertDatabaseHas('audit_logs', [
+            'user_id' => $companyAdmin->id,
+            'company_id' => $company->id,
+            'action' => 'company.scope_mismatch',
+            'result' => 'denied',
+        ]);
 
         $this->actingAs($companyAdmin)
             ->post('/parametrage/users', [

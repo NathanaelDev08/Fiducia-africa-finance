@@ -3,6 +3,7 @@
 namespace Tests\Feature;
 
 use App\Mail\FirstLoginOtpMail;
+use App\Models\Company;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Mail;
@@ -20,6 +21,7 @@ class FirstLoginOtpTest extends TestCase
             'first_login_otp_required' => true,
             'first_login_otp_verified_at' => null,
         ]);
+        $this->giveCompanyAccess($user);
 
         $this->post('/login', [
             'email' => $user->email,
@@ -55,6 +57,7 @@ class FirstLoginOtpTest extends TestCase
             'first_login_otp_required' => true,
             'first_login_otp_verified_at' => null,
         ]);
+        $this->giveCompanyAccess($user);
 
         $this->post('/login', [
             'email' => $user->email,
@@ -71,5 +74,20 @@ class FirstLoginOtpTest extends TestCase
         $this->get('/otp')->assertOk();
         $this->post('/otp/verify', ['code' => $code])->assertRedirect('/dashboard');
         $this->get('/dashboard')->assertRedirect(route('password.change'));
+    }
+
+    private function giveCompanyAccess(User $user): void
+    {
+        $company = Company::create([
+            'name' => 'OTP Company',
+            'slug' => 'otp-company',
+            'currency' => 'XOF',
+            'timezone' => 'Africa/Abidjan',
+            'is_active' => true,
+        ]);
+        $user->companies()->attach($company->id, [
+            'role' => 'admin',
+            'is_active' => true,
+        ]);
     }
 }

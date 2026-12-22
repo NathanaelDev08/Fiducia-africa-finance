@@ -11,8 +11,35 @@ class CheckModuleAccess
         if (!$user) abort(401);
         if ($user->isSuperAdmin()) return $next($request);
 
-        $mod = SystemModule::where('code', $code)->first();
         $requiredPermissions = $this->requiredPermissions($request);
+        $tenantAccess = $request->attributes->get('tenant_access');
+
+        if ($tenantAccess?->source === 'cabinet_mandate') {
+            foreach ($requiredPermissions as $permission) {
+                abort_unless(
+                    $tenantAccess->allowsModule($code, $permission),
+                    403,
+                    'Les permissions du mandat ne permettent pas cette action.'
+                );
+            }
+
+            return $next($request);
+        }
+
+        if ($tenantAccess?->source === 'company_membership'
+            && array_key_exists('modules', $tenantAccess->permissions)) {
+            foreach ($requiredPermissions as $permission) {
+                abort_unless(
+                    $tenantAccess->allowsModule($code, $permission),
+                    403,
+                    'Les permissions de cette société ne permettent pas cette action.'
+                );
+            }
+
+            return $next($request);
+        }
+
+        $mod = SystemModule::where('code', $code)->first();
 
         if ($mod?->is_base_module && $requiredPermissions === ['can_view']) {
             return $next($request);

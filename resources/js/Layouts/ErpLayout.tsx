@@ -342,7 +342,7 @@ export default function ErpLayout({ children }: PropsWithChildren) {
                                                         <button
                                                             key={c.id}
                                                             type="button"
-                                                            onClick={() => router.post(route('companies.switch', c.id))}
+                                                            onClick={() => router.post('/auth/switch-company', { company_id: c.id })}
                                                             className={'flex w-full items-center justify-between rounded-md px-3 py-2 text-left text-sm ' + (currentCompany?.id === c.id ? 'bg-brand-navy-light text-brand-navy dark:bg-brand-navy/40 dark:text-brand-gold-light' : 'text-gray-700 hover:bg-gray-100 dark:text-gray-200 dark:hover:bg-gray-700')}
                                                         >
                                                             <span className="truncate">{c.name}</span>

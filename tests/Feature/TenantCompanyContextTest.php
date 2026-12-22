@@ -3,6 +3,8 @@
 namespace Tests\Feature;
 
 use App\Models\Company;
+use App\Models\Cabinet;
+use App\Models\CabinetCompanyAccess;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\Request;
@@ -25,6 +27,16 @@ class TenantCompanyContextTest extends TestCase
                 'shared_company_id' => view()->shared('currentCompany')?->id,
             ]);
         });
+        Route::middleware(['web', 'auth', 'company.required'])
+            ->post('/_test/tenant-scope', fn () => response()->json(['ok' => true]));
+        Route::middleware(['web', 'auth', 'company.required'])
+            ->get('/_test/tenant-required', fn (Request $request) => response()->json([
+                'company_id' => $request->attributes->get('company')?->id,
+            ]));
+        Route::middleware(['web', 'auth', 'company.required', 'module:accounting'])
+            ->get('/_test/cabinet-accounting', fn () => response()->json(['ok' => true]));
+        Route::middleware(['web', 'auth', 'company.required', 'module:accounting'])
+            ->post('/_test/cabinet-accounting', fn () => response()->json(['ok' => true]));
     }
 
     public function test_context_uses_only_an_active_company_membership(): void
@@ -137,6 +149,191 @@ class TenantCompanyContextTest extends TestCase
             ->assertRedirect('/login?blocked=1');
 
         $this->assertGuest();
+    }
+
+    public function test_cabinet_user_only_gets_companies_with_an_active_mandate(): void
+    {
+        $cabinet = Cabinet::create(['name' => 'Cabinet actif', 'status' => 'active']);
+        $user = User::factory()->create(['type' => 'CABINET']);
+        $user->cabinets()->attach($cabinet->id, ['role' => 'admin', 'is_active' => true]);
+        $company = $this->createCompany('cabinet-company');
+        $company->update(['cabinet_id' => $cabinet->id, 'management_mode' => 'CABINET_MANAGED']);
+        CabinetCompanyAccess::create([
+            'cabinet_id' => $cabinet->id,
+            'company_id' => $company->id,
+            'access_level' => 'full',
+            'permissions' => ['modules' => ['accounting' => ['can_view' => true, 'can_edit' => false]]],
+            'mandate' => true,
+            'is_active' => true,
+        ]);
+
+        $this->actingAs($user)
+            ->withSession(['active_company_id' => $company->id])
+            ->get('/_test/current-company')
+            ->assertOk()
+            ->assertJson(['company_id' => $company->id]);
+
+        $this->get('/me/companies')
+            ->assertOk()
+            ->assertJsonCount(1)
+            ->assertJsonFragment(['id' => $company->id, 'management_mode' => 'CABINET_MANAGED']);
+    }
+
+    public function test_self_managed_company_without_explicit_mandate_is_denied_to_cabinet(): void
+    {
+        $cabinet = Cabinet::create(['name' => 'Cabinet sans mandat', 'status' => 'active']);
+        $user = User::factory()->create(['type' => 'CABINET']);
+        $user->cabinets()->attach($cabinet->id, ['role' => 'admin', 'is_active' => true]);
+        $company = $this->createCompany('self-managed-company');
+        $company->update(['cabinet_id' => $cabinet->id, 'management_mode' => 'SELF_MANAGED']);
+        CabinetCompanyAccess::create([
+            'cabinet_id' => $cabinet->id,
+            'company_id' => $company->id,
+            'access_level' => 'read',
+            'permissions' => ['modules' => ['accounting' => ['can_view' => true]]],
+            'mandate' => false,
+            'is_active' => true,
+        ]);
+
+        $this->actingAs($user)
+            ->withSession(['active_company_id' => $company->id])
+            ->get('/_test/current-company')
+            ->assertRedirect('/login');
+
+        $this->assertGuest();
+    }
+
+    public function test_revoking_a_cabinet_link_blocks_the_next_request_immediately(): void
+    {
+        $cabinet = Cabinet::create(['name' => 'Cabinet révocation', 'status' => 'active']);
+        $user = User::factory()->create(['type' => 'CABINET']);
+        $user->cabinets()->attach($cabinet->id, ['role' => 'admin', 'is_active' => true]);
+        $company = $this->createCompany('revoked-company');
+        $company->update(['cabinet_id' => $cabinet->id, 'management_mode' => 'HYBRID']);
+        $link = CabinetCompanyAccess::create([
+            'cabinet_id' => $cabinet->id,
+            'company_id' => $company->id,
+            'access_level' => 'explicit',
+            'permissions' => ['modules' => ['accounting' => ['can_view' => true, 'can_edit' => false]]],
+            'mandate' => true,
+            'is_active' => true,
+        ]);
+
+        $this->actingAs($user)
+            ->withSession(['active_company_id' => $company->id])
+            ->get('/_test/current-company')
+            ->assertOk();
+
+        $link->update(['is_active' => false]);
+
+        $this->get('/_test/current-company')->assertRedirect('/login');
+        $this->assertGuest();
+    }
+
+    public function test_company_id_tampering_is_forbidden_and_audited(): void
+    {
+        $user = User::factory()->create();
+        $companyA = $this->createCompany('scope-company-a');
+        $companyB = $this->createCompany('scope-company-b');
+        $user->companies()->attach($companyA->id, ['role' => 'admin-company', 'is_active' => true]);
+        $user->companies()->attach($companyB->id, ['role' => 'admin-company', 'is_active' => true]);
+
+        $this->actingAs($user)
+            ->withSession(['active_company_id' => $companyA->id])
+            ->post('/_test/tenant-scope', ['company_id' => $companyB->id])
+            ->assertForbidden();
+
+        $this->assertDatabaseHas('audit_logs', [
+            'user_id' => $user->id,
+            'company_id' => $companyA->id,
+            'action' => 'company.scope_mismatch',
+            'result' => 'denied',
+        ]);
+    }
+
+    public function test_switch_endpoint_rejects_an_unaffiliated_company_and_records_the_denial(): void
+    {
+        $user = User::factory()->create();
+        $companyA = $this->createCompany('switch-company-a');
+        $companyB = $this->createCompany('switch-company-b');
+        $user->companies()->attach($companyA->id, ['role' => 'employee', 'is_active' => true]);
+
+        $this->actingAs($user)
+            ->withSession(['active_company_id' => $companyA->id])
+            ->post('/auth/switch-company', ['company_id' => $companyB->id])
+            ->assertForbidden();
+
+        $this->assertDatabaseHas('audit_logs', [
+            'user_id' => $user->id,
+            'action' => 'tenant.access_denied',
+            'resource' => 'tenant.company.switch',
+            'result' => 'denied',
+        ]);
+        $this->assertSame($companyA->id, session('active_company_id'));
+    }
+
+    public function test_multi_company_user_must_choose_a_company_before_business_access(): void
+    {
+        $user = User::factory()->create();
+        $companyA = $this->createCompany('choose-company-a');
+        $companyB = $this->createCompany('choose-company-b');
+        $user->companies()->attach($companyA->id, ['role' => 'employee', 'is_active' => true]);
+        $user->companies()->attach($companyB->id, ['role' => 'employee', 'is_active' => true]);
+
+        $this->actingAs($user)
+            ->get('/_test/tenant-required')
+            ->assertRedirect(route('companies.choose'));
+
+        $this->get('/companies/select')
+            ->assertOk()
+            ->assertInertia(fn ($page) => $page->component('Companies/Select')
+                ->has('companies', 2));
+
+        $this->postJson('/auth/switch-company', ['company_id' => $companyB->id])
+            ->assertOk()
+            ->assertJson(['id' => $companyB->id]);
+
+        $this->get('/_test/tenant-required')
+            ->assertOk()
+            ->assertJson(['company_id' => $companyB->id]);
+    }
+
+    public function test_revoked_company_membership_blocks_the_next_scoped_request(): void
+    {
+        $user = User::factory()->create();
+        $company = $this->createCompany('revoked-company-membership');
+        $user->companies()->attach($company->id, ['role' => 'employee', 'is_active' => true]);
+
+        $this->actingAs($user)
+            ->withSession(['active_company_id' => $company->id])
+            ->get('/_test/current-company')
+            ->assertOk();
+
+        $user->companies()->updateExistingPivot($company->id, ['is_active' => false]);
+
+        $this->get('/_test/current-company')->assertRedirect('/login');
+        $this->assertGuest();
+    }
+
+    public function test_cabinet_module_permissions_are_enforced_for_business_actions(): void
+    {
+        $cabinet = Cabinet::create(['name' => 'Cabinet permissions', 'status' => 'active']);
+        $user = User::factory()->create(['type' => 'CABINET']);
+        $user->cabinets()->attach($cabinet->id, ['role' => 'member', 'is_active' => true]);
+        $company = $this->createCompany('permission-company');
+        $company->update(['cabinet_id' => $cabinet->id, 'management_mode' => 'HYBRID']);
+        CabinetCompanyAccess::create([
+            'cabinet_id' => $cabinet->id,
+            'company_id' => $company->id,
+            'access_level' => 'explicit',
+            'permissions' => ['modules' => ['accounting' => ['can_view' => true, 'can_create' => false, 'can_edit' => false]]],
+            'mandate' => true,
+            'is_active' => true,
+        ]);
+
+        $this->actingAs($user)->withSession(['active_company_id' => $company->id]);
+        $this->get('/_test/cabinet-accounting')->assertOk();
+        $this->post('/_test/cabinet-accounting')->assertForbidden();
     }
 
     private function createCompany(string $slug, bool $isActive = true, bool $isBlocked = false): Company

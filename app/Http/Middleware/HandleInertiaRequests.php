@@ -3,6 +3,7 @@
 namespace App\Http\Middleware;
 
 use App\Models\Company;
+use App\Services\TenantCompanyAccessService;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Schema;
@@ -44,7 +45,11 @@ class HandleInertiaRequests extends Middleware
                 'created_user' => $request->session()->get('created_user'),
                 'access_message' => $request->session()->get('access_message'),
             ],
-            'companies' => $request->user() ? $request->user()->companies : [],
+            'companies' => $request->user()
+                ? app(TenantCompanyAccessService::class)->accessibleCompanies($request->user())
+                    ->map(fn (Company $company): array => ['id' => $company->id, 'name' => $company->name])
+                    ->all()
+                : [],
             'activeCompanyId' => $request->session()->get('active_company_id'),
             'currentCompany' => $currentCompany,
             'locale' => $this->localeFor($currentCompany),
