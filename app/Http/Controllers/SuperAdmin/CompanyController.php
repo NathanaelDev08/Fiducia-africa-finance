@@ -68,6 +68,7 @@ class CompanyController extends Controller
             'timezone' => 'required|string',
             'admin_name' => 'required|string|max:255',
             'admin_email' => 'required|email|max:255|unique:users,email',
+            'admin_password' => 'required|string|min:8|confirmed',
         ]);
 
         try {
@@ -87,6 +88,7 @@ class CompanyController extends Controller
                     'email' => $validated['admin_email'],
                     'company_id' => $company->id,
                     'role' => 'admin-company',
+                    'password' => $validated['admin_password'],
                     'modules' => $moduleIds,
                     'module_permissions' => $modulePermissions,
                 ], $request->user());
@@ -94,14 +96,16 @@ class CompanyController extends Controller
                 return [$company, $admin];
             });
 
-            $emailSent = $this->users->sendInvitation($provisionedAdmin, $request->user()->name);
-            $message = $emailSent
-                ? "Entreprise '{$company->name}' créée. Le lien d’activation a été envoyé à {$provisionedAdmin['user']->email}."
-                : "Entreprise '{$company->name}' créée, mais l’e-mail d’activation n’a pas pu être envoyé à {$provisionedAdmin['user']->email}. Vérifiez la configuration e-mail puis renvoyez l’invitation.";
-
             return redirect()
                 ->route('super-admin.companies.index')
-                ->with($emailSent ? 'success' : 'error', $message);
+                ->with('success', "Entreprise '{$company->name}' créée. L’administrateur {$provisionedAdmin['user']->email} peut se connecter avec les identifiants indiqués.")
+                ->with('access_message', implode("\n", [
+                    'Accès Fiducia',
+                    "Entreprise : {$company->name}",
+                    "Identifiant : {$provisionedAdmin['user']->email}",
+                    "Mot de passe : {$validated['admin_password']}",
+                    'Connexion : ' . route('login'),
+                ]));
         } catch (\Throwable $exception) {
             Log::error('Échec du provisionnement d’une entreprise.', [
                 'exception' => $exception->getMessage(),

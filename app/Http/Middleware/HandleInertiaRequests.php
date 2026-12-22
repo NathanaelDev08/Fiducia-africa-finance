@@ -42,6 +42,7 @@ class HandleInertiaRequests extends Middleware
                 'error' => $request->session()->get('error'),
                 'activation_url' => $request->session()->get('activation_url'),
                 'created_user' => $request->session()->get('created_user'),
+                'access_message' => $request->session()->get('access_message'),
             ],
             'companies' => $request->user() ? $request->user()->companies : [],
             'activeCompanyId' => $request->session()->get('active_company_id'),

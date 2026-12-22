@@ -47,6 +47,9 @@ export default function Show({ company, stats, subscription, plans }: { company:
                         <p className="text-sm text-gray-500 mt-1">{company.short_name || company.slug}</p>
                     </div>
                     <div className="flex gap-2">
+                        <Link href={`/super-admin/users/create?company_id=${company.id}`} className="rounded bg-blue-600 px-4 py-2 text-sm text-white hover:bg-blue-700">
+                            Ajouter un utilisateur
+                        </Link>
                         <Link href={`/super-admin/companies/${company.id}/edit`} className="crud-action-button">
                              Éditer
                         </Link>

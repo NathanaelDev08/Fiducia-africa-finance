@@ -28,6 +28,21 @@ class UserProvisioningService
     public function createUser(array $data, User $invitedBy): array
     {
         $provisioned = DB::transaction(fn () => $this->provisionUser($data, $invitedBy));
+        if (isset($data['password']) && is_string($data['password']) && $data['password'] !== '') {
+            $company = $provisioned['user']->companies()->whereKey($data['company_id'])->first();
+
+            return [
+                'user' => $provisioned['user'],
+                'email_sent' => true,
+                'activation_url' => null,
+                'access_message' => $this->buildAccessMessage(
+                    $provisioned['user'],
+                    $data['password'],
+                    $company?->name,
+                ),
+            ];
+        }
+
         $activationUrl = route('activation.show', [
             'user' => $provisioned['user']->id,
             'token' => $provisioned['activation_token'],
@@ -45,6 +60,9 @@ class UserProvisioningService
     {
         $companyId = (int) ($data['company_id'] ?? 0);
         $requestedRole = (string) ($data['role'] ?? 'employee');
+        $directPassword = array_key_exists('password', $data) && is_string($data['password']) && $data['password'] !== ''
+            ? $data['password']
+            : null;
         $company = Company::query()->whereKey($companyId)->where('is_active', true)->first();
 
         if (! $company) {
@@ -71,11 +89,11 @@ class UserProvisioningService
         $user = User::create([
             'name' => $data['name'],
             'email' => strtolower($data['email']),
-            'password' => Hash::make(Str::random(64)),
-            'email_verified_at' => null,
-            'must_change_password' => true,
+            'password' => Hash::make($directPassword ?: Str::random(64)),
+            'email_verified_at' => $directPassword === null ? null : now(),
+            'must_change_password' => $directPassword === null,
             'is_active' => true,
-            'first_login_otp_required' => true,
+            'first_login_otp_required' => $directPassword === null,
         ]);
 
         $pivotRole = $requestedRole === 'admin-company' ? 'admin' : $requestedRole;
@@ -90,7 +108,7 @@ class UserProvisioningService
 
         return [
             'user' => $user,
-            'activation_token' => $this->activation->issue($user),
+            'activation_token' => $directPassword === null ? $this->activation->issue($user) : null,
         ];
     }
 
@@ -141,6 +159,20 @@ class UserProvisioningService
             'email_sent' => $emailSent,
             'activation_url' => $emailSent ? null : $activationUrl,
         ];
+    }
+
+    private function buildAccessMessage(User $user, string $password, ?string $companyName): string
+    {
+        $loginUrl = route('login');
+        $lines = [
+            'Accès Fiducia',
+            $companyName ? "Entreprise : {$companyName}" : null,
+            "Identifiant : {$user->email}",
+            "Mot de passe : {$password}",
+            "Connexion : {$loginUrl}",
+        ];
+
+        return implode("\n", array_filter($lines, fn (?string $line) => $line !== null));
     }
 
     private function buildModuleSync(array $moduleIds, array $modulePermissions): array

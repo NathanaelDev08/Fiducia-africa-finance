@@ -76,6 +76,38 @@ class CompanyUserManagementAuthorizationTest extends TestCase
         $this->assertDatabaseMissing('users', ['email' => 'new-employee@example.com']);
     }
 
+    public function test_super_admin_can_create_company_admin_with_direct_password(): void
+    {
+        $superAdmin = User::factory()->create(['email' => 'super-admin-company@fiducia-africa.local']);
+        $superAdmin->assignRole('super-admin');
+        $this->makeModule('settings');
+
+        $response = $this->actingAs($superAdmin)->post('/super-admin/companies', [
+            'name' => 'Entreprise mot de passe',
+            'short_name' => 'EMP',
+            'email' => 'contact@entreprise.test',
+            'currency' => 'XOF',
+            'timezone' => 'Africa/Abidjan',
+            'tax_regime' => 'reel_simplifie',
+            'admin_name' => 'Administrateur entreprise',
+            'admin_email' => 'admin@entreprise.test',
+            'admin_password' => 'MotDePasse123',
+            'admin_password_confirmation' => 'MotDePasse123',
+        ]);
+
+        $response->assertRedirect('/super-admin/companies');
+        $company = Company::where('name', 'Entreprise mot de passe')->first();
+        $admin = User::where('email', 'admin@entreprise.test')->first();
+
+        $this->assertNotNull($company);
+        $this->assertNotNull($admin);
+        $this->assertTrue($admin->companies()->where('companies.id', $company->id)->exists());
+        $this->assertTrue($admin->hasRole('admin-company'));
+        $this->assertFalse((bool) $admin->must_change_password);
+        $this->assertFalse((bool) $admin->first_login_otp_required);
+        $this->assertTrue(password_verify('MotDePasse123', $admin->password));
+    }
+
     public function test_super_admin_can_create_user_for_any_company(): void
     {
         $company = $this->makeCompany('acme-2');
@@ -111,6 +143,31 @@ class CompanyUserManagementAuthorizationTest extends TestCase
         $this->assertTrue($user->hasModule('hr'));
     }
 
+    public function test_super_admin_can_create_user_with_direct_password_and_copyable_access_message(): void
+    {
+        $company = $this->makeCompany('acme-direct-password');
+        $superAdmin = User::factory()->create(['email' => 'super-admin-direct@fiducia-africa.local']);
+        $superAdmin->assignRole('super-admin');
+        $module = $this->makeModule('hr');
+
+        $response = $this->actingAs($superAdmin)->post('/super-admin/users', [
+            'name' => 'Direct password employee',
+            'email' => 'direct-password@example.com',
+            'company_id' => $company->id,
+            'role' => 'employee',
+            'modules' => [$module->id],
+            'password' => 'MotDePasse123',
+            'password_confirmation' => 'MotDePasse123',
+        ]);
+
+        $response->assertRedirect();
+        $user = User::where('email', 'direct-password@example.com')->firstOrFail();
+        $this->assertFalse((bool) $user->must_change_password);
+        $this->assertFalse((bool) $user->first_login_otp_required);
+        $this->assertTrue(password_verify('MotDePasse123', $user->password));
+        $this->assertStringContainsString('Mot de passe : MotDePasse123', $response->getSession()->get('access_message'));
+    }
+
     public function test_module_permissions_are_persisted_for_created_user(): void
     {
         $company = $this->makeCompany('acme-3');
@@ -125,6 +182,8 @@ class CompanyUserManagementAuthorizationTest extends TestCase
             'company_id' => $company->id,
             'role' => 'employee',
             'modules' => [$module->id],
+            'password' => 'MotDePasse123',
+            'password_confirmation' => 'MotDePasse123',
             'module_permissions' => [[
                 'module_id' => $module->id,
                 'can_view' => true,

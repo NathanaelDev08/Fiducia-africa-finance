@@ -56,12 +56,13 @@ class UserManagementController extends Controller
         ]);
     }
 
-    public function create()
+    public function create(Request $request)
     {
         return Inertia::render('SuperAdmin/Users/Create', [
             'companies' => Company::where('is_active', true)->get(['id', 'name']),
             'modules' => SystemModule::where('is_active', true)->orderBy('display_order')->get(),
             'roles' => self::ROLES,
+            'initialCompanyId' => $request->integer('company_id') ?: null,
         ]);
     }
 
@@ -69,6 +70,12 @@ class UserManagementController extends Controller
     {
         $validated = $request->validate($this->userRules(true));
         $result = $this->service->createUser($validated, $request->user());
+
+        if ($result['access_message'] ?? null) {
+            return back()
+                ->with('success', "Utilisateur créé. {$result['user']->name} peut se connecter avec les identifiants indiqués.")
+                ->with('access_message', $result['access_message']);
+        }
 
         $flash = [
             $result['email_sent'] ? 'success' : 'error' => $result['email_sent']
@@ -212,7 +219,7 @@ class UserManagementController extends Controller
 
     private function userRules(bool $includeCompany): array
     {
-        return [
+        $rules = [
             'name' => ['required', 'string', 'max:255'],
             'email' => ['required', 'email', 'max:255', 'unique:users,email'],
             'company_id' => $includeCompany ? ['required', 'exists:companies,id'] : ['prohibited'],
@@ -226,6 +233,12 @@ class UserManagementController extends Controller
             'module_permissions.*.can_edit' => ['sometimes', 'boolean'],
             'module_permissions.*.can_delete' => ['sometimes', 'boolean'],
         ];
+
+        if ($includeCompany) {
+            $rules['password'] = ['nullable', 'string', 'min:8', 'confirmed'];
+        }
+
+        return $rules;
     }
 
     private function createdUserDetails(array $result): array

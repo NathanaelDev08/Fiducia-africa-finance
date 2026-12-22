@@ -45,6 +45,7 @@ interface Toast {
     type: 'success' | 'error' | 'info';
     text: string;
     activationUrl?: string;
+    accessMessage?: string;
     createdUser?: {
         name: string;
         email: string;
@@ -82,6 +83,19 @@ export default function SystemFeedback() {
         }
     };
 
+    const copyAccessMessage = async (id: number, message: string) => {
+        try {
+            await navigator.clipboard.writeText(message);
+            setToasts((items) => items.map((item) => item.id === id
+                ? { ...item, copyMessage: translate('Accès copiés.') }
+                : item));
+        } catch {
+            setToasts((items) => items.map((item) => item.id === id
+                ? { ...item, copyMessage: translate('Sélectionnez les informations puis copiez-les manuellement.') }
+                : item));
+        }
+    };
+
     useEffect(() => {
         patchConfirm();
         const items: Toast[] = [];
@@ -97,6 +111,7 @@ export default function SystemFeedback() {
             type: 'success',
             text: flash.success,
             activationUrl: flash.activation_url || undefined,
+            accessMessage: flash.access_message || undefined,
         });
         if (!flash.created_user && flash.error) items.push({
             id: Date.now() + 2,
@@ -107,11 +122,11 @@ export default function SystemFeedback() {
         if (!flash.created_user && flash.info) items.push({ id: Date.now() + 3, type: 'info', text: flash.info });
         if (items.length) {
             setToasts((t) => [...t, ...items]);
-            items.filter((item) => !item.activationUrl).forEach((item) =>
+            items.filter((item) => !item.activationUrl && !item.accessMessage).forEach((item) =>
                 setTimeout(() => setToasts((t) => t.filter((x) => x.id !== item.id)), 5000)
             );
         }
-    }, [flash.success, flash.error, flash.info, flash.activation_url, flash.created_user]);
+    }, [flash.success, flash.error, flash.info, flash.activation_url, flash.access_message, flash.created_user]);
 
     if (toasts.length === 0) return null;
 
@@ -138,7 +153,37 @@ export default function SystemFeedback() {
                         style={{ animation: 'sf-slidein .3s ease' }}
                     >
                         <Icon className="h-5 w-5 shrink-0" aria-hidden="true" />
-                        {t.createdUser ? (
+                        {t.accessMessage ? (
+                            <div className="min-w-0 flex-1 space-y-2">
+                                <p>{translate(t.text)}</p>
+                                <textarea
+                                    aria-label={translate('Accès à copier')}
+                                    readOnly
+                                    value={t.accessMessage}
+                                    onFocus={(event) => event.currentTarget.select()}
+                                    rows={6}
+                                    className="w-full rounded-md border border-white/30 bg-black/10 px-2 py-1 text-xs text-white"
+                                />
+                                <div className="flex flex-wrap items-center gap-2">
+                                    <button
+                                        type="button"
+                                        onClick={() => copyAccessMessage(t.id, t.accessMessage!)}
+                                        className="rounded-md bg-white/15 px-3 py-1.5 text-xs font-semibold hover:bg-white/25"
+                                    >
+                                        Copier les accès
+                                    </button>
+                                    <a
+                                        href={`https://wa.me/?text=${encodeURIComponent(t.accessMessage)}`}
+                                        target="_blank"
+                                        rel="noopener noreferrer"
+                                        className="rounded-md bg-white/15 px-3 py-1.5 text-xs font-semibold hover:bg-white/25"
+                                    >
+                                        WhatsApp
+                                    </a>
+                                    {t.copyMessage && <span role="status" className="text-xs">{t.copyMessage}</span>}
+                                </div>
+                            </div>
+                        ) : t.createdUser ? (
                             <div className="min-w-0 flex-1 space-y-3">
                                 <div>
                                     <h2 className="text-base font-semibold">{translate('Compte créé')}</h2>

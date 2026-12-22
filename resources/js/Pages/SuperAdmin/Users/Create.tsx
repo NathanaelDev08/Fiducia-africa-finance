@@ -5,13 +5,15 @@ import FormSections from '@/Components/FormSections';
 interface Company { id: number; name: string; }
 interface Module { id: number; code: string; name: string; }
 
-export default function Create({ companies, modules, roles }: { companies: Company[]; modules: Module[]; roles: Record<string, string> }) {
+export default function Create({ companies, modules, roles, initialCompanyId }: { companies: Company[]; modules: Module[]; roles: Record<string, string>; initialCompanyId?: number | null }) {
     const { data, setData, post, processing, errors } = useForm({
         name: '',
         email: '',
-        company_id: companies[0]?.id ?? '',
+        company_id: initialCompanyId ?? companies[0]?.id ?? '',
         role: 'employee',
         modules: [] as number[],
+        password: '',
+        password_confirmation: '',
     });
 
     const toggleModule = (id: number) => {
@@ -29,8 +31,7 @@ export default function Create({ companies, modules, roles }: { companies: Compa
             <div className="w-full px-4 py-8 sm:px-6 lg:px-8">
                 <h1 className="mb-1 text-2xl font-bold"> Créer un utilisateur</h1>
                 <p className="mb-6 text-sm text-gray-500">
-                    Un lien d’activation sera envoyé par e-mail pour définir son mot de passe.
-                    Si l’envoi échoue, un lien de secours à copier sera affiché. Un code e-mail sera demandé lors de sa première connexion.
+                    Définissez le mot de passe directement, puis copiez ou partagez les identifiants créés par WhatsApp ou message.
                 </p>
 
                 <FormSections sections={[{
@@ -48,6 +49,17 @@ export default function Create({ companies, modules, roles }: { companies: Compa
                         <label className="block text-sm font-medium">Email *</label>
                         <input type="email" value={data.email} onChange={(e) => setData('email', e.target.value)} required className="mt-1 w-full rounded border px-3 py-2" />
                         {errors.email && <p className="text-sm text-red-600">{errors.email}</p>}
+                    </div>
+
+                    <div>
+                        <label className="block text-sm font-medium">Mot de passe *</label>
+                        <input type="password" value={data.password} onChange={(e) => setData('password', e.target.value)} required minLength={8} autoComplete="new-password" className="mt-1 w-full rounded border px-3 py-2" />
+                        {errors.password && <p className="text-sm text-red-600">{errors.password}</p>}
+                    </div>
+
+                    <div>
+                        <label className="block text-sm font-medium">Confirmer le mot de passe *</label>
+                        <input type="password" value={data.password_confirmation} onChange={(e) => setData('password_confirmation', e.target.value)} required minLength={8} autoComplete="new-password" className="mt-1 w-full rounded border px-3 py-2" />
                     </div>
 
                     <div>
@@ -82,7 +94,7 @@ export default function Create({ companies, modules, roles }: { companies: Compa
                     <div className="flex justify-end space-x-2 border-t pt-4">
                         <a href="/super-admin/users" className="rounded border px-4 py-2">Annuler</a>
                         <button type="submit" disabled={processing} className="rounded bg-blue-600 px-4 py-2 text-white hover:bg-blue-700 disabled:opacity-50">
-                            Créer et envoyer le lien d’activation
+                            Créer avec ces accès
                         </button>
                     </div>
                 </form>
