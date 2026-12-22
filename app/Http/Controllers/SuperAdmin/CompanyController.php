@@ -68,7 +68,7 @@ class CompanyController extends Controller
             'timezone' => 'required|string',
             'admin_name' => 'required|string|max:255',
             'admin_email' => 'required|email|max:255|unique:users,email',
-            'admin_password' => 'required|string|min:8|confirmed',
+            'admin_password' => 'required|string|min:8|max:255|confirmed',
         ]);
 
         try {

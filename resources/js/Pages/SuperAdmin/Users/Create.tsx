@@ -53,13 +53,13 @@ export default function Create({ companies, modules, roles, initialCompanyId }: 
 
                     <div>
                         <label className="block text-sm font-medium">Mot de passe *</label>
-                        <input type="password" value={data.password} onChange={(e) => setData('password', e.target.value)} required minLength={8} autoComplete="new-password" className="mt-1 w-full rounded border px-3 py-2" />
+                        <input type="password" value={data.password} onChange={(e) => setData('password', e.target.value)} required minLength={8} maxLength={255} autoComplete="new-password" className="mt-1 w-full rounded border px-3 py-2" />
                         {errors.password && <p className="text-sm text-red-600">{errors.password}</p>}
                     </div>
 
                     <div>
                         <label className="block text-sm font-medium">Confirmer le mot de passe *</label>
-                        <input type="password" value={data.password_confirmation} onChange={(e) => setData('password_confirmation', e.target.value)} required minLength={8} autoComplete="new-password" className="mt-1 w-full rounded border px-3 py-2" />
+                        <input type="password" value={data.password_confirmation} onChange={(e) => setData('password_confirmation', e.target.value)} required minLength={8} maxLength={255} autoComplete="new-password" className="mt-1 w-full rounded border px-3 py-2" />
                     </div>
 
                     <div>

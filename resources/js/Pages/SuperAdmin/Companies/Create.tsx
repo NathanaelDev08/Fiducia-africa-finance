@@ -136,12 +136,12 @@ export default function Create({ taxRegimes = [] }: { taxRegimes?: TaxRegimeDefi
                             </div>
                             <div>
                                 <label className="block text-sm font-medium">Mot de passe *</label>
-                                <input type="password" value={data.admin_password} onChange={(e) => setData('admin_password', e.target.value)} required minLength={8} autoComplete="new-password" className="mt-1 w-full rounded border px-3 py-2" />
+                                <input type="password" value={data.admin_password} onChange={(e) => setData('admin_password', e.target.value)} required minLength={8} maxLength={255} autoComplete="new-password" className="mt-1 w-full rounded border px-3 py-2" />
                                 {errors.admin_password && <p className="text-sm text-red-600">{errors.admin_password}</p>}
                             </div>
                             <div>
                                 <label className="block text-sm font-medium">Confirmer le mot de passe *</label>
-                                <input type="password" value={data.admin_password_confirmation} onChange={(e) => setData('admin_password_confirmation', e.target.value)} required minLength={8} autoComplete="new-password" className="mt-1 w-full rounded border px-3 py-2" />
+                                <input type="password" value={data.admin_password_confirmation} onChange={(e) => setData('admin_password_confirmation', e.target.value)} required minLength={8} maxLength={255} autoComplete="new-password" className="mt-1 w-full rounded border px-3 py-2" />
                             </div>
                             <div className="col-span-2 rounded-md bg-blue-50 p-3 text-sm text-blue-800">
                                 Ce mot de passe permet à l’administrateur de se connecter immédiatement. Communiquez-le uniquement par un canal sécurisé.

@@ -35,7 +35,7 @@ services:
       - key: CACHE_STORE
         value: file
       - key: SESSION_DRIVER
-        value: cookie
+        value: database
       - key: SESSION_SECURE_COOKIE
         value: "true"
       - key: SESSION_SAME_SITE

@@ -235,7 +235,7 @@ class UserManagementController extends Controller
         ];
 
         if ($includeCompany) {
-            $rules['password'] = ['nullable', 'string', 'min:8', 'confirmed'];
+            $rules['password'] = ['nullable', 'string', 'min:8', 'max:255', 'confirmed'];
         }
 
         return $rules;
