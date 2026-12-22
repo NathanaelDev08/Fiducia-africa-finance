@@ -7,6 +7,7 @@ use App\Models\Company;
 use App\Models\SystemModule;
 use App\Models\User;
 use App\Services\UserProvisioningService;
+use App\Services\TenantCompanyAccessService;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Password;
@@ -268,6 +269,17 @@ class UserManagementController extends Controller
     private function authorizeCompanyAdmin(User $actor, Company $company): void
     {
         if ($actor->isSuperAdmin()) {
+            return;
+        }
+
+        if (($actor->type ?? null) === 'CABINET') {
+            $context = app(TenantCompanyAccessService::class)->resolveAccess($actor, $company);
+            abort_unless(
+                $context?->source === 'cabinet_mandate' && $context->allows('company.manage_members'),
+                403,
+                'Le mandat du cabinet ne permet pas de gérer les utilisateurs de cette société.',
+            );
+
             return;
         }
 

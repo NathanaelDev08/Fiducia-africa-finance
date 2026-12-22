@@ -3,6 +3,7 @@
 namespace App\Models;
 
 use App\Notifications\AppsScriptResetPasswordNotification;
+use App\Services\TenantCompanyAccessService;
 use App\Support\Media;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Relations\BelongsToMany;
@@ -89,9 +90,9 @@ class User extends Authenticatable
             return null;
         }
 
-        return $this->companies()
-            ->where('companies.id', $companyId)
-            ->first();
+        return app(TenantCompanyAccessService::class)
+            ->resolveAccess($this, (int) $companyId)
+            ?->company;
     }
 
     /**

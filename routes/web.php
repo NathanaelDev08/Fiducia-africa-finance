@@ -5,6 +5,7 @@ use App\Http\Controllers\AppLauncherController;
 use App\Http\Controllers\Auth\FirstLoginOtpController;
 use App\Http\Controllers\Auth\ForcePasswordChangeController;
 use App\Http\Controllers\CompanySwitchController;
+use App\Http\Controllers\CabinetWorkspaceController;
 use App\Http\Controllers\TenantManagementController;
 use App\Http\Controllers\DocumentController;
 use App\Http\Controllers\ErpDashboardController;
@@ -375,6 +376,18 @@ Route::middleware(['auth', 'tenant.audit'])->group(function () {
     Route::get('/companies/select', [CompanySwitchController::class, 'choose'])->name('companies.choose');
     Route::post('/companies/{company}/switch', [CompanySwitchController::class, 'switch'])->name('companies.switch');
 });
+
+Route::middleware(['auth', 'verified', 'tenant.audit', 'cabinet.member'])
+    ->prefix('cabinet')
+    ->name('cabinet.')
+    ->group(function () {
+        Route::get('/', [CabinetWorkspaceController::class, 'index'])->name('dashboard');
+        Route::get('/companies/create', [CabinetWorkspaceController::class, 'create'])->name('companies.create');
+        Route::get('/companies/{company}/edit', [CabinetWorkspaceController::class, 'edit'])->name('companies.edit');
+        Route::put('/companies/{company}', [CabinetWorkspaceController::class, 'update'])->name('companies.update');
+        Route::post('/companies/{company}/archive', [CabinetWorkspaceController::class, 'archive'])->name('companies.archive');
+        Route::post('/companies/{company}/restore', [CabinetWorkspaceController::class, 'restore'])->name('companies.restore');
+    });
 
 Route::middleware(['auth', 'verified', 'tenant.audit'])->group(function () {
     Route::get('/me/companies', [TenantManagementController::class, 'companies'])->name('tenant.companies');

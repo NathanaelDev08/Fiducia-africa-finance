@@ -3,6 +3,8 @@
 namespace Tests\Feature;
 
 use App\Mail\UserActivationMail;
+use App\Models\Cabinet;
+use App\Models\CabinetCompanyAccess;
 use App\Models\Company;
 use App\Models\SystemModule;
 use App\Models\User;
@@ -106,6 +108,110 @@ class CompanyUserManagementAuthorizationTest extends TestCase
         $this->assertFalse((bool) $admin->must_change_password);
         $this->assertFalse((bool) $admin->first_login_otp_required);
         $this->assertTrue(password_verify('MotDePasse123', $admin->password));
+    }
+
+    public function test_super_admin_can_create_cabinet_with_private_company_and_owner_access(): void
+    {
+        $superAdmin = User::factory()->create(['email' => 'super-admin-cabinet@fiducia-africa.local']);
+        $superAdmin->assignRole('super-admin');
+
+        $response = $this->actingAs($superAdmin)->withHeader('X-Inertia', 'true')->post('/super-admin/cabinets', [
+            'name' => 'Cabinet Comptable K',
+            'admin_name' => 'Propriétaire Cabinet',
+            'admin_email' => 'owner@cabinet-k.test',
+            'admin_password' => 'MotDePasse123',
+            'admin_password_confirmation' => 'MotDePasse123',
+        ]);
+
+        $response->assertRedirect(route('super-admin.cabinets.index'));
+        $cabinet = Cabinet::query()->where('name', 'Cabinet Comptable K')->firstOrFail();
+        $owner = User::query()->where('email', 'owner@cabinet-k.test')->firstOrFail();
+
+        $this->assertNotNull($cabinet->company_id);
+        $this->assertSame($cabinet->id, $cabinet->company->cabinet_id);
+        $this->assertSame('CABINET', $owner->type);
+        $this->assertDatabaseHas('cabinet_memberships', [
+            'cabinet_id' => $cabinet->id,
+            'user_id' => $owner->id,
+            'role' => 'owner',
+            'is_active' => true,
+        ]);
+        $this->assertStringContainsString('Mot de passe : MotDePasse123', $response->getSession()->get('access_message'));
+    }
+
+    public function test_super_admin_can_initialize_a_legacy_cabinet_workspace_idempotently(): void
+    {
+        $cabinet = Cabinet::create(['name' => 'Cabinet Historique', 'status' => 'active']);
+        $owner = User::factory()->create(['type' => 'CABINET']);
+        $owner->cabinets()->attach($cabinet->id, ['role' => 'owner', 'is_active' => true]);
+        $superAdmin = User::factory()->create(['email' => 'legacy-cabinet-admin@fiducia-africa.local']);
+        $superAdmin->assignRole('super-admin');
+
+        $this->actingAs($superAdmin)
+            ->post(route('super-admin.cabinets.initialize-workspace', $cabinet))
+            ->assertRedirect(route('super-admin.cabinets.index'));
+        $companyId = $cabinet->fresh()->company_id;
+        $this->assertNotNull($companyId);
+
+        $this->post(route('super-admin.cabinets.initialize-workspace', $cabinet))
+            ->assertRedirect(route('super-admin.cabinets.index'));
+        $this->assertSame($companyId, $cabinet->fresh()->company_id);
+        $this->assertSame(1, Company::query()->where('cabinet_id', $cabinet->id)->count());
+
+        $this->actingAs($owner)
+            ->get('/me/companies')
+            ->assertOk()
+            ->assertJsonCount(1)
+            ->assertJsonFragment(['id' => $companyId]);
+    }
+
+    public function test_cabinet_owner_can_create_client_company_with_copyable_primary_admin_access(): void
+    {
+        $cabinet = Cabinet::create(['name' => 'Cabinet Client Creator', 'status' => 'active']);
+        $cabinetLedger = $this->makeCompany('cabinet-ledger');
+        $cabinetLedger->update(['cabinet_id' => $cabinet->id, 'management_mode' => 'CABINET_MANAGED']);
+        $cabinet->update(['company_id' => $cabinetLedger->id]);
+        CabinetCompanyAccess::create([
+            'cabinet_id' => $cabinet->id,
+            'company_id' => $cabinetLedger->id,
+            'access_level' => 'full',
+            'permissions' => [
+                'company' => ['manage_company' => true, 'manage_members' => true],
+                'modules' => [],
+            ],
+            'mandate' => true,
+            'is_active' => true,
+        ]);
+        $owner = User::factory()->create([
+            'email' => 'cabinet-owner@client-creator.test',
+            'type' => 'CABINET',
+        ]);
+        $owner->cabinets()->attach($cabinet->id, ['role' => 'owner', 'is_active' => true]);
+        $module = $this->makeModule('settings');
+
+        $response = $this->actingAs($owner)
+            ->withHeader('X-Inertia', 'true')
+            ->post('/companies', [
+                'name' => 'Client Société K',
+                'management_mode' => 'CABINET_MANAGED',
+                'cabinet_id' => $cabinet->id,
+                'admin_name' => 'Administrateur Client K',
+                'admin_email' => 'admin@client-k.test',
+                'admin_password' => 'MotDePasse123',
+                'admin_password_confirmation' => 'MotDePasse123',
+            ]);
+
+        $response->assertRedirect(route('cabinet.dashboard'));
+        $company = Company::query()->where('name', 'Client Société K')->firstOrFail();
+        $admin = User::query()->where('email', 'admin@client-k.test')->firstOrFail();
+
+        $this->assertSame($cabinet->id, $company->cabinet_id);
+        $this->assertSame('COMPANY', $admin->type);
+        $this->assertTrue($admin->companies()->whereKey($company->id)->exists());
+        $this->assertTrue($admin->hasRole('admin-company'));
+        $this->assertTrue($admin->hasModule($module->code));
+        $this->assertStringContainsString('Entreprise : Client Société K', $response->getSession()->get('access_message'));
+        $this->assertStringContainsString('Mot de passe : MotDePasse123', $response->getSession()->get('access_message'));
     }
 
     public function test_super_admin_can_create_user_for_any_company(): void

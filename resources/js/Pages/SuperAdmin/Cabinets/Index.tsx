@@ -1,7 +1,7 @@
 import ErpLayout from '@/Layouts/ErpLayout';
 import SummaryCard from '@/Components/SummaryCard';
 import { Head, Link, router, useForm, usePage } from '@inertiajs/react';
-import { ArrowLeft, Building2, Plus, Search, ShieldCheck, UserPlus, Users, X } from 'lucide-react';
+import { ArrowLeft, Building2, Check, Clipboard, Plus, Search, ShieldCheck, UserPlus, Users, X } from 'lucide-react';
 import { useState } from 'react';
 
 interface CabinetMember {
@@ -14,6 +14,7 @@ interface CabinetMember {
 interface Cabinet {
     id: number;
     name: string;
+    company_id: number | null;
     companies_count: number;
     users: CabinetMember[];
 }
@@ -26,7 +27,7 @@ interface UserOption {
 }
 
 interface PageFlash {
-    flash?: { success?: string; error?: string };
+    flash?: { success?: string; error?: string; access_message?: string };
 }
 
 const roleLabels: Record<string, string> = {
@@ -38,7 +39,31 @@ const roleLabels: Record<string, string> = {
 export default function Index({ cabinets, users }: { cabinets: Cabinet[]; users: UserOption[] }) {
     const { flash } = usePage().props as PageFlash;
     const [search, setSearch] = useState('');
-    const createForm = useForm({ name: '' });
+    const createForm = useForm({
+        name: '',
+        admin_name: '',
+        admin_email: '',
+        admin_password: '',
+        admin_password_confirmation: '',
+    });
+    const [copyState, setCopyState] = useState<'idle' | 'copied' | 'error'>('idle');
+
+    const copyAccessMessage = async (message: string) => {
+        if (!navigator.clipboard?.writeText) {
+            setCopyState('error');
+            return;
+        }
+        try {
+            await navigator.clipboard.writeText(message);
+            setCopyState('copied');
+        } catch (error) {
+            if (error instanceof DOMException) {
+                setCopyState('error');
+                return;
+            }
+            throw error;
+        }
+    };
 
     const filteredCabinets = cabinets.filter((cabinet) => {
         const query = search.trim().toLocaleLowerCase('fr');
@@ -88,6 +113,22 @@ export default function Index({ cabinets, users }: { cabinets: Cabinet[]; users:
                         {flash.error}
                     </p>
                 )}
+                {flash?.access_message && (
+                    <section className="mt-6 rounded-2xl border border-brand-navy/15 bg-brand-navy/[0.03] p-5 dark:border-brand-gold/20 dark:bg-brand-gold/5">
+                        <div className="flex flex-wrap items-start justify-between gap-4">
+                            <div>
+                                <h2 className="font-semibold text-slate-900 dark:text-white">Accès du propriétaire du cabinet</h2>
+                                <p className="mt-1 text-sm text-slate-600 dark:text-slate-300">Copiez ce message pour le transmettre au responsable du cabinet.</p>
+                            </div>
+                            <button type="button" onClick={() => copyAccessMessage(flash.access_message!)} className="inline-flex min-h-10 items-center gap-2 rounded-xl bg-brand-navy px-4 py-2 text-sm font-semibold text-white hover:bg-brand-navy/90">
+                                {copyState === 'copied' ? <Check aria-hidden="true" size={16} /> : <Clipboard aria-hidden="true" size={16} />}
+                                {copyState === 'copied' ? 'Copié' : 'Copier les accès'}
+                            </button>
+                        </div>
+                        <pre className="mt-4 whitespace-pre-wrap break-words rounded-xl border border-slate-200 bg-white p-4 text-sm text-slate-700 dark:border-gray-700 dark:bg-gray-900 dark:text-slate-200">{flash.access_message}</pre>
+                        {copyState === 'error' && <p role="alert" className="mt-2 text-sm text-red-700 dark:text-red-300">La copie automatique est indisponible. Sélectionnez le texte et copiez-le manuellement.</p>}
+                    </section>
+                )}
 
                 <div className="mt-7 grid gap-4 sm:grid-cols-3">
                     <SummaryCard label="Cabinets actifs" value={cabinets.length} detail="structures configurées" icon={Building2} />
@@ -103,18 +144,20 @@ export default function Index({ cabinets, users }: { cabinets: Cabinet[]; users:
                             </span>
                             <div>
                                 <h2 className="font-semibold">Créer un cabinet</h2>
-                                <p className="mt-1 text-sm text-white/75">Vous pourrez ensuite ajouter son responsable et rattacher des sociétés.</p>
+                                <p className="mt-1 text-sm text-white/75">Un espace comptable privé et un compte propriétaire seront créés pour ce cabinet.</p>
                             </div>
                         </div>
                     </div>
                     <form
                         onSubmit={(event) => {
                             event.preventDefault();
-                            createForm.post('/super-admin/cabinets', { onSuccess: () => createForm.reset() });
+                            createForm.post('/super-admin/cabinets', {
+                                onSuccess: () => createForm.reset('admin_password', 'admin_password_confirmation'),
+                            });
                         }}
-                        className="flex flex-col gap-3 p-5 sm:flex-row sm:items-start sm:px-6"
+                        className="grid gap-4 p-5 sm:grid-cols-2 sm:px-6"
                     >
-                        <label htmlFor="cabinet-name" className="min-w-0 flex-1 text-sm font-medium text-slate-700 dark:text-slate-200">
+                        <label htmlFor="cabinet-name" className="text-sm font-medium text-slate-700 dark:text-slate-200">
                             Nom du cabinet
                             <input
                                 id="cabinet-name"
@@ -130,14 +173,32 @@ export default function Index({ cabinets, users }: { cabinets: Cabinet[]; users:
                             />
                             {createForm.errors.name && <span id="cabinet-name-error" className="mt-1 block text-sm text-red-600">{createForm.errors.name}</span>}
                         </label>
-                        <button
-                            type="submit"
-                            disabled={createForm.processing || !createForm.data.name.trim()}
-                            className="inline-flex min-h-11 items-center justify-center gap-2 rounded-xl bg-brand-navy px-5 py-2.5 text-sm font-semibold text-white shadow-sm transition hover:bg-brand-navy/90 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-navy disabled:cursor-not-allowed disabled:opacity-50 sm:mt-6"
-                        >
-                            <Plus aria-hidden="true" size={17} />
-                            {createForm.processing ? 'Création…' : 'Créer le cabinet'}
-                        </button>
+                        <label className="text-sm font-medium text-slate-700 dark:text-slate-200">
+                            Nom du propriétaire
+                            <input value={createForm.data.admin_name} onChange={(event) => createForm.setData('admin_name', event.target.value)} required maxLength={255} autoComplete="name" className="mt-1.5 w-full rounded-xl border border-slate-300 bg-white px-3.5 py-2.5 text-sm text-slate-900 shadow-sm outline-none focus:border-brand-navy focus:ring-2 focus:ring-brand-navy/15 dark:border-gray-600 dark:bg-gray-900 dark:text-white" />
+                            {createForm.errors.admin_name && <span className="mt-1 block text-sm text-red-600">{createForm.errors.admin_name}</span>}
+                        </label>
+                        <label className="text-sm font-medium text-slate-700 dark:text-slate-200">
+                            E-mail de connexion du propriétaire
+                            <input type="email" value={createForm.data.admin_email} onChange={(event) => createForm.setData('admin_email', event.target.value)} required autoComplete="email" className="mt-1.5 w-full rounded-xl border border-slate-300 bg-white px-3.5 py-2.5 text-sm text-slate-900 shadow-sm outline-none focus:border-brand-navy focus:ring-2 focus:ring-brand-navy/15 dark:border-gray-600 dark:bg-gray-900 dark:text-white" />
+                            {createForm.errors.admin_email && <span className="mt-1 block text-sm text-red-600">{createForm.errors.admin_email}</span>}
+                        </label>
+                        <label className="text-sm font-medium text-slate-700 dark:text-slate-200">
+                            Mot de passe temporaire
+                            <input type="password" value={createForm.data.admin_password} onChange={(event) => createForm.setData('admin_password', event.target.value)} required minLength={8} autoComplete="new-password" className="mt-1.5 w-full rounded-xl border border-slate-300 bg-white px-3.5 py-2.5 text-sm text-slate-900 shadow-sm outline-none focus:border-brand-navy focus:ring-2 focus:ring-brand-navy/15 dark:border-gray-600 dark:bg-gray-900 dark:text-white" />
+                            {createForm.errors.admin_password && <span className="mt-1 block text-sm text-red-600">{createForm.errors.admin_password}</span>}
+                        </label>
+                        <label className="text-sm font-medium text-slate-700 dark:text-slate-200">
+                            Confirmer le mot de passe
+                            <input type="password" value={createForm.data.admin_password_confirmation} onChange={(event) => createForm.setData('admin_password_confirmation', event.target.value)} required minLength={8} autoComplete="new-password" className="mt-1.5 w-full rounded-xl border border-slate-300 bg-white px-3.5 py-2.5 text-sm text-slate-900 shadow-sm outline-none focus:border-brand-navy focus:ring-2 focus:ring-brand-navy/15 dark:border-gray-600 dark:bg-gray-900 dark:text-white" />
+                            {createForm.errors.admin_password_confirmation && <span className="mt-1 block text-sm text-red-600">{createForm.errors.admin_password_confirmation}</span>}
+                        </label>
+                        <div className="sm:col-span-2 sm:text-right">
+                            <button type="submit" disabled={createForm.processing || !createForm.data.name.trim() || !createForm.data.admin_name.trim() || !createForm.data.admin_email.trim() || !createForm.data.admin_password} className="inline-flex min-h-11 items-center justify-center gap-2 rounded-xl bg-brand-navy px-5 py-2.5 text-sm font-semibold text-white shadow-sm transition hover:bg-brand-navy/90 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-navy disabled:cursor-not-allowed disabled:opacity-50">
+                                <Plus aria-hidden="true" size={17} />
+                                {createForm.processing ? 'Création…' : 'Créer le cabinet et son espace'}
+                            </button>
+                        </div>
                     </form>
                 </section>
 
@@ -217,6 +278,14 @@ function CabinetCard({ cabinet, users }: { cabinet: Cabinet; users: UserOption[]
                     </span>
                 </div>
             </header>
+            {!cabinet.company_id && (
+                <div className="flex flex-wrap items-center justify-between gap-3 border-b border-amber-200 bg-amber-50 px-5 py-3 dark:border-amber-900 dark:bg-amber-950/30 sm:px-6">
+                    <p className="text-sm text-amber-900 dark:text-amber-200">Cet ancien cabinet n’a pas encore son espace comptable privé.</p>
+                    <button type="button" onClick={() => router.post(`/super-admin/cabinets/${cabinet.id}/initialize-workspace`, {}, { preserveScroll: true })} className="inline-flex min-h-9 items-center gap-2 rounded-lg bg-brand-navy px-3 py-2 text-sm font-semibold text-white hover:bg-brand-navy/90">
+                        <Plus aria-hidden="true" size={15} /> Initialiser l’espace
+                    </button>
+                </div>
+            )}
 
             <div className="grid gap-6 p-5 sm:p-6 lg:grid-cols-[minmax(0,1.1fr)_minmax(19rem,0.9fr)]">
                 <section aria-labelledby={`cabinet-members-${cabinet.id}`}>

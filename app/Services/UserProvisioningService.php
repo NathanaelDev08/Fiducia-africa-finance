@@ -77,7 +77,9 @@ class UserProvisioningService
             throw new \RuntimeException('Le rôle demandé ne peut pas être attribué.');
         }
 
-        if (! $invitedBy->isSuperAdmin() && $requestedRole === 'admin-company') {
+        $cabinetCanManageMembers = ($invitedBy->type ?? null) === 'CABINET'
+            && $this->isCompanyAdminFor($invitedBy, $company);
+        if (! $invitedBy->isSuperAdmin() && $requestedRole === 'admin-company' && ! $cabinetCanManageMembers) {
             throw new \RuntimeException('Un administrateur d’entreprise ne peut pas créer un autre administrateur.');
         }
 
@@ -94,6 +96,7 @@ class UserProvisioningService
             'must_change_password' => $directPassword === null,
             'is_active' => true,
             'first_login_otp_required' => $directPassword === null,
+            'type' => 'COMPANY',
         ]);
 
         $pivotRole = $requestedRole === 'admin-company' ? 'admin' : $requestedRole;
@@ -161,7 +164,7 @@ class UserProvisioningService
         ];
     }
 
-    private function buildAccessMessage(User $user, string $password, ?string $companyName): string
+    public function buildAccessMessage(User $user, string $password, ?string $companyName): string
     {
         $loginUrl = route('login');
         $lines = [
@@ -213,6 +216,13 @@ class UserProvisioningService
 
     private function isCompanyAdminFor(User $user, Company $company): bool
     {
+        if (($user->type ?? null) === 'CABINET') {
+            $context = app(TenantCompanyAccessService::class)->resolveAccess($user, $company);
+
+            return $context?->source === 'cabinet_mandate'
+                && $context->allows('company.manage_members');
+        }
+
         return $user->companies()
             ->where('companies.id', $company->id)
             ->where('companies.is_active', true)

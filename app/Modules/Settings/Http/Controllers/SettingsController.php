@@ -10,6 +10,7 @@ use App\Models\SupportAccessRequest;
 use App\Modules\Tax\Services\CompanyTaxProfileService;
 use App\Modules\Tax\Services\TaxRegimeService;
 use App\Modules\Payroll\Services\PayrollRulesService;
+use App\Services\TenantCompanyAccessService;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Schema;
@@ -27,7 +28,10 @@ class SettingsController extends Controller
         }
 
         $tab = $request->get('tab', 'company');
+        $tenantAccess = app(TenantCompanyAccessService::class)
+            ->resolveAccess($request->user(), $company);
         $canManageUsers = $request->user()->isSuperAdmin()
+            || ($tenantAccess?->source === 'cabinet_mandate' && $tenantAccess->allows('company.manage_members'))
             || DB::table('company_user')
                 ->where('company_id', $company->id)
                 ->where('user_id', $request->user()->id)
@@ -37,7 +41,6 @@ class SettingsController extends Controller
 
         $menu = [
             ['key' => 'company', 'label' => 'Entreprise', 'description' => 'Informations générales'],
-            ['key' => 'users', 'label' => 'Utilisateurs', 'description' => 'Comptes et accès'],
             ['key' => 'taxes', 'label' => 'Fiscalité', 'description' => 'Taxes et impôts'],
             ['key' => 'payroll', 'label' => 'Paie', 'description' => 'Cotisations et salaires'],
             ['key' => 'accounting', 'label' => 'Comptabilité', 'description' => 'Journaux et comptes'],
@@ -45,6 +48,7 @@ class SettingsController extends Controller
         ];
 
         if ($canManageUsers && ! $request->user()->is_support_account) {
+            $menu[] = ['key' => 'users', 'label' => 'Utilisateurs', 'description' => 'Comptes et accès'];
             $menu[] = ['key' => 'user-management', 'label' => 'Gestion utilisateurs', 'description' => 'Comptes et modules'];
             $menu[] = ['key' => 'custom-fields', 'label' => 'Champs personnalisés', 'description' => 'Personnaliser les fiches clients et fournisseurs'];
             $menu[] = ['key' => 'support', 'label' => 'Assistance à distance', 'description' => 'Demandes d’accès temporaires'];
@@ -78,6 +82,8 @@ class SettingsController extends Controller
         }
 
         if ($tab === 'users') {
+            abort_unless($canManageUsers, 403, 'Action réservée à l’administrateur de cette entreprise.');
+
             $data['users'] = $company->users()
                 ->withPivot(['role', 'is_active'])
                 ->orderBy('name')

@@ -98,7 +98,6 @@ class TenantCompanyContextTest extends TestCase
     public function test_user_cannot_switch_to_an_inactive_membership(): void
     {
         $user = User::factory()->create();
-        $user->assignRole(Role::firstOrCreate(['name' => 'super-admin', 'guard_name' => 'web']));
         $company = $this->createCompany('inactive-membership');
         $user->companies()->attach($company->id, ['is_active' => false]);
 
@@ -107,6 +106,18 @@ class TenantCompanyContextTest extends TestCase
             ->assertForbidden();
 
         $this->assertFalse(session()->has('active_company_id'));
+    }
+
+    public function test_super_admin_can_switch_to_any_active_company_without_direct_membership(): void
+    {
+        $user = User::factory()->create(['email' => 'tenant-super-admin@example.test']);
+        $user->assignRole(Role::firstOrCreate(['name' => 'super-admin', 'guard_name' => 'web']));
+        $company = $this->createCompany('super-admin-company');
+
+        $this->actingAs($user)
+            ->post('/companies/'.$company->id.'/switch')
+            ->assertRedirect('/')
+            ->assertSessionHas('active_company_id', $company->id);
     }
 
     public function test_user_can_switch_between_active_companies_without_settings_access(): void

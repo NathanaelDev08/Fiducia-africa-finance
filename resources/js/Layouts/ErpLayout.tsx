@@ -23,6 +23,7 @@ export default function ErpLayout({ children }: PropsWithChildren) {
     const page = usePage<ErpPageProps>();
     const { t } = useTranslation();
     const { auth, currentCompany, supportSession } = page.props;
+    const isCabinetUser = (auth.user as { type?: string }).type === 'CABINET';
     const isAppLauncher = page.component === 'AppLauncher';
     const [pendingDisplayMode, setPendingDisplayMode] = useState<'dashboard' | 'launcher' | null>(null);
     const displayMode = pendingDisplayMode ?? page.props.homeView ?? 'dashboard';
@@ -167,6 +168,7 @@ export default function ErpLayout({ children }: PropsWithChildren) {
         { name: t('Historique d’audit'), href: route('audit.index'), icon: FileText },
         { name: t('Traçabilité inter-modules'), href: route('modules.trace.index'), icon: MessageSquare },
         { name: t('Donner mon avis'), href: route('feedback.index'), icon: MessageSquare },
+        ...(isCabinetUser ? [{ name: 'Espace cabinet', href: route('cabinet.dashboard'), icon: Building2 }] : []),
     ];
 
     const menuLinkClass = (isActive: boolean) =>

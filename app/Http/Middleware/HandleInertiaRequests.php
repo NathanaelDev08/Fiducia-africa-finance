@@ -86,18 +86,11 @@ class HandleInertiaRequests extends Middleware
             return null;
         }
 
-        $companies = $user->companies()
-            ->where('companies.is_active', true)
-            ->wherePivot('is_active', true);
         $activeCompanyId = $request->session()->get('active_company_id');
-
-        if ($activeCompanyId) {
-            $companies->where('companies.id', $activeCompanyId);
-        } else {
-            $companies->orderBy('companies.id');
-        }
-
-        $company = $companies->first(['companies.id', 'companies.name']);
+        $companies = app(TenantCompanyAccessService::class)->accessibleCompanies($user);
+        $company = $activeCompanyId
+            ? $companies->firstWhere('id', (int) $activeCompanyId)
+            : ($companies->count() === 1 ? $companies->first() : null);
 
         return $company ? ['id' => $company->id, 'name' => $company->name] : null;
     }

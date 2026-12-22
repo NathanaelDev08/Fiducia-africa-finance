@@ -22,6 +22,7 @@ Route::middleware(['auth', 'super.admin', 'tenant.audit'])->prefix('super-admin'
     Route::post('/support-users/{user}/resend-activation', [SupportUserController::class, 'resendActivation'])->name('support-users.resend-activation');
     Route::get('/cabinets', [TenantManagementController::class, 'cabinetsIndex'])->name('cabinets.index');
     Route::post('/cabinets', [TenantManagementController::class, 'createCabinet'])->name('cabinets.create');
+    Route::post('/cabinets/{cabinet}/initialize-workspace', [TenantManagementController::class, 'initializeCabinetWorkspace'])->name('cabinets.initialize-workspace');
     Route::post('/cabinets/{cabinet}/members', [TenantManagementController::class, 'addCabinetMember'])->name('cabinets.members.add');
     Route::delete('/cabinets/{cabinet}/members/{member}', [TenantManagementController::class, 'removeCabinetMember'])->name('cabinets.members.remove');
 

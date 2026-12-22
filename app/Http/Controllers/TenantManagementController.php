@@ -9,7 +9,9 @@ use App\Models\User;
 use App\Services\TenantAuditService;
 use App\Services\TenantCompanyAccessService;
 use App\Services\TenantProvisioningService;
+use App\Services\UserProvisioningService;
 use Illuminate\Http\JsonResponse;
+use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Validator;
@@ -22,6 +24,7 @@ class TenantManagementController extends Controller
         private readonly TenantCompanyAccessService $access,
         private readonly TenantAuditService $audit,
         private readonly TenantProvisioningService $provisioning,
+        private readonly UserProvisioningService $users,
     ) {}
 
     public function companies(Request $request): JsonResponse
@@ -40,8 +43,9 @@ class TenantManagementController extends Controller
             }));
     }
 
-    public function createCompany(Request $request): JsonResponse
+    public function createCompany(Request $request): JsonResponse|RedirectResponse
     {
+        $user = $request->user();
         $validated = $request->validate([
             'name' => ['required', 'string', 'max:255', 'unique:companies,name'],
             'management_mode' => ['required', Rule::in(Company::MANAGEMENT_MODES)],
@@ -52,6 +56,7 @@ class TenantManagementController extends Controller
             'permissions.modules.*.can_create' => ['sometimes', 'boolean'],
             'permissions.modules.*.can_edit' => ['sometimes', 'boolean'],
             'permissions.modules.*.can_delete' => ['sometimes', 'boolean'],
+            'permissions.company.manage_company' => ['sometimes', 'boolean'],
             'permissions.company.manage_members' => ['sometimes', 'boolean'],
             'tax_regime' => ['nullable', Rule::in(Company::TAX_REGIMES)],
             'currency' => ['nullable', 'in:XOF,EUR,USD,GBP'],
@@ -59,9 +64,11 @@ class TenantManagementController extends Controller
             'email' => ['nullable', 'email', 'max:255'],
             'phone' => ['nullable', 'string', 'max:30'],
             'address' => ['nullable', 'string', 'max:2000'],
+            'admin_name' => [Rule::requiredIf(($user->type ?? null) === 'CABINET'), 'nullable', 'string', 'max:255'],
+            'admin_email' => [Rule::requiredIf(($user->type ?? null) === 'CABINET'), 'nullable', 'email', 'max:255', 'unique:users,email'],
+            'admin_password' => [Rule::requiredIf(($user->type ?? null) === 'CABINET'), 'nullable', 'string', 'min:8', 'max:255', 'confirmed'],
         ]);
 
-        $user = $request->user();
         $cabinet = null;
         if (! $user->isSuperAdmin()) {
             abort_unless(($user->type ?? 'COMPANY') === 'CABINET', 403);
@@ -86,7 +93,7 @@ class TenantManagementController extends Controller
             abort(422, 'Un cabinet doit être associé à ce mode de gestion.');
         }
 
-        $company = DB::transaction(function () use ($validated, $cabinet, $user): Company {
+        [$company, $admin] = DB::transaction(function () use ($validated, $cabinet, $user): array {
             $company = $this->provisioning->createCompany([
                 'name' => $validated['name'],
                 'email' => $validated['email'] ?? null,
@@ -116,7 +123,27 @@ class TenantManagementController extends Controller
                 );
             }
 
-            return $company->fresh();
+            $admin = null;
+            if (! empty($validated['admin_email'])) {
+                $moduleIds = SystemModule::query()->where('is_active', true)->pluck('id')->all();
+                $admin = $this->users->provisionUser([
+                    'name' => $validated['admin_name'],
+                    'email' => $validated['admin_email'],
+                    'company_id' => $company->id,
+                    'role' => 'admin-company',
+                    'password' => $validated['admin_password'],
+                    'modules' => $moduleIds,
+                    'module_permissions' => array_map(fn (int $moduleId): array => [
+                        'module_id' => $moduleId,
+                        'can_view' => true,
+                        'can_create' => true,
+                        'can_edit' => true,
+                        'can_delete' => true,
+                    ], $moduleIds),
+                ], $user)['user'];
+            }
+
+            return [$company->fresh(), $admin];
         });
 
         $this->audit->record($user, $company, 'company.created', 'company', 'success', [
@@ -124,7 +151,27 @@ class TenantManagementController extends Controller
             'cabinet_id' => $company->cabinet_id,
         ]);
 
-        return response()->json(['id' => $company->id, 'name' => $company->name], 201);
+        if ($request->header('X-Inertia')) {
+            $response = redirect()
+                ->route('cabinet.dashboard')
+                ->with('success', "Société '{$company->name}' créée avec son administrateur principal.");
+
+            if ($admin) {
+                $response->with('access_message', $this->users->buildAccessMessage(
+                    $admin,
+                    $validated['admin_password'],
+                    $company->name,
+                ));
+            }
+
+            return $response;
+        }
+
+        return response()->json([
+            'id' => $company->id,
+            'name' => $company->name,
+            'admin_id' => $admin?->id,
+        ], 201);
     }
 
     public function addCompanyMember(Request $request, Company $company): JsonResponse
@@ -138,6 +185,7 @@ class TenantManagementController extends Controller
             'permissions.modules.*.can_create' => ['sometimes', 'boolean'],
             'permissions.modules.*.can_edit' => ['sometimes', 'boolean'],
             'permissions.modules.*.can_delete' => ['sometimes', 'boolean'],
+            'permissions.company.manage_company' => ['sometimes', 'boolean'],
             'permissions.company.manage_members' => ['sometimes', 'boolean'],
         ]);
         $actor = $request->user();
@@ -199,6 +247,7 @@ class TenantManagementController extends Controller
             'permissions.modules.*.can_create' => ['sometimes', 'boolean'],
             'permissions.modules.*.can_edit' => ['sometimes', 'boolean'],
             'permissions.modules.*.can_delete' => ['sometimes', 'boolean'],
+            'permissions.company.manage_company' => ['sometimes', 'boolean'],
             'permissions.company.manage_members' => ['sometimes', 'boolean'],
             'mandate_confirmed' => ['sometimes', 'accepted'],
         ])->validate();
@@ -265,23 +314,72 @@ class TenantManagementController extends Controller
 
     public function createCabinet(Request $request)
     {
-        $data = $request->validate(['name' => ['required', 'string', 'max:255', 'unique:cabinets,name']]);
-        $cabinet = $this->access->createCabinet($data['name']);
-        $this->audit->record($request->user(), null, 'cabinet.created', 'cabinet:'.$cabinet->id, 'success');
+        $data = $request->validate([
+            'name' => ['required', 'string', 'max:255', 'unique:cabinets,name'],
+            'admin_name' => ['required', 'string', 'max:255'],
+            'admin_email' => ['required', 'email', 'max:255', 'unique:users,email'],
+            'admin_password' => ['required', 'string', 'min:8', 'max:255', 'confirmed'],
+        ]);
+        [$cabinet, $owner] = DB::transaction(function () use ($data): array {
+            $cabinet = $this->access->createCabinet($data['name']);
+            $owner = User::create([
+                'name' => $data['admin_name'],
+                'email' => strtolower($data['admin_email']),
+                'password' => $data['admin_password'],
+                'email_verified_at' => now(),
+                'first_login_otp_required' => false,
+                'first_login_otp_verified_at' => now(),
+                'must_change_password' => false,
+                'is_active' => true,
+                'type' => 'CABINET',
+            ]);
+            DB::table('cabinet_memberships')->insert([
+                'cabinet_id' => $cabinet->id,
+                'user_id' => $owner->id,
+                'role' => 'owner',
+                'permissions' => null,
+                'is_active' => true,
+                'created_at' => now(),
+                'updated_at' => now(),
+            ]);
+
+            return [$cabinet, $owner];
+        });
+        $this->audit->record($request->user(), $cabinet->company, 'cabinet.created', 'cabinet:'.$cabinet->id, 'success', [
+            'owner_id' => $owner->id,
+            'company_id' => $cabinet->company_id,
+        ]);
 
         if ($request->header('X-Inertia')) {
-            return redirect()->route('super-admin.cabinets.index')->with('success', 'Cabinet créé.');
+            return redirect()
+                ->route('super-admin.cabinets.index')
+                ->with('success', 'Cabinet et espace comptable créés.')
+                ->with('access_message', implode("\n", [
+                    'Accès Fiducia - Cabinet',
+                    "Cabinet : {$cabinet->name}",
+                    "Utilisateur : {$owner->email}",
+                    "Mot de passe : {$data['admin_password']}",
+                    'Connexion : '.route('login'),
+                ]));
         }
 
-        return response()->json(['id' => $cabinet->id, 'name' => $cabinet->name], 201);
+        return response()->json([
+            'id' => $cabinet->id,
+            'name' => $cabinet->name,
+            'owner_id' => $owner->id,
+            'company_id' => $cabinet->company_id,
+        ], 201);
     }
 
     public function cabinetsIndex()
     {
         return Inertia::render('SuperAdmin/Cabinets/Index', [
             'cabinets' => Cabinet::query()
+                ->with('company:id,name')
                 ->with(['users' => fn ($query) => $query->wherePivot('is_active', true)->select('users.id', 'users.name', 'users.email')])
-                ->withCount(['companies' => fn ($query) => $query->where('is_active', true)])
+                ->withCount(['companies' => fn ($query) => $query
+                    ->where('companies.is_active', true)
+                    ->whereColumn('companies.id', '!=', 'cabinets.company_id')])
                 ->where('status', 'active')
                 ->orderBy('name')
                 ->get(),
@@ -296,12 +394,22 @@ class TenantManagementController extends Controller
         ]);
     }
 
+    public function initializeCabinetWorkspace(Request $request, Cabinet $cabinet)
+    {
+        abort_unless($cabinet->status === 'active', 409, 'Seul un cabinet actif peut recevoir un espace comptable.');
+        $company = $this->access->ensureCabinetCompany($cabinet, $request->user()->id);
+        $this->audit->record($request->user(), $company, 'cabinet.workspace_initialized', 'cabinet:'.$cabinet->id, 'success');
+
+        return redirect()->route('super-admin.cabinets.index')->with('success', 'Espace comptable initialisé pour le cabinet.');
+    }
+
     public function addCabinetMember(Request $request, Cabinet $cabinet)
     {
         $data = $request->validate([
             'user_id' => ['required', 'integer', 'exists:users,id'],
             'role' => ['required', Rule::in(['owner', 'admin', 'member'])],
             'permissions' => ['sometimes', 'array'],
+            'permissions.company.manage_company' => ['sometimes', 'boolean'],
             'permissions.company.manage_members' => ['sometimes', 'boolean'],
             'permissions.modules' => ['sometimes', 'array'],
             'permissions.modules.*.can_view' => ['sometimes', 'boolean'],
@@ -405,7 +513,7 @@ class TenantManagementController extends Controller
     private function fullPermissions(): array
     {
         $modules = SystemModule::query()->where('is_active', true)->pluck('code')->all();
-        $permissions = ['company' => ['manage_members' => true]];
+        $permissions = ['company' => ['manage_company' => true, 'manage_members' => true]];
         foreach ($modules as $module) {
             $permissions['modules'][$module] = [
                 'can_view' => true,
