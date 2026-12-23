@@ -5,6 +5,7 @@ namespace App\Policies;
 use App\Models\User;
 use App\Modules\Payroll\Models\PayRun;
 use App\Modules\Payroll\Models\Payslip;
+use App\Services\TenantCompanyAccessService;
 
 class PayrollPolicy
 {
@@ -58,8 +59,20 @@ class PayrollPolicy
      */
     public function calculate(User $user, PayRun $payRun): bool
     {
-        return $user->companies()->where('companies.id', $payRun->company_id)->exists()
-            && ($user->hasAnyRole(['super-admin', 'admin-company']) || $user->can('payroll.calculate'));
+        $access = app(TenantCompanyAccessService::class)->resolveAccess($user, $payRun->company_id);
+        if (! $access) {
+            return false;
+        }
+
+        if ($access->source === 'system_admin') {
+            return true;
+        }
+
+        if (array_key_exists('modules', $access->permissions)) {
+            return $access->allowsModule('payroll', 'can_edit');
+        }
+
+        return $user->hasAnyRole(['admin-company']) || $user->can('payroll.calculate');
     }
 
     /**

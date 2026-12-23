@@ -216,6 +216,7 @@ Route::redirect('/rh', '/hr');
 
 // ===== CRUD Comptabilité =====
 Route::middleware(['auth', 'company.required'])->prefix('accounting')->name('accounting.')->group(function () {
+    Route::get('/accounts/export', [AccountingController::class, 'exportAccounts'])->name('accounts.export');
     Route::post('/accounts', [AccountingController::class, 'storeAccount'])->name('accounts.store');
     Route::post('/accounts/import', [AccountingController::class, 'importAccounts'])->name('accounts.import');
     Route::put('/accounts/{account}', [AccountingController::class, 'updateAccount'])->name('accounts.update');

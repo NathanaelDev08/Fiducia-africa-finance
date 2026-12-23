@@ -31,18 +31,24 @@ export default function PlanComptable({ accounts, activeTab }: PageProps<{ accou
                 <div className="mb-2 flex flex-wrap items-center justify-between gap-3">
                     <h1 className="text-2xl font-bold text-gray-900 dark:text-gray-100">Plan Comptable SYSCOHADA</h1>
                     <div className="flex items-center gap-3">
+                        <a
+                            href={route('accounting.accounts.export')}
+                            className="inline-flex items-center gap-2 rounded-md border border-gray-300 bg-white px-4 py-2 text-sm font-medium text-gray-700 hover:bg-gray-50 dark:border-gray-600 dark:bg-gray-800 dark:text-gray-200"
+                        >
+                            <Download className="h-4 w-4" /> Télécharger Excel
+                        </a>
                         {canCreate && canEdit && <button
                             type="button"
                             onClick={() => setImportOpen(true)}
                             className="inline-flex items-center gap-2 rounded-md bg-indigo-600 px-4 py-2 text-sm font-medium text-white hover:bg-indigo-700"
                         >
-                            <Upload className="h-4 w-4" /> Importer (CSV)
+                            <Upload className="h-4 w-4" /> Importer Excel / CSV
                         </button>}
                         <ViewSwitcher value={view} onChange={setView} />
                     </div>
                 </div>
                 <p className="mb-4 text-xs text-gray-500 dark:text-gray-400">
-                    Colonnes CSV attendues : <strong>Numéro</strong>, <strong>Libellé</strong>, Classe (optionnel, déduite du numéro si absente), Type (optionnel, déduit de la classe SYSCOHADA si absent).
+                    Importez un fichier Excel (.xlsx, .xls) ou CSV avec les colonnes <strong>Numéro</strong>, <strong>Libellé</strong>, Classe (optionnelle) et Type (optionnel).
                 </p>
                 <Tabs tabs={tabs} />
                 {view === 'list' ? (
@@ -128,25 +134,25 @@ function ImportAccountsModal({ onClose }: Readonly<{ onClose: () => void }>) {
             <button type="button" className="absolute inset-0 bg-black/50" onClick={onClose} aria-label="Fermer la fenêtre" />
             <div className="relative z-10 min-h-[calc(100dvh-1rem)] w-full max-w-none rounded-lg bg-white shadow-2xl dark:bg-gray-800 sm:min-h-[calc(100dvh-2rem)] sm:rounded-xl">
                 <div className="border-b border-gray-200 p-5 dark:border-gray-700">
-                    <h2 className="text-lg font-bold text-gray-900 dark:text-gray-100">Importer le plan comptable (CSV)</h2>
+                    <h2 className="text-lg font-bold text-gray-900 dark:text-gray-100">Importer le plan comptable (Excel ou CSV)</h2>
                 </div>
                 <form onSubmit={submit} className="space-y-4 p-5">
                     <FormSections sections={[
-                        { title: 'Fichier du plan comptable', description: 'Importez les comptes depuis un fichier CSV.', content: (
+                        { title: 'Fichier du plan comptable', description: 'Importez les comptes depuis un fichier Excel ou CSV.', content: (
                     <div>
                         <label htmlFor="accounts-import-file" className="mb-1 block text-sm font-medium text-gray-700 dark:text-gray-300">
-                            Fichier CSV
+                            Fichier Excel ou CSV
                         </label>
                         <input
                             id="accounts-import-file"
                             type="file"
-                            accept=".csv,.txt"
+                            accept=".xlsx,.xls,.csv,.txt"
                             onChange={(e) => setFile(e.target.files?.[0] ?? null)}
                             className="w-full text-sm text-gray-700 dark:text-gray-300"
                             required
                         />
                         <p className="mt-2 text-xs text-gray-500 dark:text-gray-400">
-                            Colonnes attendues (en-tête libre, insensible à la casse) : Numéro, Libellé, Classe (optionnel), Type (optionnel).
+                            Colonnes attendues (en-tête libre, insensible à la casse) : Numéro, Libellé, Classe (optionnelle), Type (optionnel).
                             La classe est déduite du premier chiffre du numéro si elle est absente, et le type est déduit de la classe SYSCOHADA si absent.
                             Un compte dont le numéro existe déjà est mis à jour ; sinon il est créé.
                         </p>

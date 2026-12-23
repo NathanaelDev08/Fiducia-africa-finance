@@ -13,6 +13,10 @@ use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\Rule;
 use Inertia\Inertia;
+use PhpOffice\PhpSpreadsheet\IOFactory;
+use PhpOffice\PhpSpreadsheet\Spreadsheet;
+use PhpOffice\PhpSpreadsheet\Writer\Xlsx;
+use Symfony\Component\HttpFoundation\StreamedResponse;
 
 class AccountingController extends Controller
 {
@@ -120,7 +124,7 @@ class AccountingController extends Controller
     public function importAccounts(Request $request)
     {
         $request->validate([
-            'file' => 'required|file|mimes:csv,txt|max:5120',
+            'file' => 'required|file|mimes:csv,txt,xlsx,xls|max:5120',
         ]);
 
         $company = $this->company($request);
@@ -129,35 +133,45 @@ class AccountingController extends Controller
             ['name' => 'Plan SYSCOHADA', 'slug' => 'syscohada', 'standard' => 'SYSCOHADA', 'is_active' => true]
         );
 
-        $handle = fopen($request->file('file')->getRealPath(), 'r');
-        if ($handle === false) {
-            return back()->with('error', "Impossible de lire le fichier importé.");
-        }
-
         $created = 0;
         $updated = 0;
         $skipped = [];
 
         DB::beginTransaction();
         try {
-            $firstRow = fgetcsv($handle);
-            if ($firstRow === false) {
+            if (in_array(strtolower($request->file('file')->getClientOriginalExtension()), ['xlsx', 'xls'], true)) {
+                $spreadsheet = IOFactory::load($request->file('file')->getRealPath());
+                $excelRows = $spreadsheet->getActiveSheet()->toArray(null, true, true, false);
+                $firstRow = array_shift($excelRows);
+                $rows = $excelRows;
+                $spreadsheet->disconnectWorksheets();
+            } else {
+                $handle = fopen($request->file('file')->getRealPath(), 'r');
+                if ($handle === false) {
+                    throw new \RuntimeException("Impossible de lire le fichier importé.");
+                }
+                $firstRow = fgetcsv($handle);
+                $rows = [];
+                while (($row = fgetcsv($handle)) !== false) {
+                    $rows[] = $row;
+                }
                 fclose($handle);
+            }
+
+            if ($firstRow === false || $firstRow === null) {
+                if (isset($handle) && is_resource($handle)) {
+                    fclose($handle);
+                }
                 DB::rollBack();
-                return back()->with('error', 'Le fichier CSV est vide.');
+                return back()->with('error', 'Le fichier importé est vide.');
             }
 
             $columns = $this->mapImportColumns($firstRow);
-            $rows = [];
             if ($columns === null) {
                 // Pas d'en-tête reconnu : la première ligne est une ligne de données.
                 $columns = ['number' => 0, 'name' => 1, 'class_number' => 2, 'type' => 3];
-                $rows[] = $firstRow;
+                array_unshift($rows, $firstRow);
             }
-            while (($row = fgetcsv($handle)) !== false) {
-                $rows[] = $row;
-            }
-            fclose($handle);
 
             $lineNumber = 1;
             foreach ($rows as $row) {
@@ -217,10 +231,11 @@ class AccountingController extends Controller
             DB::commit();
         } catch (\Throwable $e) {
             DB::rollBack();
-            if (is_resource($handle)) {
+            if (isset($handle) && is_resource($handle)) {
                 fclose($handle);
             }
-            return back()->with('error', "Échec de l'import : " . $e->getMessage());
+            report($e);
+            return back()->with('error', "Échec de l'import : vérifiez le format et le contenu du fichier.");
         }
 
         $summary = "{$created} compte(s) créé(s), {$updated} mis à jour, " . count($skipped) . ' ignoré(s).';
@@ -232,6 +247,45 @@ class AccountingController extends Controller
         }
 
         return back()->with(empty($skipped) ? 'success' : 'info', $summary);
+    }
+
+    public function exportAccounts(Request $request): StreamedResponse
+    {
+        $company = $this->company($request);
+        $chart = ChartAccount::where('company_id', $company->id)->first();
+        $accounts = $chart
+            ? Account::where('company_id', $company->id)->where('chart_account_id', $chart->id)->orderBy('number')->get(['number', 'name', 'class_number', 'type'])
+            : collect();
+
+        return response()->streamDownload(static function () use ($accounts): void {
+            $spreadsheet = new Spreadsheet();
+            $sheet = $spreadsheet->getActiveSheet();
+            $sheet->fromArray(['Numéro', 'Libellé', 'Classe', 'Type'], null, 'A1');
+
+            foreach ($accounts as $index => $account) {
+                $sheet->fromArray([
+                    $account->number,
+                    $account->name,
+                    $account->class_number,
+                    $account->type,
+                ], null, 'A'.($index + 2));
+            }
+
+            $lastRow = $accounts->count() + 1;
+            $sheet->getStyle('A1:D1')->getFont()->setBold(true);
+            $sheet->getStyle('A1:D'.$lastRow)->getAlignment()->setVertical('center');
+            $sheet->getColumnDimension('A')->setAutoSize(true);
+            $sheet->getColumnDimension('B')->setAutoSize(true);
+            $sheet->getColumnDimension('C')->setAutoSize(true);
+            $sheet->getColumnDimension('D')->setAutoSize(true);
+            $sheet->freezePane('A2');
+            $sheet->setAutoFilter('A1:D'.$lastRow);
+
+            (new Xlsx($spreadsheet))->save('php://output');
+            $spreadsheet->disconnectWorksheets();
+        }, 'plan-comptable.xlsx', [
+            'Content-Type' => 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+        ]);
     }
 
     /**

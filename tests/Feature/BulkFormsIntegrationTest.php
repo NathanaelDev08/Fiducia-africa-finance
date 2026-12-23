@@ -22,6 +22,9 @@ use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\Storage;
 use Inertia\Testing\AssertableInertia as Assert;
+use PhpOffice\PhpSpreadsheet\IOFactory;
+use PhpOffice\PhpSpreadsheet\Spreadsheet;
+use PhpOffice\PhpSpreadsheet\Writer\Xlsx;
 use Tests\TestCase;
 
 class BulkFormsIntegrationTest extends TestCase
@@ -136,6 +139,48 @@ class BulkFormsIntegrationTest extends TestCase
                 ->has('accounts', 120)
                 ->where('accounts.0.name', 'Compte fournisseur 1')
             );
+    }
+
+    public function test_excel_account_import_and_export_use_the_company_chart(): void
+    {
+        $spreadsheet = new Spreadsheet();
+        $spreadsheet->getActiveSheet()->fromArray([
+            ['Numéro', 'Libellé', 'Classe', 'Type'],
+            ['411000', 'Clients Excel', 4, 'asset'],
+        ]);
+        $path = tempnam(sys_get_temp_dir(), 'accounts-');
+        (new Xlsx($spreadsheet))->save($path);
+        $spreadsheet->disconnectWorksheets();
+
+        try {
+            $upload = UploadedFile::fake()->createWithContent('accounts.xlsx', file_get_contents($path));
+
+            $this->from('/comptabilite/plan-comptable')
+                ->post('/accounting/accounts/import', ['file' => $upload])
+                ->assertRedirect('/comptabilite/plan-comptable')
+                ->assertSessionHasNoErrors();
+        } finally {
+            @unlink($path);
+        }
+
+        $this->assertDatabaseHas('accounts', [
+            'company_id' => $this->company->id,
+            'number' => '411000',
+            'name' => 'Clients Excel',
+        ]);
+
+        $export = $this->get(route('accounting.accounts.export'))
+            ->assertOk()
+            ->assertDownload('plan-comptable.xlsx')
+            ->assertHeader('content-type', 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet');
+        $exportPath = tempnam(sys_get_temp_dir(), 'exported-accounts-');
+        file_put_contents($exportPath, $export->streamedContent());
+        $exportedSpreadsheet = IOFactory::load($exportPath);
+        $this->assertSame('Numéro', $exportedSpreadsheet->getActiveSheet()->getCell('A1')->getValue());
+        $this->assertSame('411000', (string) $exportedSpreadsheet->getActiveSheet()->getCell('A2')->getValue());
+        $this->assertSame('Clients Excel', $exportedSpreadsheet->getActiveSheet()->getCell('B2')->getValue());
+        $exportedSpreadsheet->disconnectWorksheets();
+        @unlink($exportPath);
     }
 
     public function test_first_manual_account_creation_also_initializes_the_required_chart_slug(): void

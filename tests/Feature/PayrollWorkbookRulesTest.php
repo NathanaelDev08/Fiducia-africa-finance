@@ -25,6 +25,8 @@ use App\Modules\Payroll\Services\PayrollRulesService;
 use App\Modules\Payroll\Services\PayslipPdfData;
 use App\Modules\Tax\Services\ItsDeclarationPdfData;
 use App\Policies\PayrollPolicy;
+use App\Services\TenantCompanyAccessService;
+use App\Support\TenantAccessContext;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Artisan;
 use Illuminate\Support\Facades\DB;
@@ -441,6 +443,22 @@ class PayrollWorkbookRulesTest extends TestCase
         $this->assertTrue($policy->validate($approver, $payRun));
         $this->assertTrue($policy->post($accountant, $payRun));
         $this->assertFalse($policy->validate($accountant, $payRun));
+    }
+
+    public function test_cabinet_mandate_with_payroll_edit_access_can_calculate_a_pay_run(): void
+    {
+        [$company, , $payRun] = $this->createPayrollFixture();
+        $user = User::factory()->create();
+        $access = \Mockery::mock(TenantCompanyAccessService::class);
+        $access->shouldReceive('resolveAccess')
+            ->once()
+            ->with($user, $payRun->company_id)
+            ->andReturn(new TenantAccessContext($company, 'cabinet_mandate', 'accountant', [
+                'modules' => ['payroll' => ['can_edit' => true]],
+            ]));
+        $this->app->instance(TenantCompanyAccessService::class, $access);
+
+        $this->assertTrue(app(PayrollPolicy::class)->calculate($user, $payRun));
     }
 
     public function test_payslip_routes_enforce_view_and_delete_permissions(): void
