@@ -229,6 +229,7 @@ class EmployeeController extends Controller
                     'position_id' => $c->employee->position_id],
                 'contract_type' => $c->contractType->name ?? '—', 'contract_type_id' => $c->contract_type_id, 'start_date' => $c->start_date?->toDateString(),
                 'end_date' => $c->end_date?->toDateString(), 'base_salary' => (float) $c->base_salary,
+                'net_salary' => $c->net_salary !== null ? (float) $c->net_salary : null,
                 'salaire_categoriel' => $c->salaire_categoriel !== null ? (float) $c->salaire_categoriel : null,
                 'sursalaire' => $c->sursalaire !== null ? (float) $c->sursalaire : null,
                 'has_cmu' => (bool) $c->has_cmu, 'has_cnps' => (bool) $c->has_cnps,
@@ -311,7 +312,8 @@ class EmployeeController extends Controller
                 'contracts' => $employee->contracts->map(fn ($c) => [
                     'id' => $c->id, 'contract_number' => $c->contract_number,
                     'contract_type' => $c->contractType->name ?? '—', 'start_date' => $c->start_date?->toDateString(),
-                    'end_date' => $c->end_date?->toDateString(), 'base_salary' => (float) $c->base_salary, 'status' => $c->status,
+                    'end_date' => $c->end_date?->toDateString(), 'base_salary' => (float) $c->base_salary,
+                    'net_salary' => $c->net_salary !== null ? (float) $c->net_salary : null, 'status' => $c->status,
                 ]),
                 'documents' => $employee->documents->map(fn ($d) => [
                     'id' => $d->id, 'document_type' => $d->document_type, 'name' => $d->name,

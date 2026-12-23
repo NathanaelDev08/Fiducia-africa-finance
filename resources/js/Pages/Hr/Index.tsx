@@ -12,7 +12,7 @@ interface Employee { id:number; matricule:string; full_name:string; email:string
 interface Department { id:number; code:string; name:string; is_active:boolean; positions_count:number; employees_count:number; }
 interface Position { id:number; code:string; name:string; is_active:boolean; department:{id:number;name:string}|null; employees_count:number; employees:{id:number;matricule:string;full_name:string}[]; }
 interface ContractType { id:number; code:string; name:string; is_active:boolean; }
-interface Contract { id:number; contract_number:string|null; employee:{id:number;first_name:string;last_name:string;full_name:string;matricule:string;sex:string|null;birth_date:string|null;birth_place:string|null;nationality:string|null;id_card_number:string|null;cnps_number:string|null;phone:string|null;email:string|null;address:string|null;dependents_count:number;children_count:number;marital_status:string|null;tax_parts:number|null;position_id:number|null}; contract_type:string; contract_type_id:number|null; start_date:string; end_date:string|null; base_salary:number; salaire_categoriel:number|null; sursalaire:number|null; has_cmu:boolean; has_cnps:boolean; status:string; }
+interface Contract { id:number; contract_number:string|null; employee:{id:number;first_name:string;last_name:string;full_name:string;matricule:string;sex:string|null;birth_date:string|null;birth_place:string|null;nationality:string|null;id_card_number:string|null;cnps_number:string|null;phone:string|null;email:string|null;address:string|null;dependents_count:number;children_count:number;marital_status:string|null;tax_parts:number|null;position_id:number|null}; contract_type:string; contract_type_id:number|null; start_date:string; end_date:string|null; base_salary:number; net_salary:number|null; salaire_categoriel:number|null; sursalaire:number|null; has_cmu:boolean; has_cnps:boolean; status:string; }
 interface Leave { id:number; employee:{id:number;full_name:string;matricule:string}; leave_type:string; start_date:string; end_date:string; days_count:number; status:string; }
 interface Doc { id:number; employee:{id:number;full_name:string;matricule:string}; document_type:string; name:string; file_path:string|null; file_url:string|null; expires_at:string|null; status:string; }
 interface AllEmployee { id:number; first_name:string;last_name:string; full_name:string; matricule:string;sex:string|null;birth_date:string|null;birth_place:string|null;nationality:string|null;id_card_number:string|null;cnps_number:string|null;phone:string|null;email:string|null;address:string|null; dependents_count:number; children_count:number; marital_status:string|null; tax_parts:number|null; position_id:number|null; position_name:string|null; }
@@ -115,9 +115,10 @@ function ContratsTab({contracts = [],allEmployees,contractTypes,positions,cnpsEm
         <th className="p-3 text-right text-xs text-gray-600 uppercase">Catégoriel</th>
         <th className="p-3 text-right text-xs text-gray-600 uppercase">Sursalaire</th>
         <th className="p-3 text-right text-xs text-gray-600 uppercase">Salaire base</th>
+        <th className="p-3 text-right text-xs text-gray-600 uppercase">Salaire net contractuel</th>
         <th className="p-3 text-center text-xs text-gray-600 uppercase">Cotisations</th>
         <th className="p-3 text-center text-xs text-gray-600 uppercase">Statut</th><th className="p-3 text-right text-xs text-gray-600 uppercase">Actions</th></tr></thead>
-      <tbody className="divide-y">{contracts.length===0?<tr><td colSpan={11} className="p-8 text-center text-gray-500">Aucun contrat.</td></tr>:contracts.map(c=>(
+      <tbody className="divide-y">{contracts.length===0?<tr><td colSpan={12} className="p-8 text-center text-gray-500">Aucun contrat.</td></tr>:contracts.map(c=>(
         <tr key={c.id} className="hover:bg-gray-50">
           <td className="p-3 font-mono text-xs">{c.contract_number||'—'}</td><td className="p-3 font-medium">{c.employee.full_name}</td>
           <td className="p-3 text-xs">{c.contract_type}</td><td className="p-3 text-xs">{new Date(c.start_date).toLocaleDateString('fr-FR')}</td>
@@ -125,6 +126,7 @@ function ContratsTab({contracts = [],allEmployees,contractTypes,positions,cnpsEm
           <td className="p-3 text-right font-mono text-xs">{c.salaire_categoriel!=null?formatMoney(c.salaire_categoriel):'—'}</td>
           <td className="p-3 text-right font-mono text-xs">{c.sursalaire!=null?formatMoney(c.sursalaire):'—'}</td>
           <td className="p-3 text-right font-mono">{formatMoney(c.base_salary)}</td>
+          <td className="p-3 text-right font-mono">{c.net_salary!=null?formatMoney(c.net_salary):'—'}</td>
           <td className="p-3 text-center">
             <div className="flex gap-1 justify-center">
               {c.has_cnps&&<span className="px-1.5 py-0.5 rounded text-xs font-semibold bg-blue-100 text-blue-800">CNPS</span>}
@@ -148,6 +150,7 @@ function ContractModal({mode,item,allEmployees,positions,contractTypes,cnpsEmplo
   const [start,setStart]=useState(item?.start_date||new Date().toISOString().slice(0,10));
   const [end,setEnd]=useState(item?.end_date||'');
   const [salary,setSalary]=useState(item?item.base_salary!=null?String(item.base_salary):'0':'0');
+  const [netSalary,setNetSalary]=useState(item?.net_salary!=null?String(item.net_salary):'');
   const [categoriel,setCategoriel]=useState(item?.base_salary!=null?String(item.base_salary):'');
   const [sursalaire,setSursalaire]=useState(item?.sursalaire!=null?String(item.sursalaire):'0');
   const [maritalStatus,setMaritalStatus]=useState(item?.employee?.marital_status||'');
@@ -179,7 +182,7 @@ function ContractModal({mode,item,allEmployees,positions,contractTypes,cnpsEmplo
 
   const submit=(e:React.FormEvent)=>{e.preventDefault();
     const payload={employee_id:employeeId,contract_type_id:typeId||null,contract_number:number,start_date:start,end_date:end||null,
-      base_salary:salary,salaire_categoriel:salary,sursalaire:sursalaire||'0',
+      base_salary:salary,net_salary:netSalary||null,salaire_categoriel:salary,sursalaire:sursalaire||'0',
       marital_status:maritalStatus||null,dependents_count:dependentsCount||'0',tax_parts:taxParts||null,
       position_id:positionId||null,first_name:firstName,last_name:lastName,sex:sex||null,birth_date:birthDate||null,
       birth_place:birthPlace||null,nationality:nationality||null,id_card_number:idCardNumber||null,
@@ -240,6 +243,7 @@ function ContractModal({mode,item,allEmployees,positions,contractTypes,cnpsEmplo
       { title: 'Rémunération et cotisations', description: 'Salaire contractuel et cotisations applicables', content: (
         <div className="space-y-3">
           <div><label className="block text-sm font-medium text-gray-700 mb-1">Salaire de base (total) *</label><input type="number" min="0" value={salary} onChange={e=>{setSalary(e.target.value);setCategoriel(e.target.value)}} className="w-full rounded-md border-gray-300 text-sm" required/></div>
+          <div><label className="block text-sm font-medium text-gray-700 mb-1">Salaire net contractuel (FCFA)</label><input type="number" min="0" step="1" value={netSalary} onChange={e=>setNetSalary(e.target.value)} className="w-full rounded-md border-gray-300 text-sm" placeholder="Montant net convenu"/><p className="mt-1 text-xs text-gray-500">Montant prévu au contrat ; le net du bulletin reste calculé selon les règles de paie.</p></div>
           <div><label className="block text-sm font-medium text-gray-700 mb-1">Salaire catégoriel</label><input type="number" min="0" value={categoriel} readOnly className="w-full rounded-md border-gray-200 bg-gray-50 text-sm text-gray-600"/></div>
           <div>
             <label className="block text-sm font-medium text-gray-700 mb-1">Sursalaire</label>

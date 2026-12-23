@@ -7,7 +7,7 @@ import { useState } from 'react';
 import ViewSwitcher, { ViewMode } from '@/Components/ViewSwitcher';
 import KanbanBoard from '@/Components/KanbanBoard';
 
-interface Contract { id: number; contract_number: string | null; start_date: string; end_date: string | null; base_salary: number; salaire_categoriel: number | null; sursalaire: number | null; has_cmu: boolean; has_cnps: boolean; status: string; employee: { first_name: string; last_name: string }; contract_type: { name: string }; }
+interface Contract { id: number; contract_number: string | null; start_date: string; end_date: string | null; base_salary: number; net_salary: number | null; salaire_categoriel: number | null; sursalaire: number | null; has_cmu: boolean; has_cnps: boolean; status: string; employee: { first_name: string; last_name: string }; contract_type: { name: string }; }
 
 const formatMoney = (amount: number) => new Intl.NumberFormat('fr-FR').format(amount || 0) + ' FCFA';
 
@@ -50,13 +50,14 @@ export default function Contrats({ contracts, activeTab }: PageProps<{ contracts
                                     <th className="px-6 py-3 text-right text-xs font-medium text-gray-500 dark:text-gray-300 uppercase">Catégoriel</th>
                                     <th className="px-6 py-3 text-right text-xs font-medium text-gray-500 dark:text-gray-300 uppercase">Sursalaire</th>
                                     <th className="px-6 py-3 text-right text-xs font-medium text-gray-500 dark:text-gray-300 uppercase">Salaire base</th>
+                                    <th className="px-6 py-3 text-right text-xs font-medium text-gray-500 dark:text-gray-300 uppercase">Salaire net contractuel</th>
                                     <th className="px-6 py-3 text-center text-xs font-medium text-gray-500 dark:text-gray-300 uppercase">Cotisations</th>
                                     <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 dark:text-gray-300 uppercase">Statut</th>
                                 </tr>
                             </thead>
                             <tbody className="bg-white dark:bg-gray-800 divide-y divide-gray-200 dark:divide-gray-700">
                                 {contracts.length === 0 ? (
-                                    <tr><td colSpan={9} className="px-6 py-4 text-center text-gray-500 dark:text-gray-400">Aucun contrat.</td></tr>
+                                    <tr><td colSpan={10} className="px-6 py-4 text-center text-gray-500 dark:text-gray-400">Aucun contrat.</td></tr>
                                 ) : (
                                     contracts.map((c) => (
                                         <tr key={c.id} className="hover:bg-gray-50 dark:hover:bg-gray-700">
@@ -67,6 +68,7 @@ export default function Contrats({ contracts, activeTab }: PageProps<{ contracts
                                             <td className="px-6 py-4 whitespace-nowrap text-sm text-right text-gray-500 dark:text-gray-300">{c.salaire_categoriel != null ? formatMoney(c.salaire_categoriel) : '—'}</td>
                                             <td className="px-6 py-4 whitespace-nowrap text-sm text-right text-gray-500 dark:text-gray-300">{c.sursalaire != null ? formatMoney(c.sursalaire) : '—'}</td>
                                             <td className="px-6 py-4 whitespace-nowrap text-sm text-right text-gray-500 dark:text-gray-300">{formatMoney(c.base_salary)}</td>
+                                            <td className="px-6 py-4 whitespace-nowrap text-sm text-right text-gray-500 dark:text-gray-300">{c.net_salary != null ? formatMoney(c.net_salary) : '—'}</td>
                                             <td className="px-6 py-4 whitespace-nowrap text-center">
                                                 <div className="flex gap-1 justify-center">
                                                     {c.has_cnps && <span className="px-1.5 py-0.5 rounded text-xs font-semibold bg-blue-100 text-blue-800">CNPS</span>}

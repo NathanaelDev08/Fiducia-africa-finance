@@ -492,6 +492,25 @@ class PayrollWorkbookRulesTest extends TestCase
             'income_tax' => 0,
         ]);
 
+        $systemAdmin = User::create([
+            'name' => 'System Admin',
+            'email' => 'system-admin-payslip@example.test',
+            'password' => 'password',
+        ]);
+        $systemAdmin->assignRole('super-admin');
+
+        $downloadResponse = $this->actingAs($systemAdmin)
+            ->withSession(['active_company_id' => $company->id])
+            ->get(route('payroll.payslip.pdf', $payslip))
+            ->assertOk()
+            ->assertHeader('content-type', 'application/pdf');
+        $this->assertStringStartsWith('attachment;', $downloadResponse->headers->get('content-disposition'));
+
+        $viewResponse = $this->get(route('payroll.payslip.view', $payslip))
+            ->assertOk()
+            ->assertHeader('content-type', 'application/pdf');
+        $this->assertStringStartsWith('inline;', $viewResponse->headers->get('content-disposition'));
+
         $this->actingAs($approver)
             ->withSession(['active_company_id' => $company->id])
             ->get(route('payroll.payslip.pdf', $payslip))
@@ -502,6 +521,45 @@ class PayrollWorkbookRulesTest extends TestCase
 
         $manager = $this->payrollUser($company, 'payroll-manager', 'manager-delete');
         $this->assertTrue(app(PayrollPolicy::class)->deletePayslip($manager, $payslip));
+    }
+
+    public function test_contract_form_saves_and_updates_the_agreed_net_salary(): void
+    {
+        [$company, $employee] = $this->createPayrollFixture();
+        $this->seed(\Database\Seeders\RoleSeeder::class);
+        $systemAdmin = User::create([
+            'name' => 'System Admin',
+            'email' => 'system-admin-contract@example.test',
+            'password' => 'password',
+        ]);
+        $systemAdmin->assignRole('super-admin');
+
+        $this->actingAs($systemAdmin)
+            ->withSession(['active_company_id' => $company->id])
+            ->post(route('hr.contracts.store'), [
+                'employee_id' => $employee->id,
+                'contract_type_id' => ContractType::query()->value('id'),
+                'first_name' => $employee->first_name,
+                'last_name' => $employee->last_name,
+                'start_date' => '2026-12-01',
+                'base_salary' => 300000,
+                'net_salary' => 245000,
+            ])
+            ->assertRedirect()
+            ->assertSessionHasNoErrors();
+
+        $contract = EmployeeContract::query()->where('employee_id', $employee->id)->latest('id')->firstOrFail();
+        $this->assertSame(245000.0, (float) $contract->net_salary);
+
+        $this->put(route('hr.contracts.update', $contract), [
+            'first_name' => $employee->first_name,
+            'last_name' => $employee->last_name,
+            'start_date' => '2026-12-01',
+            'base_salary' => 300000,
+            'net_salary' => 250000,
+        ])->assertSessionHasNoErrors();
+
+        $this->assertSame(250000.0, (float) $contract->fresh()->net_salary);
     }
 
     private function payrollUser(Company $company, string $role, string $suffix): User

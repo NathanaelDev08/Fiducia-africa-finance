@@ -63,6 +63,7 @@ export default function CreateEmploye({ departments, positions, contractTypes, a
             trial_period_end_date: '',
             working_hours_per_week: 40,
             base_salary: '',
+            net_salary: '',
             salaire_categoriel: '',
             sursalaire: '0',
         },
@@ -122,6 +123,7 @@ export default function CreateEmploye({ departments, positions, contractTypes, a
                                 <div><InputLabel required>Date de début</InputLabel><TextInput type="date" className="w-full" value={data.contract.start_date} onChange={(e) => setData('contract', { ...data.contract, start_date: e.target.value })} /></div>
                                 <div><InputLabel>Date de fin (CDD)</InputLabel><TextInput type="date" className="w-full" value={data.contract.end_date} onChange={(e) => setData('contract', { ...data.contract, end_date: e.target.value })} /></div>
                                 <div><InputLabel required>Salaire de base (FCFA)</InputLabel><TextInput type="number" className="w-full" value={data.contract.base_salary} onChange={(e) => setData('contract', { ...data.contract, base_salary: e.target.value, salaire_categoriel: e.target.value })} min="0" step="1" /><InputError message={errors['contract.base_salary']} className="mt-1" /></div>
+                                <div><InputLabel>Salaire net contractuel (FCFA)</InputLabel><TextInput type="number" className="w-full" value={data.contract.net_salary} onChange={(e) => setData('contract', { ...data.contract, net_salary: e.target.value })} min="0" step="1" /><InputError message={errors['contract.net_salary']} className="mt-1" /></div>
                                 <div><InputLabel>Salaire catégoriel (FCFA)</InputLabel><TextInput type="number" className="w-full bg-gray-50 dark:bg-gray-800" value={data.contract.salaire_categoriel} readOnly /><InputError message={errors['contract.salaire_categoriel']} className="mt-1" /></div>
                                 <div><InputLabel>Sursalaire (FCFA)</InputLabel><TextInput type="number" className="w-full" value={data.contract.sursalaire} onChange={(e) => setData('contract', { ...data.contract, sursalaire: e.target.value })} min="0" step="1" /><InputError message={errors['contract.sursalaire']} className="mt-1" /></div>
                                 <div><InputLabel>Situation matrimoniale</InputLabel><SelectInput className="w-full" value={data.marital_status} onChange={(e) => setData('marital_status', e.target.value)} options={[{ value: 'single', label: 'Célibataire' }, { value: 'married', label: 'Marié(e)' }, { value: 'divorced', label: 'Divorcé(e)' }, { value: 'widowed', label: 'Veuf(ve)' }]} placeholder="Sélectionner" /><InputError message={errors.marital_status} className="mt-1" /></div>

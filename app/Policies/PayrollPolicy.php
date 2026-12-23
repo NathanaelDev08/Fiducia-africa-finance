@@ -122,10 +122,13 @@ class PayrollPolicy
      */
     public function viewPayslip(User $user, Payslip $payslip): bool
     {
-        $companyIds = $user->companies()->pluck('companies.id')->toArray();
-        
-        if (!in_array($payslip->company_id, $companyIds)) {
+        $access = app(TenantCompanyAccessService::class)->resolveAccess($user, $payslip->company_id);
+        if (! $access) {
             return false;
+        }
+
+        if ($access->source === 'system_admin') {
+            return true;
         }
 
         // Un employé ne peut voir que ses propres bulletins
@@ -134,8 +137,11 @@ class PayrollPolicy
             return $employee && $employee->user_id === $user->id;
         }
 
+        if (array_key_exists('modules', $access->permissions)) {
+            return $access->allowsModule('payroll', 'can_view');
+        }
+
         return $user->hasAnyRole([
-            'super-admin',
             'admin-company',
             'payroll-manager',
             'accountant',

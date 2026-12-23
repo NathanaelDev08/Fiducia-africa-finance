@@ -87,6 +87,7 @@ class EmployeeService
                 'trial_period_end_date' => $data['trial_period_end_date'] ?? null,
                 'working_hours_per_week' => $data['working_hours_per_week'] ?? null,
                 'base_salary' => $data['base_salary'] ?? 0,
+                'net_salary' => $data['net_salary'] ?? null,
                 'salaire_categoriel' => $data['base_salary'] ?? 0,
                 'sursalaire' => $data['sursalaire'] ?? 0,
                 'status' => $data['status'] ?? 'active',
