@@ -162,4 +162,74 @@ class PayrollAccountingButtonTest extends TestCase
             ->get(route('payroll.show', $payRun->id))
             ->assertForbidden();
     }
+
+    public function test_users_with_payroll_module_access_can_view_and_edit_users_can_post(): void
+    {
+        $company = Company::create([
+            'name' => 'Société Accès Paie',
+            'slug' => 'societe-acces-paie',
+            'currency' => 'XOF',
+            'timezone' => 'Africa/Abidjan',
+            'is_active' => true,
+        ]);
+        $otherCompany = Company::create([
+            'name' => 'Autre Société Paie',
+            'slug' => 'autre-societe-paie',
+            'currency' => 'XOF',
+            'timezone' => 'Africa/Abidjan',
+            'is_active' => true,
+        ]);
+        $module = \App\Models\SystemModule::firstOrCreate(
+            ['code' => 'payroll'],
+            ['name' => 'Paie', 'is_active' => true],
+        );
+        $payRun = PayRun::create([
+            'company_id' => $company->id,
+            'name' => 'Paie Janvier 2027',
+            'reference' => 'PAIE-202701',
+            'period_start' => '2027-01-01',
+            'period_end' => '2027-01-31',
+            'status' => 'validated',
+        ]);
+
+        $editor = User::factory()->create(['email_verified_at' => now()]);
+        $editor->companies()->attach($company->id, ['role' => 'employee', 'is_active' => true]);
+        $editor->modules()->attach($module->id, ['can_view' => true, 'can_edit' => true, 'can_create' => false, 'can_delete' => false]);
+
+        $viewer = User::factory()->create(['email_verified_at' => now()]);
+        $viewer->companies()->attach($company->id, ['role' => 'employee', 'is_active' => true]);
+        $viewer->modules()->attach($module->id, ['can_view' => true, 'can_edit' => false, 'can_create' => false, 'can_delete' => false]);
+
+        $outsider = User::factory()->create(['email_verified_at' => now()]);
+        $outsider->companies()->attach($otherCompany->id, ['role' => 'admin-company', 'is_active' => true]);
+        $outsider->modules()->attach($module->id, ['can_view' => true, 'can_edit' => true, 'can_create' => true, 'can_delete' => true]);
+
+        $policy = app(\App\Policies\PayrollPolicy::class);
+
+        $this->assertTrue($policy->view($editor, $payRun));
+        $this->assertTrue($policy->post($editor, $payRun));
+
+        $this->assertTrue($policy->view($viewer, $payRun));
+        $this->assertFalse($policy->post($viewer, $payRun));
+
+        $this->assertFalse($policy->view($outsider, $payRun));
+        $this->assertFalse($policy->post($outsider, $payRun));
+
+        // Vérifie aussi la prop Inertia permissions.post sur /paie/{id}
+        $this->actingAs($editor)
+            ->withSession(['active_company_id' => $company->id])
+            ->get(route('payroll.show', $payRun->id))
+            ->assertOk()
+            ->assertInertia(fn (Assert $page) => $page
+                ->component('Payroll/Show')
+                ->where('permissions.post', true));
+
+        $this->actingAs($viewer)
+            ->withSession(['active_company_id' => $company->id])
+            ->get(route('payroll.show', $payRun->id))
+            ->assertOk()
+            ->assertInertia(fn (Assert $page) => $page
+                ->component('Payroll/Show')
+                ->where('permissions.post', false));
+    }
 }

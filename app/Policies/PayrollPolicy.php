@@ -14,14 +14,16 @@ class PayrollPolicy
      */
     public function viewAny(User $user): bool
     {
-        return $user->hasAnyRole([
-            'super-admin',
-            'admin-company',
-            'payroll-manager',
-            'payroll-approver',
-            'accountant',
-            'auditor',
-        ]);
+        return $user->isSuperAdmin()
+            || $user->hasModule('payroll')
+            || $user->hasAnyRole([
+                'super-admin',
+                'admin-company',
+                'payroll-manager',
+                'payroll-approver',
+                'accountant',
+                'auditor',
+            ]);
     }
 
     /**
@@ -29,20 +31,28 @@ class PayrollPolicy
      */
     public function view(User $user, PayRun $payRun): bool
     {
-        $companyIds = $user->companies()->pluck('companies.id')->toArray();
-        
-        if (!in_array($payRun->company_id, $companyIds)) {
+        $access = app(TenantCompanyAccessService::class)->resolveAccess($user, $payRun->company_id);
+        if (! $access) {
             return false;
         }
 
-        return $user->hasAnyRole([
-            'super-admin',
-            'admin-company',
-            'payroll-manager',
-            'payroll-approver',
-            'accountant',
-            'auditor',
-        ]);
+        if ($access->source === 'system_admin') {
+            return true;
+        }
+
+        if (array_key_exists('modules', $access->permissions)) {
+            return $access->allowsModule('payroll', 'can_view');
+        }
+
+        return $user->hasModule('payroll')
+            || $user->hasAnyRole([
+                'super-admin',
+                'admin-company',
+                'payroll-manager',
+                'payroll-approver',
+                'accountant',
+                'auditor',
+            ]);
     }
 
     /**
@@ -94,10 +104,22 @@ class PayrollPolicy
      */
     public function post(User $user, PayRun $payRun): bool
     {
-        $companyIds = $user->companies()->pluck('companies.id')->toArray();
+        $access = app(TenantCompanyAccessService::class)->resolveAccess($user, $payRun->company_id);
+        if (! $access) {
+            return false;
+        }
 
-        return in_array($payRun->company_id, $companyIds)
-            && ($user->hasAnyRole(['super-admin', 'admin-company']) || $user->can('payroll.post'));
+        if ($access->source === 'system_admin') {
+            return true;
+        }
+
+        if (array_key_exists('modules', $access->permissions)) {
+            return $access->allowsModule('payroll', 'can_edit');
+        }
+
+        return $user->hasModulePermission('payroll', 'can_edit')
+            || $user->hasAnyRole(['super-admin', 'admin-company'])
+            || $user->can('payroll.post');
     }
 
     /**
