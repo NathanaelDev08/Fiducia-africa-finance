@@ -205,6 +205,7 @@ class SettingsController extends Controller
     {
         $activeCompany = $request->attributes->get('company');
         abort_unless($activeCompany && $company->id === $activeCompany->id, 403);
+        $this->ensureTenantAdmin($request, $company);
 
         $validated = $request->validate([
             'name' => 'required|string|max:255',
@@ -236,6 +237,7 @@ class SettingsController extends Controller
     {
         $activeCompany = $request->attributes->get('company');
         abort_unless($activeCompany && $company->id === $activeCompany->id, 403);
+        $this->ensureTenantAdmin($request, $company);
 
         $validated = $request->validate([
             'language' => 'required|in:fr,en',
@@ -257,6 +259,7 @@ class SettingsController extends Controller
     {
         $activeCompany = $request->attributes->get('company');
         abort_unless($activeCompany && $company->id === $activeCompany->id, 403);
+        $this->ensureTenantAdmin($request, $company);
 
         $validated = $request->validate([
             'payroll_rules' => 'required|array',
@@ -308,16 +311,18 @@ class SettingsController extends Controller
     // ═══════════ CRUD FISCALITÉ ═══════════
     public function storeTax(Request $request)
     {
-        $v = $request->validate(['name'=>'required|string|max:100','code'=>'required|string|max:20','type'=>'required|in:vat,other']);
         $company = $this->currentCompany($request);
+        $this->ensureTenantAdmin($request, $company);
+        $v = $request->validate(['name'=>'required|string|max:100','code'=>'required|string|max:20','type'=>'required|in:vat,other']);
         DB::table('taxes')->insert(['company_id'=>$company->id,'name'=>$v['name'],'code'=>$v['code'],'type'=>$v['type'],'scope'=>'both','is_active'=>true,'created_at'=>now(),'updated_at'=>now()]);
         return back()->with('success', 'Taxe ajoutée.');
     }
 
     public function updateTax(Request $request, $id)
     {
-        $v = $request->validate(['name'=>'required|string|max:100','code'=>'required|string|max:20','type'=>'required|in:vat,other']);
         $company = $this->currentCompany($request);
+        $this->ensureTenantAdmin($request, $company);
+        $v = $request->validate(['name'=>'required|string|max:100','code'=>'required|string|max:20','type'=>'required|in:vat,other']);
         DB::table('taxes')->where('id',$id)->where('company_id', $company->id)->update(['name'=>$v['name'],'code'=>$v['code'],'type'=>$v['type'],'updated_at'=>now()]);
         return back()->with('success', 'Taxe mise à jour.');
     }
@@ -325,6 +330,7 @@ class SettingsController extends Controller
     public function destroyTax(Request $request, $id)
     {
         $company = $this->currentCompany($request);
+        $this->ensureTenantAdmin($request, $company);
         DB::table('taxes')->where('id',$id)->where('company_id', $company->id)->delete();
         return back()->with('success', 'Taxe supprimée.');
     }
@@ -332,6 +338,7 @@ class SettingsController extends Controller
     // ═══════════ CRUD PAIE ═══════════
     public function storeContribution(Request $request)
     {
+        abort_unless($request->user()?->isSuperAdmin(), 403, 'Action réservée aux super-administrateurs.');
         $v = $request->validate(['name'=>'required|string|max:100','code'=>'required|string|max:20','organism'=>'nullable|string|max:100']);
         DB::table('social_contributions')->insert(['code'=>$v['code'],'name'=>$v['name'],'organism'=>$v['organism'] ?? 'CNPS','is_active'=>true,'created_at'=>now(),'updated_at'=>now()]);
         return back()->with('success', 'Cotisation ajoutée.');
@@ -339,8 +346,9 @@ class SettingsController extends Controller
 
     public function storePayItem(Request $request)
     {
-        $v = $request->validate(['name'=>'required|string|max:100','code'=>'required|string|max:20','type'=>'required|in:earning,deduction']);
         $company = $this->currentCompany($request);
+        $this->ensureTenantAdmin($request, $company);
+        $v = $request->validate(['name'=>'required|string|max:100','code'=>'required|string|max:20','type'=>'required|in:earning,deduction']);
         DB::table('pay_items')->insert(['company_id'=>$company->id,'code'=>$v['code'],'name'=>$v['name'],'type'=>$v['type'],'calculation_method'=>'fixed','base_type'=>'gross','is_taxable'=>false,'is_subject_to_contributions'=>false,'is_visible_on_payslip'=>true,'display_order'=>99,'is_active'=>true,'created_at'=>now(),'updated_at'=>now()]);
         return back()->with('success', 'Rubrique de paie ajoutée.');
     }
@@ -348,8 +356,9 @@ class SettingsController extends Controller
     // ═══════════ CRUD COMPTABILITÉ ═══════════
     public function storeJournal(Request $request)
     {
-        $v = $request->validate(['code'=>'required|string|max:10','name'=>'required|string|max:100','type'=>'required|string|max:20']);
         $company = $this->currentCompany($request);
+        $this->ensureTenantAdmin($request, $company);
+        $v = $request->validate(['code'=>'required|string|max:10','name'=>'required|string|max:100','type'=>'required|string|max:20']);
         DB::table('journals')->insert(['company_id'=>$company->id,'code'=>$v['code'],'name'=>$v['name'],'type'=>$v['type'],'next_number'=>1,'is_active'=>true,'requires_attachment'=>false,'created_at'=>now(),'updated_at'=>now()]);
         return back()->with('success', 'Journal ajouté.');
     }

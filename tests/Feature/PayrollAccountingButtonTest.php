@@ -1,0 +1,165 @@
+<?php
+
+namespace Tests\Feature;
+
+use App\Models\Company;
+use App\Models\User;
+use App\Modules\Accounting\Models\Account;
+use App\Modules\Accounting\Models\ChartAccount;
+use App\Modules\Accounting\Models\Journal;
+use App\Modules\Accounting\Models\JournalEntry;
+use App\Modules\Accounting\Models\JournalItem;
+use App\Modules\Payroll\Models\PayRun;
+use App\Modules\Payroll\Models\PayrollPayment;
+use Illuminate\Foundation\Testing\RefreshDatabase;
+use Inertia\Testing\AssertableInertia as Assert;
+use Spatie\Permission\Models\Role;
+use Tests\TestCase;
+
+class PayrollAccountingButtonTest extends TestCase
+{
+    use RefreshDatabase;
+
+    public function test_payroll_index_and_show_expose_od_and_payment_journal_entry_links(): void
+    {
+        Role::firstOrCreate(['name' => 'super-admin', 'guard_name' => 'web']);
+
+        $company = Company::create([
+            'name' => 'Entreprise Paie OD',
+            'slug' => 'entreprise-paie-od',
+            'currency' => 'XOF',
+            'timezone' => 'Africa/Abidjan',
+            'is_active' => true,
+        ]);
+        $otherCompany = Company::create([
+            'name' => 'Autre Entreprise',
+            'slug' => 'autre-entreprise-paie-od',
+            'currency' => 'XOF',
+            'timezone' => 'Africa/Abidjan',
+            'is_active' => true,
+        ]);
+
+        $user = User::factory()->create(['email_verified_at' => now()]);
+        $user->assignRole('super-admin');
+        $user->companies()->attach($company->id, ['role' => 'admin-company', 'is_active' => true]);
+
+        $journal = Journal::create([
+            'company_id' => $company->id,
+            'code' => 'OD',
+            'name' => 'Opérations diverses',
+            'type' => 'payroll',
+            'is_active' => true,
+        ]);
+        $chart = ChartAccount::create([
+            'company_id' => $company->id,
+            'name' => 'Plan SYSCOHADA',
+            'slug' => 'syscohada-od-test',
+            'standard' => 'SYSCOHADA',
+            'is_active' => true,
+        ]);
+        $debitAccount = Account::create([
+            'company_id' => $company->id,
+            'chart_account_id' => $chart->id,
+            'number' => '661100',
+            'name' => 'Appointements et salaires',
+            'class_number' => 6,
+            'type' => 'expense',
+            'is_active' => true,
+        ]);
+        $creditAccount = Account::create([
+            'company_id' => $company->id,
+            'chart_account_id' => $chart->id,
+            'number' => '422000',
+            'name' => 'Rémunérations dues',
+            'class_number' => 4,
+            'type' => 'liability',
+            'is_active' => true,
+        ]);
+
+        $entry = JournalEntry::create([
+            'company_id' => $company->id,
+            'journal_id' => $journal->id,
+            'entry_date' => '2026-12-31',
+            'reference' => 'OD-2026-0001',
+            'description' => 'Paie Décembre 2026',
+            'status' => 'posted',
+            'total_debit' => 500000,
+            'total_credit' => 500000,
+        ]);
+        JournalItem::create([
+            'journal_entry_id' => $entry->id,
+            'account_id' => $debitAccount->id,
+            'debit' => 500000,
+            'credit' => 0,
+            'description' => 'Salaires bruts',
+        ]);
+        JournalItem::create([
+            'journal_entry_id' => $entry->id,
+            'account_id' => $creditAccount->id,
+            'debit' => 0,
+            'credit' => 500000,
+            'description' => 'Net à payer',
+        ]);
+
+        $payRun = PayRun::create([
+            'company_id' => $company->id,
+            'name' => 'Paie Décembre 2026',
+            'reference' => 'PAIE-202612',
+            'period_start' => '2026-12-01',
+            'period_end' => '2026-12-31',
+            'status' => 'posted',
+            'accounting_entry_id' => $entry->id,
+        ]);
+
+        $paymentEntry = JournalEntry::create([
+            'company_id' => $company->id,
+            'journal_id' => $journal->id,
+            'entry_date' => '2026-12-31',
+            'reference' => 'OD-2026-0002',
+            'description' => 'Règlement salaires',
+            'status' => 'posted',
+            'total_debit' => 500000,
+            'total_credit' => 500000,
+        ]);
+
+        PayrollPayment::create([
+            'company_id' => $company->id,
+            'pay_run_id' => $payRun->id,
+            'liability_code' => 'NET_SALARIES',
+            'amount' => 500000,
+            'paid_on' => '2026-12-31',
+            'payment_method' => 'bank',
+            'journal_entry_id' => $paymentEntry->id,
+            'created_by' => $user->id,
+        ]);
+
+        $this->actingAs($user)
+            ->withSession(['active_company_id' => $company->id])
+            ->get(route('payroll.index'))
+            ->assertOk()
+            ->assertInertia(fn (Assert $page) => $page
+                ->component('Payroll/Index')
+                ->where('payRuns.0.accounting_entry.id', $entry->id)
+                ->where('payRuns.0.accounting_entry.reference', 'OD-2026-0001'));
+
+        $this->get(route('payroll.show', ['payRun' => $payRun->id, 'tab' => 'comptabilite']))
+            ->assertOk()
+            ->assertInertia(fn (Assert $page) => $page
+                ->component('Payroll/Show')
+                ->where('initialTab', 'comptabilite')
+                ->where('payRun.accounting_entry.id', $entry->id)
+                ->where('payRun.accounting_entry.journal_code', 'OD')
+                ->where('payRun.accounting_entry.reference', 'OD-2026-0001')
+                ->where('payrollReport.payments.0.journal_entry_id', $paymentEntry->id)
+                ->where('payrollReport.payments.0.journal_reference', 'OD-2026-0002'));
+
+        // Isolation inter-entreprises : un autre tenant ne peut pas ouvrir cette période de paie.
+        $otherUser = User::factory()->create(['email_verified_at' => now()]);
+        $otherUser->companies()->attach($otherCompany->id, ['role' => 'admin-company', 'is_active' => true]);
+
+        $this->actingAs($otherUser)
+            ->withSession(['active_company_id' => $otherCompany->id])
+            ->get(route('payroll.show', $payRun->id))
+            ->assertForbidden();
+    }
+}

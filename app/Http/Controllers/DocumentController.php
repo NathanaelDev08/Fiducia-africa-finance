@@ -31,6 +31,8 @@ class DocumentController extends Controller
     protected function invoice($id, string $mode, string $kind)
     {
         $company = $this->company();
+        $module = $kind === 'sale' ? 'sales' : 'purchasing';
+        abort_unless($this->canAccessCompanyModule(request(), $company, $module, 'can_view'), 403);
         $table = $kind === 'sale' ? 'sales_invoices' : 'purchase_invoices';
         if (!Schema::hasTable($table)) abort(404, 'Table introuvable');
 
@@ -208,6 +210,8 @@ class DocumentController extends Controller
     protected function receipt($id, string $mode, string $source)
     {
         $company = $this->company();
+        $module = $source === 'client' ? 'sales' : 'purchasing';
+        abort_unless($this->canAccessCompanyModule(request(), $company, $module, 'can_view'), 403);
         $table = $source === 'client' ? 'customer_payments' : (Schema::hasTable('supplier_payments') ? 'supplier_payments' : 'payments');
         if (!Schema::hasTable($table)) abort(404, 'Table paiements introuvable');
 
@@ -310,10 +314,13 @@ class DocumentController extends Controller
     {
         $company = $this->company();
         $cid = $company ? $company->id : 0;
+        $canSales = $this->canAccessCompanyModule($request, $company, 'sales', 'can_view');
+        $canPurchasing = $this->canAccessCompanyModule($request, $company, 'purchasing', 'can_view');
+        $canTax = $this->canAccessCompanyModule($request, $company, 'tax', 'can_view');
         $docs = collect();
 
         try {
-            if (Schema::hasTable('sales_invoices')) {
+            if ($canSales && Schema::hasTable('sales_invoices')) {
                 foreach (DB::table('sales_invoices')->leftJoin('clients', 'sales_invoices.client_id', '=', 'clients.id')
                     ->where('sales_invoices.company_id', $cid)->orderByDesc('sales_invoices.id')->limit(500)
                     ->get(['sales_invoices.*', 'clients.name as party']) as $r) {
@@ -326,7 +333,7 @@ class DocumentController extends Controller
         } catch (\Throwable $e) {}
 
         try {
-            if (Schema::hasTable('purchase_invoices')) {
+            if ($canPurchasing && Schema::hasTable('purchase_invoices')) {
                 foreach (DB::table('purchase_invoices')->leftJoin('suppliers', 'purchase_invoices.supplier_id', '=', 'suppliers.id')
                     ->where('purchase_invoices.company_id', $cid)->orderByDesc('purchase_invoices.id')->limit(500)
                     ->get(['purchase_invoices.*', 'suppliers.name as party']) as $r) {
@@ -339,7 +346,7 @@ class DocumentController extends Controller
         } catch (\Throwable $e) {}
 
         try {
-            if (Schema::hasTable('sales_orders')) {
+            if ($canSales && Schema::hasTable('sales_orders')) {
                 foreach (DB::table('sales_orders')->leftJoin('clients', 'sales_orders.client_id', '=', 'clients.id')
                     ->where('sales_orders.company_id', $cid)->orderByDesc('sales_orders.id')->limit(500)
                     ->get(['sales_orders.*', 'clients.name as party']) as $r) {
@@ -353,7 +360,7 @@ class DocumentController extends Controller
 
         try {
             $ot = Schema::hasTable('purchase_orders') ? 'purchase_orders' : (Schema::hasTable('purchasing_orders') ? 'purchasing_orders' : null);
-            if ($ot) {
+            if ($canPurchasing && $ot) {
                 foreach (DB::table($ot)->leftJoin('suppliers', $ot . '.supplier_id', '=', 'suppliers.id')
                     ->where($ot . '.company_id', $cid)->orderByDesc($ot . '.id')->limit(500)
                     ->get([$ot . '.*', 'suppliers.name as party']) as $r) {
@@ -366,7 +373,7 @@ class DocumentController extends Controller
         } catch (\Throwable $e) {}
 
         try {
-            if (Schema::hasTable('customer_payments')) {
+            if ($canSales && Schema::hasTable('customer_payments')) {
                 foreach (DB::table('customer_payments')->leftJoin('clients', 'customer_payments.client_id', '=', 'clients.id')
                     ->where('customer_payments.company_id', $cid)->orderByDesc('customer_payments.id')->limit(500)
                     ->get(['customer_payments.*', 'clients.name as party']) as $r) {
@@ -380,7 +387,7 @@ class DocumentController extends Controller
 
         try {
             $pt = Schema::hasTable('supplier_payments') ? 'supplier_payments' : (Schema::hasTable('purchasing_payments') ? 'purchasing_payments' : null);
-            if ($pt) {
+            if ($canPurchasing && $pt) {
                 foreach (DB::table($pt)->leftJoin('suppliers', $pt . '.supplier_id', '=', 'suppliers.id')
                     ->where($pt . '.company_id', $cid)->orderByDesc($pt . '.id')->limit(500)
                     ->get([$pt . '.*', 'suppliers.name as party']) as $r) {
@@ -393,7 +400,7 @@ class DocumentController extends Controller
         } catch (\Throwable $e) {}
 
         try {
-            if (Schema::hasTable('tax_declarations')) {
+            if ($canTax && Schema::hasTable('tax_declarations')) {
                 foreach (DB::table('tax_declarations')->where('company_id', $cid)->orderByDesc('id')->limit(500)->get() as $declaration) {
                     $docs->push([
                         'id' => $declaration->id,
@@ -474,6 +481,8 @@ class DocumentController extends Controller
     protected function order($id, string $mode, string $kind)
     {
         $company = $this->company();
+        $module = $kind === 'sale' ? 'sales' : 'purchasing';
+        abort_unless($this->canAccessCompanyModule(request(), $company, $module, 'can_view'), 403);
         $table = $kind === 'sale' ? 'sales_orders' : (Schema::hasTable('purchase_orders') ? 'purchase_orders' : 'purchasing_orders');
         if (!Schema::hasTable($table)) abort(404, 'Table introuvable');
 

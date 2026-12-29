@@ -279,21 +279,32 @@ if (coStatus) coStatus.addEventListener('change', applyCoFilter);
 applyCoFilter();
 
 // ── Fiche complète en popup ──
+function escHtml(value) {
+  return String(value ?? '').replace(/[&<>"']/g, ch => ({
+    '&': '&amp;',
+    '<': '&lt;',
+    '>': '&gt;',
+    '"': '&quot;',
+    "'": '&#39;',
+  })[ch]);
+}
 document.querySelectorAll('.co-fiche').forEach(btn => {
   btn.addEventListener('click', () => {
     const co = COMPANIES.find(x => x.id == btn.dataset.id);
     if (!co) return;
     const s = co.stats || {};
-    const row = (l, v) => '<div style="display:flex;justify-content:space-between;border-bottom:1px dotted #e2e8f0;padding:6px 0;font-size:13px"><span style="font-weight:600;color:#64748b">' + l + '</span><span style="color:#0f172a;text-align:right">' + (v || '—') + '</span></div>';
-    const stat = (n, l) => '<div style="background:#f8fafc;border:1px solid #e2e8f0;border-radius:10px;padding:10px;text-align:center"><div style="font-weight:800">' + n + '</div><div style="font-size:10px;color:#64748b;text-transform:uppercase">' + l + '</div></div>';
-    const usersHtml = (co.users || []).map(u => '<li style="display:flex;justify-content:space-between;background:#f8fafc;border-radius:8px;padding:6px 10px;font-size:12px"><strong>' + u.name + '</strong><span style="color:#64748b">' + u.email + '</span></li>').join('');
+    const safeName = escHtml(co.name || '—');
+    const initials = escHtml(String(co.name || '??').substring(0, 2).toUpperCase());
+    const row = (l, v) => '<div style="display:flex;justify-content:space-between;border-bottom:1px dotted #e2e8f0;padding:6px 0;font-size:13px"><span style="font-weight:600;color:#64748b">' + escHtml(l) + '</span><span style="color:#0f172a;text-align:right">' + (v ? escHtml(v) : '—') + '</span></div>';
+    const stat = (n, l) => '<div style="background:#f8fafc;border:1px solid #e2e8f0;border-radius:10px;padding:10px;text-align:center"><div style="font-weight:800">' + (Number(n) || 0) + '</div><div style="font-size:10px;color:#64748b;text-transform:uppercase">' + escHtml(l) + '</div></div>';
+    const usersHtml = (co.users || []).map(u => '<li style="display:flex;justify-content:space-between;background:#f8fafc;border-radius:8px;padding:6px 10px;font-size:12px"><strong>' + escHtml(u.name) + '</strong><span style="color:#64748b">' + escHtml(u.email) + '</span></li>').join('');
     document.getElementById('co-modal-body').innerHTML =
       '<div style="display:flex;align-items:center;gap:12px;margin-bottom:14px">' +
-      '<div style="width:52px;height:52px;border-radius:12px;background:#1a3a6a;color:#fff;display:flex;align-items:center;justify-content:center;font-weight:800;font-size:18px">' + co.name.substring(0,2).toUpperCase() + '</div>' +
-      '<div><div style="font-weight:800">' + co.name + '</div>' +
+      '<div style="width:52px;height:52px;border-radius:12px;background:#1a3a6a;color:#fff;display:flex;align-items:center;justify-content:center;font-weight:800;font-size:18px">' + initials + '</div>' +
+      '<div><div style="font-weight:800">' + safeName + '</div>' +
       (co.is_blocked ? '<span style="font-size:11px;font-weight:800;color:#dc2626">Accès bloqué</span>' : '<span style="font-size:11px;font-weight:800;color:#059669">Accès actif</span>') + '</div></div>' +
       row('N° fiscal', co.tax_number) + row('Adresse', co.address) + row('Téléphone', co.phone) + row('Email', co.email) +
-      row('Devise', co.currency) + row('Début exercice', 'Mois ' + co.fiscal_year_start_month) + row('Créée le', co.created_at) +
+      row('Devise', co.currency) + row('Début exercice', co.fiscal_year_start_month ? 'Mois ' + co.fiscal_year_start_month : '') + row('Créée le', co.created_at) +
       '<div style="display:grid;grid-template-columns:repeat(4,1fr);gap:8px;margin:14px 0">' +
       stat(s.users || 0, 'Utilisateurs') + stat(s.employees || 0, 'Employés') + stat(s.clients || 0, 'Clients') + stat(s.suppliers || 0, 'Fournisseurs') +
       stat(s.invoices || 0, 'Factures') + stat(s.payslips || 0, 'Bulletins') + stat(s.journal_entries || 0, 'Écritures') + '</div>' +

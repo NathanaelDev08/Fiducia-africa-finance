@@ -1,7 +1,7 @@
 import ErpLayout from '@/Layouts/ErpLayout';
 import { Head, Link, router, useForm } from '@inertiajs/react';
 import { useState, useEffect } from 'react';
-import { Banknote, CircleDollarSign, Landmark, Wallet } from 'lucide-react';
+import { Banknote, BookOpen, CircleDollarSign, ExternalLink, Landmark, Wallet } from 'lucide-react';
 import SummaryCard from '@/Components/SummaryCard';
 import TabBar from '@/Components/TabBar';
 import useModulePermissions from '@/Components/useModulePermissions';
@@ -31,6 +31,7 @@ interface AccountingEntry {
     reference: string;
     entry_date: string;
     description: string;
+    journal_code?: string | null;
     journal_name: string;
     total_debit: number;
     total_credit: number;
@@ -96,6 +97,7 @@ interface PayrollPaymentRecord {
     paid_on: string | null;
     reference: string | null;
     payment_method: 'bank' | 'cash';
+    journal_entry_id: number | null;
     journal_reference: string | null;
     created_by: string;
 }
@@ -147,7 +149,15 @@ export default function Show({ payRun, initialTab, employees, payItems, payrollV
     const canCalculate = canEdit && payRun.status === 'draft' && !payRun.is_locked;
     const canValidate = canEdit && permissions.validate && preflight.can_validate && payRun.status === 'calculated' && !payRun.is_locked;
     const canPost = canEdit && permissions.post && payRun.status === 'validated' && !payRun.accounting_entry_id && !payRun.is_locked;
+    const hasAccountingEntry = Boolean(payRun.accounting_entry_id && payRun.accounting_entry);
     const canLock = canEdit && payRun.status === 'posted' && !payRun.is_locked;
+
+    const openAccountingTab = () => {
+        setActiveTab('comptabilite');
+        window.setTimeout(() => {
+            document.getElementById('comptabilite-od')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+        }, 50);
+    };
 
     const cfg = STATUS_CONFIG[payRun.status] || STATUS_CONFIG.draft;
 
@@ -200,6 +210,17 @@ export default function Show({ payRun, initialTab, employees, payItems, payrollV
                                          Comptabiliser
                                     </button>
                                 )}
+                                {hasAccountingEntry && (
+                                    <button
+                                        type="button"
+                                        onClick={openAccountingTab}
+                                        className="inline-flex items-center gap-1.5 bg-purple-600 hover:bg-purple-700 text-white font-medium py-2 px-4 rounded-md text-sm"
+                                        title="Afficher les écritures OD de paie"
+                                    >
+                                        <BookOpen className="h-4 w-4" />
+                                        Comptabilisée
+                                    </button>
+                                )}
                                 {canLock && (
                                     <button onClick={() => setConfirmAction({ label: 'Verrouiller définitivement', route: route('payroll.lock', payRun.id), color: 'red' })}
                                         className="bg-red-600 hover:bg-red-700 text-white font-medium py-2 px-4 rounded-md text-sm">
@@ -234,7 +255,7 @@ export default function Show({ payRun, initialTab, employees, payItems, payrollV
                             />
                         )}
                         {activeTab === 'bulletins' && <BulletinsTab payRun={payRun} />}
-                        {activeTab === 'comptabilite' && <ComptabiliteTab payRun={payRun} />}
+                        {activeTab === 'comptabilite' && <ComptabiliteTab payRun={payRun} payments={payrollReport.payments} />}
                         {activeTab === 'historique' && <HistoriqueTab payRun={payRun} />}
                     </div>
                 </div>
@@ -428,7 +449,18 @@ function PayrollPayments({ payRun, report }: { payRun: PayRunDetails; report: Pa
                                         <td className="p-2">{report.paymentReconciliation.find((item) => item.code === payment.liability_code)?.label ?? payment.liability_code}</td>
                                         <td className="p-2">{payment.payment_method === 'cash' ? 'Caisse' : 'Banque'}</td>
                                         <td className="p-2">{payment.reference ?? '—'}</td>
-                                        <td className="p-2 font-mono">{payment.journal_reference ?? '—'}</td>
+                                        <td className="p-2 font-mono">
+                                            {payment.journal_entry_id && payment.journal_reference ? (
+                                                <Link
+                                                    href={route('accounting.index', { entry_id: payment.journal_entry_id })}
+                                                    className="text-indigo-600 hover:underline"
+                                                >
+                                                    {payment.journal_reference}
+                                                </Link>
+                                            ) : (
+                                                payment.journal_reference ?? '—'
+                                            )}
+                                        </td>
                                         <td className="p-2 text-right">{formatMoney(payment.amount)}</td>
                                         <td className="p-2">{payment.created_by}</td>
                                     </tr>
@@ -729,10 +761,12 @@ function BulletinsTab({ payRun }: { payRun: PayRunDetails }) {
 }
 
 /* ===== ONGLET 3 : COMPTABILITÉ ===== */
-function ComptabiliteTab({ payRun }: { payRun: PayRunDetails }) {
+function ComptabiliteTab({ payRun, payments }: { payRun: PayRunDetails; payments: PayrollPaymentRecord[] }) {
+    const postedPayments = payments.filter((payment) => payment.journal_entry_id && payment.journal_reference);
+
     if (!payRun.accounting_entry) {
         return (
-            <div className="text-center py-12">
+            <div id="comptabilite-od" className="text-center py-12">
                 <div className="text-6xl mb-4"></div>
                 <h3 className="text-lg font-bold text-gray-700 mb-2">Aucune écriture comptable</h3>
                 <p className="text-sm text-gray-500 mb-4">Cette période n'a pas encore été comptabilisée.</p>
@@ -744,16 +778,27 @@ function ComptabiliteTab({ payRun }: { payRun: PayRunDetails }) {
     const entry = payRun.accounting_entry;
 
     return (
-        <div className="space-y-6">
+        <div id="comptabilite-od" className="space-y-6">
             <div className="bg-purple-50 border border-purple-200 rounded-lg p-4">
-                <div className="flex justify-between items-center">
+                <div className="flex flex-wrap justify-between items-center gap-4">
                     <div>
-                        <p className="text-xs text-purple-600 uppercase font-semibold">Écriture comptable générée</p>
-                        <p className="text-lg font-bold text-purple-900 mt-1">OD #{entry.id} — {entry.reference}</p>
+                        <p className="text-xs text-purple-600 uppercase font-semibold">Écriture comptable OD de paie</p>
+                        <p className="text-lg font-bold text-purple-900 mt-1">
+                            {entry.journal_code ? `${entry.journal_code} ` : 'OD '}#{entry.id} — {entry.reference}
+                        </p>
                     </div>
-                    <div className="text-right text-sm text-purple-700">
-                        <p>Journal : <strong>{entry.journal_name}</strong></p>
-                        <p>Date : <strong>{new Date(entry.entry_date).toLocaleDateString('fr-FR')}</strong></p>
+                    <div className="flex flex-wrap items-center gap-4">
+                        <div className="text-right text-sm text-purple-700">
+                            <p>Journal : <strong>{entry.journal_name}</strong></p>
+                            <p>Date : <strong>{new Date(entry.entry_date).toLocaleDateString('fr-FR')}</strong></p>
+                        </div>
+                        <Link
+                            href={route('accounting.index', { entry_id: entry.id })}
+                            className="inline-flex items-center gap-1.5 rounded-md bg-purple-600 px-3 py-2 text-xs font-semibold text-white hover:bg-purple-700"
+                        >
+                            <ExternalLink className="h-3.5 w-3.5" />
+                            Ouvrir l&apos;écriture OD
+                        </Link>
                     </div>
                 </div>
             </div>
@@ -793,6 +838,42 @@ function ComptabiliteTab({ payRun }: { payRun: PayRunDetails }) {
             {Math.abs(entry.total_debit - entry.total_credit) < 0.01 && (
                 <div className="bg-green-50 border border-green-200 rounded-lg p-4 text-center">
                     <p className="text-green-800 font-semibold">Écriture équilibrée (Débit = Crédit)</p>
+                </div>
+            )}
+
+            {postedPayments.length > 0 && (
+                <div className="rounded-lg border border-gray-200 p-4">
+                    <h4 className="text-sm font-semibold text-gray-800 mb-3">Écritures de règlement liées ({postedPayments.length})</h4>
+                    <div className="overflow-x-auto">
+                        <table className="w-full text-sm">
+                            <thead className="bg-gray-50 border-b">
+                                <tr>
+                                    <th className="p-2 text-left text-xs font-semibold text-gray-600 uppercase">Date</th>
+                                    <th className="p-2 text-left text-xs font-semibold text-gray-600 uppercase">Poste</th>
+                                    <th className="p-2 text-right text-xs font-semibold text-gray-600 uppercase">Montant</th>
+                                    <th className="p-2 text-right text-xs font-semibold text-gray-600 uppercase">Écriture</th>
+                                </tr>
+                            </thead>
+                            <tbody className="divide-y divide-gray-100">
+                                {postedPayments.map((payment) => (
+                                    <tr key={payment.id}>
+                                        <td className="p-2 text-xs text-gray-600">{payment.paid_on ? new Date(payment.paid_on).toLocaleDateString('fr-FR') : '—'}</td>
+                                        <td className="p-2 font-mono text-xs">{payment.liability_code}</td>
+                                        <td className="p-2 text-right font-mono">{formatMoney(payment.amount)}</td>
+                                        <td className="p-2 text-right">
+                                            <Link
+                                                href={route('accounting.index', { entry_id: payment.journal_entry_id })}
+                                                className="inline-flex items-center gap-1 font-mono text-xs font-semibold text-purple-700 hover:underline"
+                                            >
+                                                {payment.journal_reference}
+                                                <ExternalLink className="h-3 w-3" />
+                                            </Link>
+                                        </td>
+                                    </tr>
+                                ))}
+                            </tbody>
+                        </table>
+                    </div>
                 </div>
             )}
         </div>

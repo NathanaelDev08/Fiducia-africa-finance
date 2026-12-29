@@ -12,7 +12,6 @@ Thumbs.db
 # Dependencies (rebuilt in Docker)
 node_modules
 vendor
-package-lock.json
 
 # Public (rebuilt)
 public/build
@@ -23,6 +22,8 @@ storage/logs/*
 storage/framework/cache/*
 storage/framework/sessions/*
 storage/framework/views/*
+storage/app/*.sqlite
+storage/app/*.sqlite-*
 
 # Env
 .env

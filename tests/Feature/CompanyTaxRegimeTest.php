@@ -3,6 +3,7 @@
 namespace Tests\Feature;
 
 use App\Models\Company;
+use App\Models\User;
 use App\Modules\Settings\Http\Controllers\SettingsController;
 use App\Services\TenantProvisioningService;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -13,6 +14,14 @@ use Tests\TestCase;
 class CompanyTaxRegimeTest extends TestCase
 {
     use RefreshDatabase;
+
+    private function companyAdminFor(Company $company): User
+    {
+        $user = User::factory()->create(['email_verified_at' => now()]);
+        $user->companies()->attach($company->id, ['role' => 'admin-company', 'is_active' => true]);
+
+        return $user;
+    }
 
     public function test_new_company_stores_the_selected_tax_regime_and_annual_turnover(): void
     {
@@ -39,12 +48,14 @@ class CompanyTaxRegimeTest extends TestCase
             'timezone' => 'Africa/Abidjan',
             'is_active' => true,
         ]);
+        $admin = $this->companyAdminFor($company);
         $request = Request::create('/parametrage/company/' . $company->id, 'PUT', [
             'name' => $company->name,
             'tax_regime' => 'reel_simplifie',
             'annual_turnover' => '80000000',
         ]);
         $request->attributes->set('company', $company);
+        $request->setUserResolver(static fn () => $admin);
 
         app(SettingsController::class)->updateCompany($request, $company);
 
@@ -68,12 +79,14 @@ class CompanyTaxRegimeTest extends TestCase
             'timezone' => 'Africa/Abidjan',
             'is_active' => true,
         ]);
+        $admin = $this->companyAdminFor($company);
         $request = Request::create('/parametrage/company/' . $company->id, 'PUT', [
             'name' => $company->name,
             'tax_regime' => 'autre',
             'annual_turnover' => '-1',
         ]);
         $request->attributes->set('company', $company);
+        $request->setUserResolver(static fn () => $admin);
 
         try {
             app(SettingsController::class)->updateCompany($request, $company);

@@ -40,15 +40,13 @@ use App\Modules\System\Http\Controllers\SystemController;
 use App\Modules\Tax\Http\Controllers\TaxController;
 use App\Modules\Treasury\Http\Controllers\CashController;
 use App\Modules\Treasury\Http\Controllers\TreasuryController;
-use Illuminate\Foundation\Application;
 use Illuminate\Support\Facades\Route;
 use Inertia\Inertia;
 
 Route::get('/', function () {
     return Inertia::render('Welcome', [
         'canLogin' => Route::has('login'),
-        'laravelVersion' => Application::VERSION,
-        'phpVersion' => PHP_VERSION]);
+    ]);
 });
 
 // Page de secours : purge le cache et le service worker du navigateur, puis
@@ -527,8 +525,6 @@ Route::middleware(['auth', 'throttle:5,1'])->group(function () {
 });
 // ═══ Routes Paramètres (Settings) ═══
 Route::middleware(['auth', 'company.required'])->prefix('parametrage')->name('settings.')->group(function () {
-    Route::get('/', [SettingsController::class, 'index'])
-        ->name('index');
     Route::put('/company/{company}', [SettingsController::class, 'updateCompany'])
         ->name('company.update');
     Route::put('/general/{company}', [SettingsController::class, 'updateSettings'])

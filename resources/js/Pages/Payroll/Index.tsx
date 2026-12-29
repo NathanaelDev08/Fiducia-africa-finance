@@ -126,7 +126,19 @@ function PeriodsTab({ payRuns }: { payRuns: PayRun[] }) {
                                         <td className="p-3 text-center"><span className="inline-flex items-center justify-center w-8 h-8 rounded-full bg-indigo-50 text-indigo-700 font-bold text-xs">{pr.payslips_count}</span></td>
                                         <td className="p-3 text-right font-mono text-xs">{formatMoney(pr.total_gross)}</td>
                                         <td className="p-3 text-right font-mono text-xs font-semibold text-green-700">{formatMoney(pr.total_net)}</td>
-                                        <td className="p-3 text-center"><span className={'inline-flex items-center gap-1 px-2 py-1 rounded-full text-xs font-semibold ' + cfg.color}>{cfg.label}</span></td>
+                                        <td className="p-3 text-center">
+                                            {pr.accounting_entry ? (
+                                                <Link
+                                                    href={route('payroll.show', { payRun: pr.id, tab: 'comptabilite' })}
+                                                    className={'inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-xs font-semibold hover:ring-2 hover:ring-purple-300 ' + cfg.color}
+                                                    title={`Voir l'écriture OD ${pr.accounting_entry.reference}`}
+                                                >
+                                                    {cfg.label}
+                                                </Link>
+                                            ) : (
+                                                <span className={'inline-flex items-center gap-1 px-2 py-1 rounded-full text-xs font-semibold ' + cfg.color}>{cfg.label}</span>
+                                            )}
+                                        </td>
                                         <td className="p-3 text-right"><Link href={route('payroll.show', pr.id)} className="inline-flex bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-medium px-3 py-1.5 rounded-md">Ouvrir →</Link></td>
                                     </tr>
                                 );
@@ -150,7 +162,18 @@ function PeriodsTab({ payRuns }: { payRuns: PayRun[] }) {
                                 <span className="text-gray-500">{pr.payslips_count} bulletin(s)</span>
                                 <span className="font-mono font-semibold text-green-700">{formatMoney(pr.total_net)}</span>
                             </div>
-                            <Link href={route('payroll.show', pr.id)} className="mt-3 inline-flex w-full items-center justify-center bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-medium px-3 py-1.5 rounded-md">Ouvrir →</Link>
+                            <div className="mt-3 flex gap-2">
+                                <Link href={route('payroll.show', pr.id)} className="inline-flex flex-1 items-center justify-center bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-medium px-3 py-1.5 rounded-md">Ouvrir →</Link>
+                                {pr.accounting_entry && (
+                                    <Link
+                                        href={route('payroll.show', { payRun: pr.id, tab: 'comptabilite' })}
+                                        className="inline-flex items-center justify-center bg-purple-600 hover:bg-purple-700 text-white text-xs font-medium px-3 py-1.5 rounded-md"
+                                        title={`Voir l'écriture OD ${pr.accounting_entry.reference}`}
+                                    >
+                                        Comptabilisée
+                                    </Link>
+                                )}
+                            </div>
                         </div>
                     )}
                 />
@@ -276,7 +299,13 @@ function IntegrationTab({ payRuns }: { payRuns: PayRun[] }) {
                                 <td className="p-3 text-center"><span className={'inline-flex items-center gap-1 px-2 py-1 rounded-full text-xs font-semibold ' + cfg.color}>{cfg.label}</span></td>
                                 <td className="p-3 text-center">
                                     {pr.accounting_entry ? (
-                                        <span className="inline-flex items-center gap-1 px-2 py-1 rounded-full text-xs font-semibold bg-purple-100 text-purple-800"> OD #{pr.accounting_entry.id}</span>
+                                        <Link
+                                            href={route('payroll.show', { payRun: pr.id, tab: 'comptabilite' })}
+                                            className="inline-flex items-center gap-1 px-2 py-1 rounded-full text-xs font-semibold bg-purple-100 text-purple-800 hover:bg-purple-200"
+                                            title="Ouvrir les écritures OD de cette période"
+                                        >
+                                            OD #{pr.accounting_entry.id} — {pr.accounting_entry.reference}
+                                        </Link>
                                     ) : (
                                         <span className="inline-flex px-2 py-1 rounded-full text-xs font-semibold bg-gray-100 text-gray-500">Non comptabilisée</span>
                                     )}

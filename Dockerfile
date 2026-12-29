@@ -2,7 +2,6 @@ FROM php:8.4-fpm-alpine
 
 # Extensions système nécessaires pour Laravel
 RUN apk add --no-cache postgresql-client \
-    postgresql-client \
     nginx \
     supervisor \
     gettext \
@@ -45,7 +44,7 @@ RUN echo "memory_limit = 512M" > /usr/local/etc/php/conf.d/memory.ini \
     && echo "max_execution_time = 300" >> /usr/local/etc/php/conf.d/memory.ini
 
 # Composer
-COPY --from=composer:latest /usr/bin/composer /usr/bin/composer
+COPY --from=composer:2 /usr/bin/composer /usr/bin/composer
 
 WORKDIR /var/www/html
 
@@ -64,8 +63,8 @@ COPY . .
 # Générer l'autoloader optimisé
 RUN composer dump-autoload --optimize --no-dev --classmap-authoritative --ignore-platform-reqs
 
-# Build assets frontend
-RUN if [ -f package.json ]; then npm install && npm run build && rm -rf node_modules; fi
+# Build assets frontend (npm ci garantit un build reproductible selon package-lock.json)
+RUN if [ -f package-lock.json ]; then npm ci && npm run build && rm -rf node_modules; elif [ -f package.json ]; then npm install && npm run build && rm -rf node_modules; fi
 
 # Nettoyage
 RUN php artisan optimize:clear || true

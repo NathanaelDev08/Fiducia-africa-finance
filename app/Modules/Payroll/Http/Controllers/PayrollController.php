@@ -38,6 +38,7 @@ class PayrollController extends Controller
         $company = $this->company($request);
 
         $payRuns = PayRun::where('company_id', $company->id)
+            ->with('accountingEntry:id,reference')
             ->withCount('payslips')
             ->withSum('payslips', 'net_salary')
             ->withSum('payslips', 'gross_salary')
@@ -50,6 +51,10 @@ class PayrollController extends Controller
                 'payslips_count' => $pr->payslips_count,
                 'total_net' => (float) ($pr->payslips_sum_net_salary ?? 0),
                 'total_gross' => (float) ($pr->payslips_sum_gross_salary ?? 0),
+                'accounting_entry' => $pr->accountingEntry ? [
+                    'id' => $pr->accountingEntry->id,
+                    'reference' => $pr->accountingEntry->reference,
+                ] : null,
             ]);
 
         return Inertia::render('Payroll/Index', [
@@ -184,6 +189,7 @@ class PayrollController extends Controller
                     'reference' => $entry->reference,
                     'entry_date' => $entry->entry_date->toDateString(),
                     'description' => $entry->description,
+                    'journal_code' => $entry->journal->code ?? null,
                     'journal_name' => $entry->journal->name ?? '—',
                     'total_debit' => (float) $entry->total_debit,
                     'total_credit' => (float) $entry->total_credit,
@@ -283,6 +289,7 @@ class PayrollController extends Controller
                 'paid_on' => $payment->paid_on?->toDateString(),
                 'reference' => $payment->payment_reference,
                 'payment_method' => $payment->payment_method,
+                'journal_entry_id' => $payment->journal_entry_id,
                 'journal_reference' => $payment->journalEntry->reference ?? null,
                 'created_by' => $payment->createdBy->name ?? 'Système',
             ]);

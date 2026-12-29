@@ -115,6 +115,25 @@ class SecurityAudit extends Command
         $writable = is_writable(storage_path());
         $check('Storage accessible en écriture', $writable ? 'PASS' : 'FAIL');
 
+        // 19. Reproductibilité Docker (package-lock.json inclus)
+        $dockerignore = (string) @file_get_contents(base_path('.dockerignore'));
+        $locksIgnored = (bool) preg_match('/^\s*package-lock\.json\s*$/m', $dockerignore);
+        $check('Docker inclut package-lock.json', $locksIgnored ? 'WARN' : 'PASS', $locksIgnored ? 'exclu dans .dockerignore' : '');
+
+        // 20. Contrôle d'exposition DOM HTML brut (JS / Blade)
+        $domSinks = $this->countInDir(base_path('resources'), '.blade.php', '.innerHTML')
+            + $this->countInDir(base_path('resources/js'), '.tsx', 'dangerouslySetInnerHTML');
+        $check('Surfaces innerHTML / dangerouslySetInnerHTML contrôlées', $domSinks === 0 ? 'PASS' : 'WARN', "$domSinks occurrence(s) à vérifier");
+
+        // 21. Dumps SQL suivis dans Git
+        $trackedDumps = [];
+        if (is_dir(base_path('.git'))) {
+            $lines = [];
+            @exec('git -C ' . escapeshellarg(base_path()) . ' ls-files "*.sql" "*.sql.gz" "*.dump" 2>/dev/null', $lines);
+            $trackedDumps = array_values(array_filter(array_map('trim', $lines)));
+        }
+        $check('Aucun dump SQL suivi dans Git', empty($trackedDumps) ? 'PASS' : 'WARN', empty($trackedDumps) ? '' : implode(', ', $trackedDumps));
+
         $this->newLine();
         $total = $ok + $warn + $fail;
         $score = $total > 0 ? round(($ok / $total) * 100) : 0;
