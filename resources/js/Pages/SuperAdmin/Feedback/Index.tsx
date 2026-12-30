@@ -1,5 +1,6 @@
 import ErpLayout from '@/Layouts/ErpLayout';
 import { Head, Link, router } from '@inertiajs/react';
+import { decodePaginationLabel } from '@/lib/decodePaginationLabel';
 
 interface FeedbackItem {
     id: number;
@@ -155,14 +156,16 @@ export default function Index({ feedback, status, counts }: Props) {
                                     className={`rounded border px-3 py-1.5 text-sm ${
                                         link.active ? 'bg-gray-900 text-white' : 'bg-white text-gray-700 hover:bg-gray-50'
                                     }`}
-                                    dangerouslySetInnerHTML={{ __html: link.label }}
-                                />
+                                >
+                                    {decodePaginationLabel(link.label)}
+                                </Link>
                             ) : (
                                 <span
                                     key={index}
                                     className="rounded border px-3 py-1.5 text-sm text-gray-400"
-                                    dangerouslySetInnerHTML={{ __html: link.label }}
-                                />
+                                >
+                                    {decodePaginationLabel(link.label)}
+                                </span>
                             )
                         )}
                     </nav>

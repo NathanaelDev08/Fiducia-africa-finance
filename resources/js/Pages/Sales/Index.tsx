@@ -14,6 +14,7 @@ import { downloadCsv } from '@/lib/export-csv';
 import useModulePermissions from '@/Components/useModulePermissions';
 import FormSections from '@/Components/FormSections';
 import { calculateInvoiceTotal } from '@/lib/invoice-calculations';
+import { useMoneyFormatter } from '@/lib/formatMoney';
 
 interface Client { id:number; code:string; name:string; contact_name:string|null; email:string|null; phone:string|null; tax_number:string|null; account_number:string|null; is_active:boolean; custom_fields:Record<string,string|number|boolean|null>; }
 interface OrderItem { id:number; description:string; quantity:number; converted_quantity:number; unit_price:number; tax_rate:number; }
@@ -27,11 +28,11 @@ interface Warehouse { id:number; code:string; name:string; }
 interface Props { clients:Client[]; orders:Order[]; invoices:Invoice[]; payments:Payment[]; revenueAccounts:Account[]; stockItems:StockItem[]; warehouses:Warehouse[]; stats:any; initialTab:string; customFieldDefinitions:CustomFieldDefinition[]; canViewAccounting:boolean; canPostAccounting:boolean; }
 
 type TabKey='clients'|'orders'|'invoices'|'payments';
-const formatMoney=(v:number)=>(v||0).toLocaleString('fr-FR')+' FCFA';
 const ORDER_STATUS: Record<string,string> = { draft:'Brouillon', sent:'Envoyé', accepted:'Accepté', refused:'Refusé', invoiced:'Facturé' };
 const INVOICE_STATUS: Record<string,{label:string;color:string}> = { draft:{label:'Brouillon',color:'bg-gray-100 text-gray-800'}, validated:{label:'Validée',color:'bg-blue-100 text-blue-800'}, paid:{label:'Payée',color:'bg-green-100 text-green-800'}, cancelled:{label:'Annulée',color:'bg-red-100 text-red-800'} };
 
 export default function Index(p:Props){
+  const { formatMoney } = useMoneyFormatter();
   const [tab,setTab]=useState<TabKey>((p.initialTab as TabKey)||'clients');
   const [relatedClientSearch,setRelatedClientSearch]=useState('');
   const [relatedInvoiceSearch,setRelatedInvoiceSearch]=useState('');
@@ -139,6 +140,7 @@ function ClientModal({mode,item,customFieldDefinitions,onClose}:{mode:'create'|'
 }
 
 function OrdersTab({orders,clients,onClientOpen}:{orders:Order[];clients:Client[];onClientOpen:(name:string)=>void}){
+  const { formatMoney } = useMoneyFormatter();
   const {canCreate,canEdit,canDelete}=useModulePermissions('sales');
   const [modal,setModal]=useState(false);const [del,setDel]=useState<Order|null>(null);
   const [convert,setConvert]=useState<Order|null>(null);
@@ -214,6 +216,7 @@ function OrderConversionModal({order,onClose}:{order:Order;onClose:()=>void}){
 }
 
 function OrderModal({clients,onClose}:{clients:Client[];onClose:()=>void}){
+  const { formatMoney } = useMoneyFormatter();
   const [clientId,setClientId]=useState('');const [validity,setValidity]=useState('');
   const [items,setItems]=useState([{description:'',quantity:1,unit_price:0,tax_rate:18}]);
   const [errors,setErrors]=useState<any>({});
@@ -240,6 +243,7 @@ function OrderModal({clients,onClose}:{clients:Client[];onClose:()=>void}){
 }
 
 function InvoicesTab({invoices,clients,revenueAccounts,stockItems,warehouses,onClientOpen,initialSearch,canViewAccounting,canPostAccounting}:{invoices:Invoice[];clients:Client[];revenueAccounts:Account[];stockItems:StockItem[];warehouses:Warehouse[];onClientOpen:(name:string)=>void;initialSearch:string;canViewAccounting:boolean;canPostAccounting:boolean}){
+  const { formatMoney } = useMoneyFormatter();
   const {canCreate,canEdit,canDelete}=useModulePermissions('sales');
   const [modal,setModal]=useState(false);const [del,setDel]=useState<Invoice|null>(null);
   const [credit,setCredit]=useState<Invoice|null>(null);
@@ -361,6 +365,7 @@ function CreditNoteModal({invoice,onClose}:{invoice:Invoice;onClose:()=>void}){
 }
 
 function InvoiceModal({clients,revenueAccounts,stockItems,warehouses,onClose}:{clients:Client[];revenueAccounts:Account[];stockItems:StockItem[];warehouses:Warehouse[];onClose:()=>void}){
+  const { formatMoney } = useMoneyFormatter();
   const [clientId,setClientId]=useState('');const [invoiceDate,setInvoiceDate]=useState(new Date().toISOString().slice(0,10));const [dueDate,setDueDate]=useState('');
   const [recurringInterval,setRecurringInterval]=useState('');
   const [nextInvoiceDate,setNextInvoiceDate]=useState('');
@@ -396,6 +401,7 @@ function InvoiceModal({clients,revenueAccounts,stockItems,warehouses,onClose}:{c
 }
 
 function PaymentsTab({payments,clients,invoices,onClientOpen,onInvoiceOpen,canViewAccounting,canPostAccounting}:{payments:Payment[];clients:Client[];invoices:Invoice[];onClientOpen:(name:string)=>void;onInvoiceOpen:(reference:string)=>void;canViewAccounting:boolean;canPostAccounting:boolean}){
+  const { formatMoney } = useMoneyFormatter();
   const {canCreate,canEdit,canDelete}=useModulePermissions('sales');
   const [modal,setModal]=useState(false);const [del,setDel]=useState<Payment|null>(null);
   const unpaid=invoices.filter(i=>i.remaining>0);
@@ -431,6 +437,7 @@ function PaymentsTab({payments,clients,invoices,onClientOpen,onInvoiceOpen,canVi
   </div>);
 }
 function PaymentModal({clients,unpaid,onClose}:{clients:Client[];unpaid:Invoice[];onClose:()=>void}){
+  const { formatMoney } = useMoneyFormatter();
   const [clientId,setClientId]=useState('');const [invoiceId,setInvoiceId]=useState('');
   const [paymentDate,setPaymentDate]=useState(new Date().toISOString().slice(0,10));const [method,setMethod]=useState('bank');const [amount,setAmount]=useState(0);
   const [errors,setErrors]=useState<any>({});

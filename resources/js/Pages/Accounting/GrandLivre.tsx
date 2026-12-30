@@ -4,6 +4,7 @@ import { PageProps } from '@/types';
 import Tabs from '@/Components/Tabs';
 import { BookOpen, Download, ExternalLink, FileText, Filter, List, Notebook, Printer, RotateCcw, Scale } from 'lucide-react';
 import { FormEvent, useState } from 'react';
+import { useMoneyFormatter } from '@/lib/formatMoney';
 
 interface AccountOption {
     id: number;
@@ -67,10 +68,8 @@ type GrandLivreProps = PageProps<{
     summary: LedgerSummary;
 }>;
 
-const formatMoney = (value: number) =>
-    (value || 0).toLocaleString('fr-FR', { minimumFractionDigits: 0, maximumFractionDigits: 2 }) + ' FCFA';
-
 export default function GrandLivre({ activeTab, accounts, journals, filters, ledgerAccounts, summary }: GrandLivreProps) {
+    const { formatMoney } = useMoneyFormatter();
     const [accountId, setAccountId] = useState(filters.account_id || '');
     const [journalId, setJournalId] = useState(filters.journal_id || '');
     const [dateFrom, setDateFrom] = useState(filters.date_from || '');

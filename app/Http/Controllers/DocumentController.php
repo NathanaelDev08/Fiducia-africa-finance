@@ -6,6 +6,7 @@ use App\Models\Company;
 use App\Support\PdfBranding;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Schema;
 use Inertia\Inertia;
 
@@ -59,7 +60,9 @@ class DocumentController extends Controller
                     'account_number' => $p->account_number ?? null,
                 ];
             }
-        } catch (\Throwable $e) {}
+        } catch (\Throwable $e) {
+            Log::warning('Document invoice party lookup failed', ['kind' => $kind, 'invoice_id' => $id, 'exception' => $e->getMessage()]);
+        }
 
         // Lignes de la facture
         $items = [];
@@ -274,7 +277,9 @@ class DocumentController extends Controller
                     $partyEmail ??= $p->email ?? null;
                 }
             }
-        } catch (\Throwable $e) {}
+        } catch (\Throwable $e) {
+            Log::warning('Document receipt party lookup failed', ['source' => $source, 'payment_id' => $id, 'exception' => $e->getMessage()]);
+        }
 
         $doc = [
             'source' => $source,
@@ -330,7 +335,9 @@ class DocumentController extends Controller
                         'view' => 'documents.invoice.view', 'pdf' => 'documents.invoice.pdf']);
                 }
             }
-        } catch (\Throwable $e) {}
+        } catch (\Throwable $e) {
+            Log::warning('Documents index sales_invoices query failed', ['company_id' => $cid, 'exception' => $e->getMessage()]);
+        }
 
         try {
             if ($canPurchasing && Schema::hasTable('purchase_invoices')) {
@@ -343,7 +350,9 @@ class DocumentController extends Controller
                         'view' => 'documents.purchase.view', 'pdf' => 'documents.purchase.pdf']);
                 }
             }
-        } catch (\Throwable $e) {}
+        } catch (\Throwable $e) {
+            Log::warning('Documents index purchase_invoices query failed', ['company_id' => $cid, 'exception' => $e->getMessage()]);
+        }
 
         try {
             if ($canSales && Schema::hasTable('sales_orders')) {
@@ -356,7 +365,9 @@ class DocumentController extends Controller
                         'view' => 'documents.order.view', 'pdf' => 'documents.order.pdf']);
                 }
             }
-        } catch (\Throwable $e) {}
+        } catch (\Throwable $e) {
+            Log::warning('Documents index sales_orders query failed', ['company_id' => $cid, 'exception' => $e->getMessage()]);
+        }
 
         try {
             $ot = Schema::hasTable('purchase_orders') ? 'purchase_orders' : (Schema::hasTable('purchasing_orders') ? 'purchasing_orders' : null);
@@ -370,7 +381,9 @@ class DocumentController extends Controller
                         'view' => 'documents.purchase_order.view', 'pdf' => 'documents.purchase_order.pdf']);
                 }
             }
-        } catch (\Throwable $e) {}
+        } catch (\Throwable $e) {
+            Log::warning('Documents index purchase_orders query failed', ['company_id' => $cid, 'exception' => $e->getMessage()]);
+        }
 
         try {
             if ($canSales && Schema::hasTable('customer_payments')) {
@@ -383,7 +396,9 @@ class DocumentController extends Controller
                         'view' => 'documents.receipt.view', 'pdf' => 'documents.receipt.pdf']);
                 }
             }
-        } catch (\Throwable $e) {}
+        } catch (\Throwable $e) {
+            Log::warning('Documents index customer_payments query failed', ['company_id' => $cid, 'exception' => $e->getMessage()]);
+        }
 
         try {
             $pt = Schema::hasTable('supplier_payments') ? 'supplier_payments' : (Schema::hasTable('purchasing_payments') ? 'purchasing_payments' : null);
@@ -397,7 +412,9 @@ class DocumentController extends Controller
                         'view' => 'documents.supplier_receipt.view', 'pdf' => 'documents.supplier_receipt.pdf']);
                 }
             }
-        } catch (\Throwable $e) {}
+        } catch (\Throwable $e) {
+            Log::warning('Documents index supplier_payments query failed', ['company_id' => $cid, 'exception' => $e->getMessage()]);
+        }
 
         try {
             if ($canTax && Schema::hasTable('tax_declarations')) {
@@ -416,7 +433,9 @@ class DocumentController extends Controller
                     ]);
                 }
             }
-        } catch (\Throwable $e) {}
+        } catch (\Throwable $e) {
+            Log::warning('Documents index tax_declarations query failed', ['company_id' => $cid, 'exception' => $e->getMessage()]);
+        }
 
         $docs = $docs->sortByDesc(fn ($d) => $d['date'] ?? '')->values();
         $entityTypes = [
@@ -507,7 +526,9 @@ class DocumentController extends Controller
                     'account_number' => $p->account_number ?? null,
                 ];
             }
-        } catch (\Throwable $e) {}
+        } catch (\Throwable $e) {
+            Log::warning('Document order party lookup failed', ['kind' => $kind, 'order_id' => $id, 'exception' => $e->getMessage()]);
+        }
 
         $items = [];
         $cands = $kind === 'sale'

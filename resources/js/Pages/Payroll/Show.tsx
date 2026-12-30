@@ -7,6 +7,7 @@ import TabBar from '@/Components/TabBar';
 import useModulePermissions from '@/Components/useModulePermissions';
 import FormSections from '@/Components/FormSections';
 import { subscribeToPayrollDataUpdates } from '@/lib/payroll-data-sync';
+import { currencyLabel, useMoneyFormatter } from '@/lib/formatMoney';
 
 interface Payslip {
     id: number;
@@ -122,8 +123,6 @@ const STATUS_CONFIG: Record<string, { label: string; color: string }> = {
     posted: { label: 'Comptabilisée', color: 'bg-purple-100 text-purple-800' },
     locked: { label: 'Verrouillée', color: 'bg-red-100 text-red-800' },
 };
-
-const formatMoney = (v: number) => (v || 0).toLocaleString('fr-FR') + ' FCFA';
 
 export default function Show({ payRun, initialTab, employees, payItems, payrollVariables, payrollReport, preflight, permissions }: Props) {
     const { canEdit } = useModulePermissions('payroll');
@@ -288,6 +287,7 @@ function OverviewTab({ payRun, employees, payItems, payrollVariables, payrollRep
     payrollVariables: PayrollVariable[];
     payrollReport: PayrollReport;
 }) {
+    const { formatMoney } = useMoneyFormatter();
     return (
         <div className="space-y-6">
             <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
@@ -325,6 +325,7 @@ function OverviewTab({ payRun, employees, payItems, payrollVariables, payrollRep
 }
 
 function PayrollPayments({ payRun, report }: { payRun: PayRunDetails; report: PayrollReport }) {
+    const { formatMoney, currency } = useMoneyFormatter();
     const { canCreate } = useModulePermissions('payroll');
     const payableLiabilities = report.paymentReconciliation.filter((liability) => liability.remaining > 0);
     const form = useForm({
@@ -367,7 +368,7 @@ function PayrollPayments({ payRun, report }: { payRun: PayRunDetails; report: Pa
                                         </select>
                                     </label>
                                     <label className="text-sm">
-                                        Montant payé (FCFA)
+                                        Montant payé ({currencyLabel(currency)})
                                         <input required type="number" min="0.01" step="0.01" max={selected?.remaining} value={form.data.amount} onChange={(event) => form.setData('amount', event.target.value)} className="mt-1 w-full rounded-md border-gray-300 text-sm" />
                                         {form.errors.amount && <span className="text-xs text-red-600">{form.errors.amount}</span>}
                                     </label>
@@ -482,6 +483,7 @@ function PayrollVariables({ payRun, employees, payItems, variables, report }: {
     report: PayrollReport;
 }) {
     const { canCreate, canDelete } = useModulePermissions('payroll');
+    const { formatMoney, currency } = useMoneyFormatter();
     const form = useForm({
         employee_id: '',
         pay_item_id: '',
@@ -550,7 +552,7 @@ function PayrollVariables({ payRun, employees, payItems, variables, report }: {
                             content: (
                                 <div className="grid grid-cols-1 gap-3 md:grid-cols-3">
                                     <label className="text-sm">
-                                        {requiresQuantity ? quantityLabel : 'Montant (FCFA)'}
+                                        {requiresQuantity ? quantityLabel : `Montant (${currencyLabel(currency)})`}
                                         <input
                                             type="number"
                                             min="0"
@@ -704,6 +706,7 @@ function PayrollVariables({ payRun, employees, payItems, variables, report }: {
 
 /* ===== ONGLET 2 : BULLETINS ===== */
 function BulletinsTab({ payRun }: { payRun: PayRunDetails }) {
+    const { formatMoney } = useMoneyFormatter();
     const { canDelete } = useModulePermissions('payroll');
     const [search, setSearch] = useState('');
     const filtered = payRun.payslips.filter((ps) =>
@@ -762,6 +765,7 @@ function BulletinsTab({ payRun }: { payRun: PayRunDetails }) {
 
 /* ===== ONGLET 3 : COMPTABILITÉ ===== */
 function ComptabiliteTab({ payRun, payments }: { payRun: PayRunDetails; payments: PayrollPaymentRecord[] }) {
+    const { formatMoney } = useMoneyFormatter();
     const postedPayments = payments.filter((payment) => payment.journal_entry_id && payment.journal_reference);
 
     if (!payRun.accounting_entry) {

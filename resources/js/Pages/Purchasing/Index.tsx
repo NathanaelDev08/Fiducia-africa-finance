@@ -14,6 +14,7 @@ import { downloadCsv } from '@/lib/export-csv';
 import useModulePermissions from '@/Components/useModulePermissions';
 import FormSections from '@/Components/FormSections';
 import { calculateInvoiceTotal } from '@/lib/invoice-calculations';
+import { useMoneyFormatter } from '@/lib/formatMoney';
 
 interface Supplier { id:number; code:string; name:string; contact_name:string|null; email:string|null; phone:string|null; tax_number:string|null; account_number:string|null; is_active:boolean; custom_fields:Record<string,string|number|boolean|null>; }
 interface Order { id:number; reference:string; supplier:{id:number;name:string}; order_date:string; expected_date:string|null; status:string; total_ttc:number; }
@@ -25,7 +26,6 @@ interface Warehouse { id:number; code:string; name:string; }
 interface Props { suppliers:Supplier[]; orders:Order[]; invoices:Invoice[]; payments:Payment[]; expenseAccounts:Account[]; stockItems:StockItem[]; warehouses:Warehouse[]; stats:any; initialTab:string; customFieldDefinitions:CustomFieldDefinition[]; canViewAccounting:boolean; canPostAccounting:boolean; }
 
 type TabKey='suppliers'|'orders'|'invoices'|'payments';
-const formatMoney=(v:number)=>(v||0).toLocaleString('fr-FR')+' FCFA';
 
 const ORDER_STATUS: Record<string,{label:string;color:string}> = {
   draft:{label:'Brouillon',color:'bg-gray-100 text-gray-800'},
@@ -42,6 +42,7 @@ const INVOICE_STATUS: Record<string,{label:string;color:string}> = {
 };
 
 export default function Index(p:Props){
+  const { formatMoney } = useMoneyFormatter();
   const [tab,setTab]=useState<TabKey>((p.initialTab as TabKey)||'suppliers');
   const [relatedSupplierSearch,setRelatedSupplierSearch]=useState('');
   const [relatedInvoiceSearch,setRelatedInvoiceSearch]=useState('');
@@ -167,6 +168,7 @@ function SupplierModal({mode,item,customFieldDefinitions,onClose}:{mode:'create'
 
 /* ===== ONGLET BONS DE COMMANDE ===== */
 function OrdersTab({orders,suppliers,onSupplierOpen}:{orders:Order[];suppliers:Supplier[];onSupplierOpen:(name:string)=>void}){
+  const { formatMoney } = useMoneyFormatter();
   const {canCreate,canEdit,canDelete}=useModulePermissions('purchasing');
   const [modal,setModal]=useState(false);
   const [del,setDel]=useState<Order|null>(null);
@@ -197,6 +199,7 @@ function OrdersTab({orders,suppliers,onSupplierOpen}:{orders:Order[];suppliers:S
 }
 
 function OrderModal({suppliers,onClose}:{suppliers:Supplier[];onClose:()=>void}){
+  const { formatMoney } = useMoneyFormatter();
   const [supplierId,setSupplierId]=useState('');
   const [expected,setExpected]=useState('');
   const [items,setItems]=useState([{description:'',quantity:1,unit_price:0,tax_rate:18}]);
@@ -249,6 +252,7 @@ function OrderModal({suppliers,onClose}:{suppliers:Supplier[];onClose:()=>void})
 
 /* ===== ONGLET FACTURES ===== */
 function InvoicesTab({invoices,suppliers,expenseAccounts,stockItems,warehouses,onSupplierOpen,initialSearch,canViewAccounting,canPostAccounting}:{invoices:Invoice[];suppliers:Supplier[];expenseAccounts:Account[];stockItems:StockItem[];warehouses:Warehouse[];onSupplierOpen:(name:string)=>void;initialSearch:string;canViewAccounting:boolean;canPostAccounting:boolean}){
+  const { formatMoney } = useMoneyFormatter();
   const {canCreate,canEdit,canDelete}=useModulePermissions('purchasing');
   const [modal,setModal]=useState(false);
   const [del,setDel]=useState<Invoice|null>(null);
@@ -333,6 +337,7 @@ function InvoicesTab({invoices,suppliers,expenseAccounts,stockItems,warehouses,o
 }
 
 function InvoiceModal({suppliers,expenseAccounts,stockItems,warehouses,onClose}:{suppliers:Supplier[];expenseAccounts:Account[];stockItems:StockItem[];warehouses:Warehouse[];onClose:()=>void}){
+  const { formatMoney } = useMoneyFormatter();
   const [supplierId,setSupplierId]=useState('');
   const [supplierInvNum,setSupplierInvNum]=useState('');
   const [invoiceDate,setInvoiceDate]=useState(new Date().toISOString().slice(0,10));
@@ -403,6 +408,7 @@ function InvoiceModal({suppliers,expenseAccounts,stockItems,warehouses,onClose}:
 
 /* ===== ONGLET PAIEMENTS ===== */
 function PaymentsTab({payments,suppliers,invoices,onSupplierOpen,onInvoiceOpen,canViewAccounting,canPostAccounting}:{payments:Payment[];suppliers:Supplier[];invoices:Invoice[];onSupplierOpen:(name:string)=>void;onInvoiceOpen:(reference:string)=>void;canViewAccounting:boolean;canPostAccounting:boolean}){
+  const { formatMoney } = useMoneyFormatter();
   const {canCreate,canEdit,canDelete}=useModulePermissions('purchasing');
   const [modal,setModal]=useState(false);
   const [del,setDel]=useState<Payment|null>(null);
@@ -440,6 +446,7 @@ function PaymentsTab({payments,suppliers,invoices,onSupplierOpen,onInvoiceOpen,c
 }
 
 function PaymentModal({suppliers,unpaidInvoices,onClose}:{suppliers:Supplier[];unpaidInvoices:Invoice[];onClose:()=>void}){
+  const { formatMoney } = useMoneyFormatter();
   const [supplierId,setSupplierId]=useState('');
   const [invoiceId,setInvoiceId]=useState('');
   const [paymentDate,setPaymentDate]=useState(new Date().toISOString().slice(0,10));

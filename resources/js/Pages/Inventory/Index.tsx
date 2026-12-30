@@ -9,16 +9,17 @@ import SummaryCard from '@/Components/SummaryCard';
 import TabBar from '@/Components/TabBar';
 import useModulePermissions from '@/Components/useModulePermissions';
 import FormSections from '@/Components/FormSections';
+import { useMoneyFormatter } from '@/lib/formatMoney';
 
 interface Warehouse { id:number; code:string; name:string; }
 interface Item { id:number; code:string; name:string; category:string|null; unit:string; quantity_on_hand:number; unit_cost:number; value:number; reorder_threshold:number; below_threshold:boolean; is_active:boolean; warehouse_id:number|null; barcode?:string|null; costing_method?:string; lot_number?:string|null; }
 interface Movement { id:number; item:{code:string;name:string}|null; type:string; quantity:number; reference:string|null; movement_date:string; warehouse_id:number|null; lot_number:string|null; }
 interface Props { items:Item[]; movements:Movement[]; stats:any; initialTab:string; warehouses:Warehouse[]; }
 type TabKey = 'items' | 'movements';
-const formatMoney = (v:number) => (v||0).toLocaleString('fr-FR') + ' FCFA';
 const typeLabel: Record<string,string> = { in: 'Entrée', out: 'Sortie', adjustment: 'Ajustement' };
 
 export default function Index(p:Props){
+  const { formatMoney } = useMoneyFormatter();
   const [tab,setTab] = useState<TabKey>((p.initialTab as TabKey) || 'items');
   useEffect(() => { const u = new URL(window.location.href); u.searchParams.set('tab', tab); window.history.replaceState({}, '', u.toString()); }, [tab]);
 
@@ -54,6 +55,7 @@ export default function Index(p:Props){
 }
 
 function ItemsTab({items,warehouses}:{items:Item[];warehouses:Warehouse[]}){
+  const { formatMoney } = useMoneyFormatter();
   const {canCreate,canEdit,canDelete}=useModulePermissions('inventory');
   const [modal,setModal] = useState<null|{mode:'create'}|{mode:'edit';item:Item}>(null);
   const [del,setDel] = useState<Item|null>(null);

@@ -8,6 +8,7 @@ import TabBar from '@/Components/TabBar';
 import useModulePermissions from '@/Components/useModulePermissions';
 import FormSections from '@/Components/FormSections';
 import { TableSkeleton } from '@/Components/Skeleton';
+import { useMoneyFormatter } from '@/lib/formatMoney';
 
 interface Account { id:number; number:string; name:string; class_number:number; type:string; is_active:boolean; }
 interface Journal { id:number; code:string; name:string; type:string; is_active:boolean; }
@@ -27,7 +28,6 @@ interface EntryPaginator {
 interface Props { accounts:Account[]; journals:Journal[]; fiscalYears:FiscalYear[]; periods:Period[]; entries:EntryPaginator; chartAccount:any; initialTab:string; focusedEntryId:number|null; canCreateAccounting:boolean; }
 
 type TabKey='ecritures'|'accounts'|'journals'|'fiscalYears'|'periods'|'grandLivre';
-const formatMoney=(v:number)=>(v||0).toLocaleString('fr-FR')+' FCFA';
 
 export default function Index({accounts=[],journals=[],fiscalYears=[],periods=[],entries={data:[],current_page:1,last_page:1,per_page:25,total:0,from:null,to:null},initialTab,focusedEntryId,canCreateAccounting}:Props){
   const [tab,setTab]=useState<TabKey>((initialTab as TabKey)||'ecritures');
@@ -79,6 +79,7 @@ export default function Index({accounts=[],journals=[],fiscalYears=[],periods=[]
 }
 
 function EcrituresTab({paginator,focusedEntryId,canCreateAccounting}:{paginator:EntryPaginator;focusedEntryId:number|null;canCreateAccounting:boolean}){
+  const { formatMoney } = useMoneyFormatter();
   const [view,setView]=useDisplayViewMode();
   const [search,setSearch]=useState('');
   const [loading,setLoading]=useState(false);

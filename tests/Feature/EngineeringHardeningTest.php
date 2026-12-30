@@ -1,0 +1,101 @@
+<?php
+
+namespace Tests\Feature;
+
+use App\Models\Company;
+use App\Models\Traits\BelongsToCompany;
+use App\Models\User;
+use Illuminate\Database\Eloquent\Model;
+use Illuminate\Database\Schema\Blueprint;
+use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\Schema;
+use Inertia\Testing\AssertableInertia as Assert;
+use Tests\TestCase;
+
+class EngineeringHardeningTest extends TestCase
+{
+    use RefreshDatabase;
+
+    protected function setUp(): void
+    {
+        parent::setUp();
+
+        if (! Schema::hasTable('tenant_scoped_items')) {
+            Schema::create('tenant_scoped_items', function (Blueprint $table): void {
+                $table->id();
+                $table->foreignId('company_id')->constrained('companies')->cascadeOnDelete();
+                $table->string('label');
+                $table->timestamps();
+            });
+        }
+    }
+
+    public function test_belongs_to_company_trait_isolates_queries_and_autofills_company_id(): void
+    {
+        $companyA = Company::create([
+            'name' => 'Tenant A',
+            'slug' => 'tenant-a-scope',
+            'currency' => 'XOF',
+            'timezone' => 'Africa/Abidjan',
+            'is_active' => true,
+        ]);
+        $companyB = Company::create([
+            'name' => 'Tenant B',
+            'slug' => 'tenant-b-scope',
+            'currency' => 'EUR',
+            'timezone' => 'Europe/Paris',
+            'is_active' => true,
+        ]);
+
+        $modelClass = new class extends Model
+        {
+            use BelongsToCompany;
+
+            protected $table = 'tenant_scoped_items';
+
+            protected $fillable = ['company_id', 'label'];
+        };
+
+        app()->instance('current_company', $companyA);
+        $itemA = $modelClass::create(['label' => 'Item A']);
+        $this->assertSame($companyA->id, $itemA->company_id);
+
+        app()->instance('current_company', $companyB);
+        $itemB = $modelClass::create(['label' => 'Item B']);
+        $this->assertSame($companyB->id, $itemB->company_id);
+
+        // With company B active, only item B is visible.
+        $this->assertSame(['Item B'], $modelClass::query()->pluck('label')->all());
+
+        // Switching to company A reveals only item A.
+        app()->instance('current_company', $companyA);
+        $this->assertSame(['Item A'], $modelClass::query()->pluck('label')->all());
+
+        // Explicit cross-tenant helper works when needed (e.g. super-admin / jobs).
+        $this->assertSame(['Item B'], $modelClass::query()->forCompany($companyB)->pluck('label')->all());
+        $this->assertCount(2, $modelClass::query()->withoutGlobalScope('company')->get());
+
+        app()->forgetInstance('current_company');
+        $this->assertCount(2, $modelClass::query()->get());
+    }
+
+    public function test_inertia_shares_active_company_currency_after_set_active_company_middleware(): void
+    {
+        $company = Company::create([
+            'name' => 'Euro Company',
+            'slug' => 'euro-company-currency',
+            'currency' => 'EUR',
+            'timezone' => 'Europe/Paris',
+            'is_active' => true,
+        ]);
+        $user = User::factory()->create(['email_verified_at' => now()]);
+        $user->companies()->attach($company->id, ['role' => 'admin-company', 'is_active' => true]);
+
+        $this->actingAs($user)
+            ->get(route('dashboard'))
+            ->assertOk()
+            ->assertInertia(fn (Assert $page) => $page
+                ->where('currentCompany.id', $company->id)
+                ->where('currentCompany.currency', 'EUR'));
+    }
+}

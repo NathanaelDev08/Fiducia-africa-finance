@@ -7,6 +7,7 @@ import KanbanBoard from '@/Components/KanbanBoard';
 import TabBar from '@/Components/TabBar';
 import useModulePermissions from '@/Components/useModulePermissions';
 import FormSections from '@/Components/FormSections';
+import { useMoneyFormatter } from '@/lib/formatMoney';
 
 interface Statement { id:number; account:string; period_start:string; period_end:string; opening_balance:number; closing_balance:number; status:string; lines_count:number; matched_count:number; }
 interface Line { id:number; transaction_date:string; reference:string|null; description:string|null; debit:number; credit:number; net:number; status:string; is_matched:boolean; suggested_journal_item_id:number|null; }
@@ -15,7 +16,6 @@ interface CashRegister { id:number; period_start:string; period_end:string; open
 interface CashTransaction { id:number; transaction_date:string; reference:string|null; description:string|null; type:'in'|'out'; amount:number; }
 interface Props { statements:Statement[]; selected:Statement|null; lines:Line[]; unmatchedItems:BankItem[]; bankAccounts:{id:number;number:string;name:string}[]; cashRegisters:CashRegister[]; selectedCash:CashRegister|null; cashTransactions:CashTransaction[]; initialTab:string; }
 type TabKey='statements'|'reconciliation'|'cash';
-const formatMoney=(v:number)=>(v||0).toLocaleString('fr-FR')+' FCFA';
 
 export default function Index(p: Readonly<Props>){
   const [tab,setTab]=useState<TabKey>((p.initialTab as TabKey)||'statements');
@@ -47,6 +47,7 @@ export default function Index(p: Readonly<Props>){
 }
 
 function StatementsTab({statements,bankAccounts}: Readonly<{statements:Statement[];bankAccounts:any[]}>){
+  const { formatMoney } = useMoneyFormatter();
   const {canCreate,canEdit,canDelete}=useModulePermissions('treasury');
   const [modal,setModal]=useState(false);
   const [del,setDel]=useState<Statement|null>(null);
@@ -115,6 +116,7 @@ function StatementModal({bankAccounts,onClose}: Readonly<{bankAccounts:any[];onC
 
 
 function ReconciliationTab({selected,lines,unmatchedItems,statements}: Readonly<{selected:Statement|null;lines:Line[];unmatchedItems:BankItem[];statements:Statement[]}>){
+  const { formatMoney } = useMoneyFormatter();
   const {canCreate,canEdit,canDelete}=useModulePermissions('treasury');
   const [lineModal,setLineModal]=useState(false);
   const [matchFor,setMatchFor]=useState<Line|null>(null);
@@ -191,6 +193,7 @@ function ReconciliationTab({selected,lines,unmatchedItems,statements}: Readonly<
   </div>);
 }
 function CashTab({cashRegisters,selectedCash,cashTransactions}: Readonly<{cashRegisters:CashRegister[];selectedCash:CashRegister|null;cashTransactions:CashTransaction[]}>) {
+  const { formatMoney } = useMoneyFormatter();
   const {canCreate,canEdit,canDelete}=useModulePermissions('cash');
   const [selectedId,setSelectedId]=useState<number|null>(selectedCash?.id ?? (cashRegisters[0]?.id ?? null));
   const [registerModal,setRegisterModal]=useState(false);
@@ -444,6 +447,7 @@ function LineModal({statementId,onClose}: Readonly<{statementId:number;onClose:(
     <ModalFooter onClose={onClose}/></form></ModalShell>);
 }
 function MatchModal({line,items,onClose}: Readonly<{line:Line;items:BankItem[];onClose:()=>void}>){
+  const { formatMoney } = useMoneyFormatter();
   const sorted=[...items].sort((a,b)=>{
     if(a.id===line.suggested_journal_item_id)return -1;
     if(b.id===line.suggested_journal_item_id)return 1;

@@ -72,7 +72,11 @@ class HandleInertiaRequests extends Middleware
     private function currentCompanyFor(Request $request, mixed $activeCompany): ?array
     {
         if ($activeCompany instanceof Company) {
-            return ['id' => $activeCompany->id, 'name' => $activeCompany->name];
+            return [
+                'id' => $activeCompany->id,
+                'name' => $activeCompany->name,
+                'currency' => $activeCompany->currency ?: 'XOF',
+            ];
         }
 
         $user = $request->user();
@@ -86,7 +90,11 @@ class HandleInertiaRequests extends Middleware
             ? $companies->firstWhere('id', (int) $activeCompanyId)
             : ($companies->count() === 1 ? $companies->first() : null);
 
-        return $company ? ['id' => $company->id, 'name' => $company->name] : null;
+        return $company ? [
+            'id' => $company->id,
+            'name' => $company->name,
+            'currency' => $company->currency ?: 'XOF',
+        ] : null;
     }
 
     private function homeViewFor(Request $request, ?array $currentCompany): string

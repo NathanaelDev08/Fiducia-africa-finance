@@ -19,10 +19,10 @@ return Application::configure(basePath: dirname(__DIR__))
 
         $middleware->web(append: [
             \App\Http\Middleware\EnsureSupportSession::class,
-            \App\Http\Middleware\HandleInertiaRequests::class,
-            \App\Http\Middleware\EnsurePasswordChanged::class,
             \App\Http\Middleware\SetActiveCompany::class,
             \App\Http\Middleware\EnforceCompanyBlock::class,
+            \App\Http\Middleware\HandleInertiaRequests::class,
+            \App\Http\Middleware\EnsurePasswordChanged::class,
             \App\Http\Middleware\TrackActivity::class,
             \App\Http\Middleware\TrackSession::class,
             \App\Http\Middleware\EnsureFirstLoginOtp::class,

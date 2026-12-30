@@ -18,6 +18,8 @@ __pycache__/
 .env.*.corrected
 *.sql
 *.sql.gz
+*.bak
+/storage/*.pdf
 temp_*.php
 check_auth_root.php
 generate_payslips_standalone.php

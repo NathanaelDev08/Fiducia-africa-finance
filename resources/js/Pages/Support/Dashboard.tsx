@@ -1,5 +1,6 @@
 import { FormEvent, useState } from 'react';
 import { Head, Link, router, useForm, usePage } from '@inertiajs/react';
+import { decodePaginationLabel } from '@/lib/decodePaginationLabel';
 import { Activity, Building2, Eye, ShieldCheck, Users } from 'lucide-react';
 import SummaryCard from '@/Components/SummaryCard';
 import FormSections from '@/Components/FormSections';
@@ -164,8 +165,9 @@ export default function SupportDashboard({ companies, requests, metrics }: any) 
                                     href={link.url || '#'}
                                     preserveScroll
                                     className={`rounded px-3 py-1 text-sm ${link.active ? 'bg-gray-900 text-white' : 'bg-gray-100 text-gray-700'} ${!link.url ? 'pointer-events-none opacity-50' : ''}`}
-                                    dangerouslySetInnerHTML={{ __html: link.label }}
-                                />
+                                >
+                                    {decodePaginationLabel(link.label)}
+                                </Link>
                             ))}
                         </nav>
                     )}

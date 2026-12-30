@@ -6,6 +6,7 @@ use App\Models\SystemTelemetry;
 use App\Models\User;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Http;
+use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Schema;
 
 class TelemetryService
@@ -95,7 +96,9 @@ class TelemetryService
         if (!$url || !config('telemetry.enabled')) return;
         try {
             Http::timeout(5)->post($url, $this->collect());
-        } catch (\Throwable $e) {}
+        } catch (\Throwable $e) {
+            Log::warning('Telemetry beacon delivery failed', ['exception' => $e::class, 'message' => $e->getMessage()]);
+        }
     }
 
     public function userActivityByHour(int $days = 30): array

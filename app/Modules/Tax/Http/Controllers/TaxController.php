@@ -16,6 +16,7 @@ use Barryvdh\DomPDF\Facade\Pdf;
 use Illuminate\Http\Request;
 use Illuminate\Validation\Rule;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Schema;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Validation\ValidationException;
@@ -55,7 +56,11 @@ class TaxController extends Controller
             $taxes = Tax::where(fn ($q) => $q->whereNull('company_id')->orWhere('company_id', $company->id))
                 ->orderBy('code')->get()->map(function ($t) use ($today) {
                     $rates = collect();
-                    try { $rates = $t->rates()->orderByDesc('effective_from')->get(); } catch (\Throwable $e) {}
+                    try {
+                        $rates = $t->rates()->orderByDesc('effective_from')->get();
+                    } catch (\Throwable $e) {
+                        Log::warning('Tax rates lookup failed', ['tax_id' => $t->id, 'exception' => $e->getMessage()]);
+                    }
                     $current = $rates->first(fn ($r) => $r->effective_from <= $today && $r->is_active);
                     return [
                         'id' => $t->id,
@@ -68,9 +73,9 @@ class TaxController extends Controller
                         'rates_count' => $rates->count(),
                     ];
                 });
-        } catch (\Throwable $e) {}
-
-        // ── Déclarations ──
+        } catch (\Throwable $e) {
+            Log::warning('Tax list query failed', ['company_id' => $company->id, 'exception' => $e->getMessage()]);
+        }
         $declarations = collect();
         $table = $this->declarationsTable();
         if ($table) {
@@ -153,7 +158,9 @@ class TaxController extends Controller
                             : (is_array($d->its_data ?? null) ? $d->its_data : []),
                     ];
                 });
-            } catch (\Throwable $e) {}
+            } catch (\Throwable $e) {
+                Log::warning('Tax declarations query failed', ['company_id' => $company->id, 'exception' => $e->getMessage()]);
+            }
         }
 
         // ── Échéances ──
@@ -176,7 +183,9 @@ class TaxController extends Controller
                         'is_provisional' => (bool) ($d->is_provisional ?? false),
                         'source' => $d->source ?? null,
                     ]);
-            } catch (\Throwable $e) {}
+            } catch (\Throwable $e) {
+                Log::warning('Fiscal deadlines query failed', ['company_id' => $company->id, 'exception' => $e->getMessage()]);
+            }
         }
 
         return Inertia::render('Tax/Index', [
@@ -304,7 +313,9 @@ class TaxController extends Controller
                     ->whereBetween('journal_entries.entry_date', [$start->toDateString(), $end->toDateString()])
                     ->where($linesTable . '.account_number', 'like', $class . '%')
                     ->sum(DB::raw($linesTable . '.credit - ' . $linesTable . '.debit'));
-            } catch (\Throwable $e) {}
+            } catch (\Throwable $e) {
+                Log::warning('Tax account class sum failed', ['company_id' => $company->id, 'table' => $linesTable, 'class' => $class, 'exception' => $e->getMessage()]);
+            }
         }
         try {
             return (float) DB::table('sales_invoices')->where('company_id', $company->id)
@@ -334,7 +345,9 @@ class TaxController extends Controller
             $payroll = (float) DB::table('payslips')->where('company_id', $company->id)
                 ->whereBetween('period_start', [$start->toDateString(), $end->toDateString()])
                 ->sum('gross_salary');
-        } catch (\Throwable $e) {}
+        } catch (\Throwable $e) {
+            Log::warning('Tax payroll gross sum failed', ['company_id' => $company->id, 'exception' => $e->getMessage()]);
+        }
 
         $today = now()->toDateString();
         $created = 0;
@@ -343,7 +356,9 @@ class TaxController extends Controller
             $rate = null;
             try {
                 $rate = $tax->rates()->where('effective_from', '<=', $today)->where('is_active', true)->orderByDesc('effective_from')->first();
-            } catch (\Throwable $e) {}
+            } catch (\Throwable $e) {
+                Log::warning('Tax active rate lookup failed', ['tax_id' => $tax->id, 'exception' => $e->getMessage()]);
+            }
             $rateValue = $rate ? (float) $rate->rate : 0;
 
             $base = 0;
@@ -392,7 +407,12 @@ class TaxController extends Controller
             $insert['created_at'] = now();
             $insert['updated_at'] = now();
 
-            try { DB::table($table)->insert($insert); $created++; } catch (\Throwable $e) {}
+            try {
+                DB::table($table)->insert($insert);
+                $created++;
+            } catch (\Throwable $e) {
+                Log::warning('Tax declaration insert failed', ['company_id' => $company->id, 'tax_id' => $tax->id, 'exception' => $e->getMessage()]);
+            }
         }
 
         if (
@@ -715,7 +735,9 @@ class TaxController extends Controller
         } catch (\Throwable $e) {
             try {
                 DB::table($table)->where('id', $id)->where('company_id', $company->id)->update(['status' => $data['status']]);
-            } catch (\Throwable $e2) {}
+            } catch (\Throwable $e2) {
+                Log::error('Tax declaration status fallback update failed', ['company_id' => $company->id, 'declaration_id' => $id, 'exception' => $e2->getMessage()]);
+            }
         }
 
         return back()->with('success', 'Statut de la déclaration mis à jour.');
@@ -741,7 +763,11 @@ class TaxController extends Controller
             ], array_flip($cols));
             $row['created_at'] = now();
             $row['updated_at'] = now();
-            try { DB::table('fiscal_deadlines')->insert($row); } catch (\Throwable $e) {}
+            try {
+                DB::table('fiscal_deadlines')->insert($row);
+            } catch (\Throwable $e) {
+                Log::warning('Fiscal deadline insert failed', ['company_id' => $company->id, 'exception' => $e->getMessage()]);
+            }
         }
 
         return back()->with('success', 'Échéance ajoutée.');
@@ -756,7 +782,9 @@ class TaxController extends Controller
             try {
                 DB::table('fiscal_deadlines')->where('id', $id)->where('company_id', $company->id)
                     ->update(['status' => $data['status'], 'updated_at' => now()]);
-            } catch (\Throwable $e) {}
+            } catch (\Throwable $e) {
+                Log::warning('Fiscal deadline update failed', ['company_id' => $company->id, 'deadline_id' => $id, 'exception' => $e->getMessage()]);
+            }
         }
 
         return back()->with('success', 'Échéance mise à jour.');

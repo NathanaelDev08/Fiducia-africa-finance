@@ -6,13 +6,13 @@ import { useDisplayViewMode } from '@/lib/useDisplayViewMode';
 import KanbanBoard from '@/Components/KanbanBoard';
 import useModulePermissions from '@/Components/useModulePermissions';
 import FormSections from '@/Components/FormSections';
+import { useMoneyFormatter } from '@/lib/formatMoney';
 
 interface CashRegister { id:number; period_start:string; period_end:string; opening_balance:number; closing_balance:number; expected_closing_balance?:number; reconciliation_difference?:number; status:string; transactions_count:number; }
 interface CashTransaction { id:number; transaction_date:string; reference:string|null; description:string|null; type:'in'|'out'; amount:number; }
 interface Props { cashRegisters:CashRegister[]; selectedCash:CashRegister|null; cashTransactions:CashTransaction[]; }
-const formatMoney=(v:number)=>(v||0).toLocaleString('fr-FR')+' FCFA';
-
 export default function Index(p: Readonly<Props>) {
+  const { formatMoney } = useMoneyFormatter();
   const { canCreate, canEdit, canDelete } = useModulePermissions('cash');
   const [selectedId, setSelectedId] = useState<number | null>(p.selectedCash?.id ?? (p.cashRegisters[0]?.id ?? null));
   const [registerModal, setRegisterModal] = useState(false);

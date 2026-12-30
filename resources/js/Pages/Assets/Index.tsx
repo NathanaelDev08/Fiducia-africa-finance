@@ -9,14 +9,15 @@ import SummaryCard from '@/Components/SummaryCard';
 import TabBar from '@/Components/TabBar';
 import useModulePermissions from '@/Components/useModulePermissions';
 import FormSections from '@/Components/FormSections';
+import { useMoneyFormatter } from '@/lib/formatMoney';
 
 interface Asset { id:number; code:string; name:string; acquisition_date:string; acquisition_cost:number; residual_value:number; useful_life_months:number; monthly:number; status:string; accumulated:number; net_book_value:number; }
 interface Dep { id:number; asset:{code:string;name:string}; period:string; amount:number; accumulated:number; net_book_value:number; status:string; is_posted:boolean; }
 interface Props { assets:Asset[]; depreciations:Dep[]; stats:any; currentPeriod:string; initialTab:string; }
 type TabKey='assets'|'depreciations';
-const formatMoney=(v:number)=>(v||0).toLocaleString('fr-FR')+' FCFA';
 
 export default function Index(p:Props){
+  const { formatMoney } = useMoneyFormatter();
   const [tab,setTab]=useState<TabKey>((p.initialTab as TabKey)||'assets');
   useEffect(()=>{const u=new URL(window.location.href);u.searchParams.set('tab',tab);window.history.replaceState({},'',u.toString());},[tab]);
   return (
@@ -47,6 +48,7 @@ export default function Index(p:Props){
 }
 
 function AssetsTab({assets}:{assets:Asset[]}){
+  const { formatMoney } = useMoneyFormatter();
   const {canCreate,canEdit,canDelete}=useModulePermissions('assets');
   const [modal,setModal]=useState<null|{mode:'create'}|{mode:'edit';item:Asset}>(null);
   const [del,setDel]=useState<Asset|null>(null);
@@ -107,6 +109,7 @@ function AssetModal({mode,item,onClose}:{mode:'create'|'edit';item?:Asset;onClos
 }
 
 function DepTab({depreciations,currentPeriod}:{depreciations:Dep[];currentPeriod:string}){
+  const { formatMoney } = useMoneyFormatter();
   const {canCreate,canEdit}=useModulePermissions('assets');
   const [period,setPeriod]=useState(currentPeriod);
   const [view,setView]=useDisplayViewMode();
