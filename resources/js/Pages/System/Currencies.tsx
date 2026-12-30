@@ -2,12 +2,13 @@ import ErpLayout from '@/Layouts/ErpLayout';
 import { Head, router } from '@inertiajs/react';
 import { useState } from 'react';
 import ViewSwitcher, { ViewMode } from '@/Components/ViewSwitcher';
+import { useDisplayViewMode } from '@/lib/useDisplayViewMode';
 import KanbanBoard from '@/Components/KanbanBoard';
 import FormSections from '@/Components/FormSections';
 interface Rate { id:number; currency_code:string; currency_name:string|null; rate_to_base:number; effective_from:string; is_active:boolean; }
 const formatMoney=(v:number)=>(v||0).toLocaleString('fr-FR');
 export default function Currencies({rates}:{rates:Rate[]}){
-  const [view,setView]=useState<ViewMode>('list');
+  const [view,setView]=useDisplayViewMode();
   const [modal,setModal]=useState(false);
   const [code,setCode]=useState('EUR');const [name,setName]=useState('Euro');const [rate,setRate]=useState(655);const [from,setFrom]=useState(new Date().toISOString().slice(0,10));
   const submit=(e:React.FormEvent)=>{e.preventDefault();router.post(route('currencies.store'),{currency_code:code,currency_name:name,rate_to_base:rate,effective_from:from},{onSuccess:()=>setModal(false)});};

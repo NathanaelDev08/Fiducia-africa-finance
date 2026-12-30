@@ -166,6 +166,26 @@ class DashboardDisplayModeTest extends TestCase
                 ->where('homeView', 'launcher'));
     }
 
+    public function test_home_view_is_resolved_for_single_company_user_without_session_company_id(): void
+    {
+        \DB::table('dashboard_preferences')->insert([
+            'user_id' => $this->user->id,
+            'company_id' => $this->company->id,
+            'preferences' => json_encode(['home_view' => 'launcher']),
+            'created_at' => now(),
+            'updated_at' => now(),
+        ]);
+        $this->grantAccountingModule();
+
+        $this->actingAs($this->user)
+            ->flushSession()
+            ->get(route('accounting.index'))
+            ->assertOk()
+            ->assertInertia(fn (Assert $page) => $page
+                ->component('Accounting/Index')
+                ->where('homeView', 'launcher'));
+    }
+
     private function grantAccountingModule(): void
     {
         $this->grantModule('accounting', 'Comptabilité', 1);

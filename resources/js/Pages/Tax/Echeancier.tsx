@@ -4,6 +4,7 @@ import { PageProps } from '@/types';
 import Tabs from '@/Components/Tabs';
 import { useState } from 'react';
 import ViewSwitcher, { ViewMode } from '@/Components/ViewSwitcher';
+import { useDisplayViewMode } from '@/lib/useDisplayViewMode';
 import KanbanBoard from '@/Components/KanbanBoard';
 
 interface Deadline { id: number; name: string; type: string; due_date: string; status: string; }
@@ -37,7 +38,7 @@ const bucketColors: Record<DateBucket | 'done', string> = {
 };
 
 export default function Echeancier({ deadlines, activeTab }: PageProps<{ deadlines: Deadline[], activeTab: string }>) {
-    const [view, setView] = useState<ViewMode>('list');
+    const [view, setView] = useDisplayViewMode();
 
     const tabs = [
         { label: 'Déclarations TVA', href: route('tax.index'), active: activeTab === 'declarations' },

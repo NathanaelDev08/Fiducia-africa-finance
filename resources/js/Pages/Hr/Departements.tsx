@@ -5,6 +5,7 @@ import Tabs from '@/Components/Tabs';
 import { Users, FileSignature, Building2, CalendarDays } from 'lucide-react';
 import { useState } from 'react';
 import ViewSwitcher, { ViewMode } from '@/Components/ViewSwitcher';
+import { useDisplayViewMode } from '@/lib/useDisplayViewMode';
 import KanbanBoard from '@/Components/KanbanBoard';
 
 interface Department { id: number; code: string; name: string; employees_count: number; is_active: boolean; }
@@ -15,7 +16,7 @@ const STATUS_CONFIG: Record<string, { label: string; color: string }> = {
 };
 
 export default function Departements({ departments, activeTab }: PageProps<{ departments: Department[], activeTab: string }>) {
-    const [view, setView] = useState<ViewMode>('list');
+    const [view, setView] = useDisplayViewMode();
     const tabs = [
         { label: 'Employés', href: route('hr.index'), active: activeTab === 'employes', icon: Users },
         { label: 'Contrats', href: route('hr.contrats'), active: activeTab === 'contrats', icon: FileSignature },

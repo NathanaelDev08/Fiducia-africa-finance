@@ -2,6 +2,7 @@ import ErpLayout from '@/Layouts/ErpLayout';
 import { Head, Link, router } from '@inertiajs/react';
 import { useState } from 'react';
 import ViewSwitcher, { ViewMode } from '@/Components/ViewSwitcher';
+import { useDisplayViewMode } from '@/lib/useDisplayViewMode';
 import KanbanBoard from '@/Components/KanbanBoard';
 import { Users, UserRoundCheck, UserRoundX } from 'lucide-react';
 import SummaryCard from '@/Components/SummaryCard';
@@ -45,7 +46,7 @@ const STATUS_CONFIG: Record<string, { label: string; color: string }> = {
 export default function Index({ employees, departments, stats, filters }: Props) {
     const { canCreate } = useModulePermissions('hr');
     const [showCreateModal, setShowCreateModal] = useState(false);
-    const [view, setView] = useState<ViewMode>('list');
+    const [view, setView] = useDisplayViewMode();
     const [search, setSearch] = useState(filters.search || '');
     const [status, setStatus] = useState(filters.status || '');
     const [department, setDepartment] = useState(filters.department || '');

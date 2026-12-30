@@ -2,6 +2,7 @@ import ErpLayout from '@/Layouts/ErpLayout';
 import { Head, Link, router } from '@inertiajs/react';
 import { useState } from 'react';
 import ViewSwitcher, { ViewMode } from '@/Components/ViewSwitcher';
+import { useDisplayViewMode } from '@/lib/useDisplayViewMode';
 import KanbanBoard from '@/Components/KanbanBoard';
 
 interface Pivot { role?: string; is_active?: boolean; }
@@ -13,7 +14,7 @@ interface UserRow {
 }
 
 export default function Index({ users, roles }: { users: UserRow[]; companies: any[]; modules: any[]; roles: Record<string, string> }) {
-    const [view, setView] = useState<ViewMode>('list');
+    const [view, setView] = useDisplayViewMode();
 
     const resetPassword = (u: UserRow) => {
         if (confirm(`Envoyer un lien de réinitialisation du mot de passe à ${u.name} ?`)) {

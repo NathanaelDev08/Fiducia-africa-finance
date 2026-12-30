@@ -5,6 +5,7 @@ import Tabs from '@/Components/Tabs';
 import { Users, FileSignature, Building2, CalendarDays } from 'lucide-react';
 import { useState } from 'react';
 import ViewSwitcher, { ViewMode } from '@/Components/ViewSwitcher';
+import { useDisplayViewMode } from '@/lib/useDisplayViewMode';
 import KanbanBoard from '@/Components/KanbanBoard';
 
 interface Contract { id: number; contract_number: string | null; start_date: string; end_date: string | null; base_salary: number; net_salary: number | null; salaire_categoriel: number | null; sursalaire: number | null; has_cmu: boolean; has_cnps: boolean; status: string; employee: { first_name: string; last_name: string }; contract_type: { name: string }; }
@@ -21,7 +22,7 @@ const CONTRACT_TYPE_CONFIG: Record<string, { label: string; color: string }> = {
 const OTHER_TYPE = { key: 'other', label: 'Autre', color: 'bg-gray-100 text-gray-800' };
 
 export default function Contrats({ contracts, activeTab }: PageProps<{ contracts: Contract[], activeTab: string }>) {
-    const [view, setView] = useState<ViewMode>('list');
+    const [view, setView] = useDisplayViewMode();
     const tabs = [
         { label: 'Employés', href: route('hr.index'), active: activeTab === 'employes', icon: Users },
         { label: 'Contrats', href: route('hr.contrats'), active: activeTab === 'contrats', icon: FileSignature },

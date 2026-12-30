@@ -119,18 +119,6 @@ export default function AppLauncher() {
         }
     }, [storageKey]);
 
-    useEffect(() => {
-        const handleShortcut = (event: KeyboardEvent) => {
-            if ((event.ctrlKey || event.metaKey) && event.key.toLocaleLowerCase() === 'k') {
-                event.preventDefault();
-                searchRef.current?.focus();
-            }
-        };
-
-        window.addEventListener('keydown', handleShortcut);
-        return () => window.removeEventListener('keydown', handleShortcut);
-    }, []);
-
     const persistCodes = (kind: 'favorites' | 'recent', codes: string[]) => {
         try {
             window.localStorage.setItem(`${storageKey}:${kind}`, JSON.stringify(codes));
@@ -214,11 +202,8 @@ export default function AppLauncher() {
                             onChange={(event) => setSearch(event.target.value)}
                             placeholder="Rechercher un module..."
                             aria-label="Rechercher un module"
-                            className="w-full rounded-md border border-slate-300 bg-white py-2 pl-10 pr-12 text-sm text-slate-800 shadow-sm outline-none transition placeholder:text-slate-400 focus:border-brand-navy focus:ring-2 focus:ring-brand-navy/15"
+                            className="w-full rounded-md border border-slate-300 bg-white py-2 pl-10 pr-3 text-sm text-slate-800 shadow-sm outline-none transition placeholder:text-slate-400 focus:border-brand-navy focus:ring-2 focus:ring-brand-navy/15"
                         />
-                        <kbd className="pointer-events-none absolute right-2.5 top-1/2 -translate-y-1/2 rounded border border-slate-200 bg-slate-50 px-1.5 py-0.5 text-[10px] font-semibold text-slate-400">
-                            Ctrl K
-                        </kbd>
                     </label>
                 </header>
 

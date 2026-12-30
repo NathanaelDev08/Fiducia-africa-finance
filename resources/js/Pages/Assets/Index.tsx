@@ -2,6 +2,7 @@ import ErpLayout from '@/Layouts/ErpLayout';
 import { Head, router } from '@inertiajs/react';
 import { useState, useEffect } from 'react';
 import ViewSwitcher, { ViewMode } from '@/Components/ViewSwitcher';
+import { useDisplayViewMode } from '@/lib/useDisplayViewMode';
 import KanbanBoard from '@/Components/KanbanBoard';
 import { Building2, Landmark, TrendingDown, Wallet } from 'lucide-react';
 import SummaryCard from '@/Components/SummaryCard';
@@ -108,7 +109,7 @@ function AssetModal({mode,item,onClose}:{mode:'create'|'edit';item?:Asset;onClos
 function DepTab({depreciations,currentPeriod}:{depreciations:Dep[];currentPeriod:string}){
   const {canCreate,canEdit}=useModulePermissions('assets');
   const [period,setPeriod]=useState(currentPeriod);
-  const [view,setView]=useState<ViewMode>('list');
+  const [view,setView]=useDisplayViewMode();
   return (<div>
     <div className="flex gap-3 items-center mb-4">
       <input type="month" value={period} onChange={e=>setPeriod(e.target.value)} className="rounded-md border-gray-300 text-sm"/>

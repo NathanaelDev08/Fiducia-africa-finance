@@ -3,6 +3,7 @@ import { Head, router } from '@inertiajs/react';
 import { FormEvent, ReactNode, useEffect, useState } from 'react';
 import { AlertTriangle, Download, Eye, FilePlus2, FilePenLine, Pencil, Plus, Trash2 } from 'lucide-react';
 import ViewSwitcher, { ViewMode } from '@/Components/ViewSwitcher';
+import { useDisplayViewMode } from '@/lib/useDisplayViewMode';
 import KanbanBoard from '@/Components/KanbanBoard';
 import TabBar from '@/Components/TabBar';
 import useModulePermissions from '@/Components/useModulePermissions';
@@ -97,7 +98,7 @@ function TaxesTab({ taxes }: { taxes: TaxRow[] }) {
     const { canCreate, canEdit, canDelete } = useModulePermissions('tax');
     const [modal, setModal] = useState<null | { mode: 'create' } | { mode: 'edit'; tax: TaxRow }>(null);
     const [rateModal, setRateModal] = useState<TaxRow | null>(null);
-    const [view, setView] = useState<ViewMode>('list');
+    const [view, setView] = useDisplayViewMode();
 
     const remove = (t: TaxRow) => {
         if (window.confirm(`Supprimer la taxe ${t.code} ?`)) router.delete(route('tax.taxes.destroy', t.id));

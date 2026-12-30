@@ -1,4 +1,5 @@
 import { ReactNode } from 'react';
+import { usePage } from '@inertiajs/react';
 import { useTranslation } from '@/lib/i18n';
 
 export interface KanbanColumn {
@@ -18,9 +19,12 @@ interface Props<T = any> {
 }
 
 export function KanbanBoard<T = any>({
-    data, columns, groupBy, renderCard, rowKey, emptyMessage = 'Aucune donnée', layout = 'kanban',
+    data, columns, groupBy, renderCard, rowKey, emptyMessage = 'Aucune donnée', layout,
 }: Props<T>) {
     const { t } = useTranslation();
+    const page = usePage();
+    const { homeView } = page.props as { homeView?: 'dashboard' | 'launcher' };
+    const effectiveLayout: 'kanban' | 'grid' = layout ?? (homeView === 'launcher' ? 'grid' : 'kanban');
 
     if (data.length === 0) {
         return <div className="p-8 text-center text-gray-400 border border-dashed border-gray-300 dark:border-gray-600 rounded-lg">{t(emptyMessage)}</div>;
@@ -31,7 +35,7 @@ export function KanbanBoard<T = any>({
         items: data.filter((row) => groupBy(row) === col.key),
     }));
 
-    if (layout === 'grid') {
+    if (effectiveLayout === 'grid') {
         return (
             <div className="space-y-5">
                 {grouped.map((col) => (

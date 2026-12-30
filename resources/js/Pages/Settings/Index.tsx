@@ -4,6 +4,7 @@ import { useState } from 'react'; // Add this import
 import ErpLayout from '@/Layouts/ErpLayout';
 import { Head, Link, router, useForm } from '@inertiajs/react';
 import ViewSwitcher, { ViewMode } from '@/Components/ViewSwitcher';
+import { useDisplayViewMode } from '@/lib/useDisplayViewMode';
 import KanbanBoard from '@/Components/KanbanBoard';
 import TabBar from '@/Components/TabBar';
 import FormSections from '@/Components/FormSections';
@@ -961,7 +962,7 @@ function UserManagementSection({ users, company, modules }: any) {
     const [existingUserEmail, setExistingUserEmail] = useState('');
     const [existingAccountError, setExistingAccountError] = useState<string | null>(null);
     const [existingAccountSubmitting, setExistingAccountSubmitting] = useState(false);
-    const [view, setView] = useState<ViewMode>('list');
+    const [view, setView] = useDisplayViewMode();
     const { data, setData, post, put, processing, errors } = useForm({
         name: '',
         email: '',

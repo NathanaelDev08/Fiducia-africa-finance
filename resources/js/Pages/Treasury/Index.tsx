@@ -2,6 +2,7 @@ import ErpLayout from '@/Layouts/ErpLayout';
 import { Head, router } from '@inertiajs/react';
 import { useState, useEffect } from 'react';
 import ViewSwitcher, { ViewMode } from '@/Components/ViewSwitcher';
+import { useDisplayViewMode } from '@/lib/useDisplayViewMode';
 import KanbanBoard from '@/Components/KanbanBoard';
 import TabBar from '@/Components/TabBar';
 import useModulePermissions from '@/Components/useModulePermissions';
@@ -117,7 +118,7 @@ function ReconciliationTab({selected,lines,unmatchedItems,statements}: Readonly<
   const {canCreate,canEdit,canDelete}=useModulePermissions('treasury');
   const [lineModal,setLineModal]=useState(false);
   const [matchFor,setMatchFor]=useState<Line|null>(null);
-  const [view,setView]=useState<ViewMode>('list');
+  const [view,setView]=useDisplayViewMode();
   if(!selected) return <div className="p-8 text-center text-gray-500">Créez d'abord un relevé dans l'onglet « Relevés ».</div>;
   const totalDebit=lines.reduce((s,l)=>s+l.debit,0);
   const totalCredit=lines.reduce((s,l)=>s+l.credit,0);

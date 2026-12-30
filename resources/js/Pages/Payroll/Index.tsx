@@ -2,6 +2,7 @@ import ErpLayout from '@/Layouts/ErpLayout';
 import { Head, Link, router } from '@inertiajs/react';
 import { useEffect, useState } from 'react';
 import ViewSwitcher, { ViewMode } from '@/Components/ViewSwitcher';
+import { useDisplayViewMode } from '@/lib/useDisplayViewMode';
 import KanbanBoard from '@/Components/KanbanBoard';
 import TabBar from '@/Components/TabBar';
 import { CalendarDays, Users } from 'lucide-react';
@@ -96,7 +97,7 @@ export default function Index({ activeTab, payRuns = [], payslips = [], payItems
 }
 
 function PeriodsTab({ payRuns }: { payRuns: PayRun[] }) {
-    const [view, setView] = useState<ViewMode>('list');
+    const [view, setView] = useDisplayViewMode();
 
     return (
         <div>

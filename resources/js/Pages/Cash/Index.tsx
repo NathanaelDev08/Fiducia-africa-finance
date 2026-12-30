@@ -2,6 +2,7 @@ import ErpLayout from '@/Layouts/ErpLayout';
 import { Head, router } from '@inertiajs/react';
 import { useState } from 'react';
 import ViewSwitcher, { ViewMode } from '@/Components/ViewSwitcher';
+import { useDisplayViewMode } from '@/lib/useDisplayViewMode';
 import KanbanBoard from '@/Components/KanbanBoard';
 import useModulePermissions from '@/Components/useModulePermissions';
 import FormSections from '@/Components/FormSections';
@@ -19,7 +20,7 @@ export default function Index(p: Readonly<Props>) {
   const [importing, setImporting] = useState(false);
   const [closeModal, setCloseModal] = useState(false);
   const [file, setFile] = useState<File|null>(null);
-  const [view, setView] = useState<ViewMode>('list');
+  const [view, setView] = useDisplayViewMode();
   const selectedRegister = p.cashRegisters.find((r) => r.id === selectedId) ?? null;
   const exportUrl = selectedId ? route('treasury.cash.export', { format: 'csv', register_id: selectedId }) : '#';
 

@@ -4,6 +4,7 @@ import { useState } from 'react';
 import { PageProps } from '@/types';
 import Tabs from '@/Components/Tabs';
 import ViewSwitcher, { ViewMode } from '@/Components/ViewSwitcher';
+import { useDisplayViewMode } from '@/lib/useDisplayViewMode';
 import KanbanBoard from '@/Components/KanbanBoard';
 
 interface Payslip { id: number; slip_number: string | null; base_salary: number; net_salary: number; status: string; employee: { first_name: string; last_name: string; matricule: string }; pay_run: { name: string }; }
@@ -18,7 +19,7 @@ const STATUS_CONFIG: Record<string, { label: string; color: string }> = {
 };
 
 export default function Bulletins({ payslips, activeTab }: PageProps<{ payslips: Payslip[], activeTab: string }>) {
-    const [view, setView] = useState<ViewMode>('list');
+    const [view, setView] = useDisplayViewMode();
     const tabs = [
         { label: 'Périodes', href: route('payroll.index'), active: activeTab === 'periodes' },
         { label: 'Bulletins', href: route('payroll.bulletins'), active: activeTab === 'bulletins' },

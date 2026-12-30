@@ -28,7 +28,7 @@ export default function ErpLayout({ children }: PropsWithChildren) {
     const isAppLauncher = page.component === 'AppLauncher';
     const [pendingDisplayMode, setPendingDisplayMode] = useState<'dashboard' | 'launcher' | null>(null);
     const displayMode = pendingDisplayMode ?? page.props.homeView ?? 'dashboard';
-    const isGridWorkspace = isAppLauncher || displayMode === 'launcher';
+    const isGridWorkspace = displayMode === 'launcher';
     const [showingNavigationDropdown, setShowingNavigationDropdown] = useState(false);
     const [searchOpen, setSearchOpen] = useState(false);
     const [isDarkMode, setIsDarkMode] = useState(false);
@@ -150,20 +150,26 @@ export default function ErpLayout({ children }: PropsWithChildren) {
         const homeView = isGridWorkspace ? 'dashboard' : 'launcher';
         setPendingDisplayMode(homeView);
         setShowingNavigationDropdown(false);
+        const currentPath = window.location.pathname;
+        const onHomePage = currentPath === '/dashboard' || currentPath === '/applications' || currentPath === '/';
         router.patch(route('dashboard.preferences'), { home_view: homeView }, {
             preserveScroll: true,
             onSuccess: () => {
                 setPendingDisplayMode(null);
-                router.visit(homeView === 'launcher'
-                    ? route('applications.index')
-                    : route('dashboard', { view: 'dashboard' }));
+                if (onHomePage) {
+                    router.visit(homeView === 'launcher'
+                        ? route('applications.index')
+                        : route('dashboard', { view: 'dashboard' }));
+                } else {
+                    router.reload({ only: ['homeView'] });
+                }
             },
             onError: () => setPendingDisplayMode(null),
         });
     };
 
     const menuItems: Array<{ name: string; href: string; icon: LucideIcon; code?: string }> = [
-        { name: t('Applications'), href: route('applications.index'), icon: Grid3X3 },
+        ...(isGridWorkspace ? [{ name: t('Applications'), href: route('applications.index'), icon: Grid3X3 }] : []),
         { name: t('Tableau de bord'), href: route('dashboard', { view: 'dashboard' }), icon: LayoutDashboard, code: 'dashboard' },
         { name: t('Comptabilité'), href: route('accounting.index'), icon: BookOpen, code: 'accounting' },
         { name: t('Ressources Humaines'), href: route('hr.index'), icon: Users, code: 'hr' },
@@ -219,7 +225,7 @@ export default function ErpLayout({ children }: PropsWithChildren) {
     ];
 
     return (
-        <div className="erp-shell flex h-[100dvh] min-h-0 overflow-hidden bg-slate-50 dark:bg-gray-900">
+        <div data-display-mode={isGridWorkspace ? 'grid' : 'classic'} className="erp-shell flex h-[100dvh] min-h-0 overflow-hidden bg-slate-50 dark:bg-gray-900">
             <SystemFeedback />
             <CommandPalette open={searchOpen} onClose={() => setSearchOpen(false)} actions={commandActions} />
             {themeStorageError && (
@@ -325,9 +331,9 @@ export default function ErpLayout({ children }: PropsWithChildren) {
 
                             <div className="flex shrink-0 items-center gap-1">
                                 <Link
-                                    href={route('dashboard')}
-                                    aria-label={`FIDUCIA AFRICA — ${t('Tableau de bord')}`}
-                                    title={t('Tableau de bord')}
+                                    href={isGridWorkspace ? route('applications.index') : route('dashboard')}
+                                    aria-label={`FIDUCIA AFRICA — ${t(isGridWorkspace ? 'Applications' : 'Tableau de bord')}`}
+                                    title={t(isGridWorkspace ? 'Applications' : 'Tableau de bord')}
                                     className="flex shrink-0 items-center rounded-md focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-navy"
                                 >
                                     <img
@@ -428,20 +434,22 @@ export default function ErpLayout({ children }: PropsWithChildren) {
                                         : <Grid3X3 aria-hidden="true" className="h-5 w-5" />}
                                     <span className="hidden text-sm font-medium md:inline">{t(isGridWorkspace ? 'Mode classique' : 'Mode grille')}</span>
                                 </button>
-                                <Link
-                                    href={route('applications.index')}
-                                    title={t('Applications')}
-                                    aria-label={t('Ouvrir le lanceur d’applications')}
-                                    aria-current={isAppLauncher ? 'page' : undefined}
-                                    className={`inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-full transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-navy/30 sm:w-auto sm:gap-2 sm:rounded-lg sm:px-3 ${
-                                        isAppLauncher
-                                            ? 'bg-brand-navy/10 text-brand-navy dark:bg-gray-700 dark:text-white'
-                                            : 'text-slate-600 hover:bg-slate-100 hover:text-slate-900 dark:text-gray-300 dark:hover:bg-gray-700 dark:hover:text-white'
-                                    }`}
-                                >
-                                    <Grid3X3 aria-hidden="true" className="h-5 w-5 stroke-[1.8]" />
-                                    <span className="hidden text-sm font-medium sm:inline">Applications</span>
-                                </Link>
+                                {isGridWorkspace && (
+                                    <Link
+                                        href={route('applications.index')}
+                                        title={t('Applications')}
+                                        aria-label={t('Ouvrir le lanceur d’applications')}
+                                        aria-current={isAppLauncher ? 'page' : undefined}
+                                        className={`inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-full transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-navy/30 sm:w-auto sm:gap-2 sm:rounded-lg sm:px-3 ${
+                                            isAppLauncher
+                                                ? 'bg-brand-navy/10 text-brand-navy dark:bg-gray-700 dark:text-white'
+                                                : 'text-slate-600 hover:bg-slate-100 hover:text-slate-900 dark:text-gray-300 dark:hover:bg-gray-700 dark:hover:text-white'
+                                        }`}
+                                    >
+                                        <Grid3X3 aria-hidden="true" className="h-5 w-5 stroke-[1.8]" />
+                                        <span className="hidden text-sm font-medium sm:inline">Applications</span>
+                                    </Link>
+                                )}
                                 {/* Recherche rapide (Ctrl+K) */}
                                 <button
                                     type="button"

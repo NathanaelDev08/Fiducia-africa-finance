@@ -2,6 +2,7 @@ import ErpLayout from '@/Layouts/ErpLayout';
 import { Head, Link, router } from '@inertiajs/react';
 import { useState } from 'react';
 import ViewSwitcher, { ViewMode } from '@/Components/ViewSwitcher';
+import { useDisplayViewMode } from '@/lib/useDisplayViewMode';
 import KanbanBoard from '@/Components/KanbanBoard';
 import TabBar from '@/Components/TabBar';
 import useModulePermissions from '@/Components/useModulePermissions';
@@ -66,7 +67,7 @@ function DepartmentsTab({ data }: { data: Department[] }) {
     const { canCreate, canEdit, canDelete } = useModulePermissions('hr');
     const [modal, setModal] = useState<{ mode: 'create' } | { mode: 'edit'; item: Department } | null>(null);
     const [confirmDelete, setConfirmDelete] = useState<Department | null>(null);
-    const [view, setView] = useState<ViewMode>('list');
+    const [view, setView] = useDisplayViewMode();
 
     return (
         <div>
@@ -178,7 +179,7 @@ function PositionsTab({ data, allDepartments }: { data: Position[]; allDepartmen
     const { canCreate, canEdit, canDelete } = useModulePermissions('hr');
     const [modal, setModal] = useState<{ mode: 'create' } | { mode: 'edit'; item: Position } | null>(null);
     const [confirmDelete, setConfirmDelete] = useState<Position | null>(null);
-    const [view, setView] = useState<ViewMode>('list');
+    const [view, setView] = useDisplayViewMode();
 
     const deptNames = Array.from(new Set(data.filter((p) => p.department).map((p) => p.department!.name)));
     const kanbanColumns = [

@@ -47,7 +47,7 @@ class HandleInertiaRequests extends Middleware
             'activeCompanyId' => $request->session()->get('active_company_id'),
             'currentCompany' => $currentCompany,
             'locale' => $this->localeFor($currentCompany),
-            'homeView' => $this->homeViewFor($request),
+            'homeView' => $this->homeViewFor($request, $currentCompany),
             'supportSession' => $supportRequest ? [
                 'companyName' => $supportRequest->company?->name,
                 'expiresAt' => $supportRequest->expires_at?->toIso8601String(),
@@ -89,10 +89,10 @@ class HandleInertiaRequests extends Middleware
         return $company ? ['id' => $company->id, 'name' => $company->name] : null;
     }
 
-    private function homeViewFor(Request $request): string
+    private function homeViewFor(Request $request, ?array $currentCompany): string
     {
         $user = $request->user();
-        $companyId = $request->session()->get('active_company_id');
+        $companyId = $currentCompany['id'] ?? $request->session()->get('active_company_id');
 
         if (! $user || ! $companyId || ! Schema::hasTable('dashboard_preferences')) {
             return 'dashboard';

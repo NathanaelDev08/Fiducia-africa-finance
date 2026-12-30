@@ -4,7 +4,8 @@ import { useState } from 'react';
 import { PageProps } from '@/types';
 import Tabs from '@/Components/Tabs';
 import { FileText, BookOpen, Notebook, Scale, List, Pencil, Trash2, Plus } from 'lucide-react';
-import ViewSwitcher, { ViewMode } from '@/Components/ViewSwitcher';
+import ViewSwitcher from '@/Components/ViewSwitcher';
+import { useDisplayViewMode } from '@/lib/useDisplayViewMode';
 import KanbanBoard from '@/Components/KanbanBoard';
 import useModulePermissions from '@/Components/useModulePermissions';
 import FormSections from '@/Components/FormSections';
@@ -97,7 +98,7 @@ function JournalModal({ journal, onClose }: { journal: Journal | null; onClose: 
 
 export default function Journaux({ journals, activeTab }: PageProps<{ journals: Journal[], activeTab: string }>) {
     const { canCreate, canEdit, canDelete } = useModulePermissions('accounting');
-    const [view, setView] = useState<ViewMode>('list');
+    const [view, setView] = useDisplayViewMode();
     const [modalJournal, setModalJournal] = useState<Journal | null | undefined>(undefined);
 
     const deleteJournal = (journal: Journal) => {

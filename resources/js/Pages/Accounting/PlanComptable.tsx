@@ -4,7 +4,8 @@ import { useState } from 'react';
 import { PageProps } from '@/types';
 import Tabs from '@/Components/Tabs';
 import { FileText, BookOpen, Notebook, Scale, List, Upload, Download } from 'lucide-react';
-import ViewSwitcher, { ViewMode } from '@/Components/ViewSwitcher';
+import ViewSwitcher from '@/Components/ViewSwitcher';
+import { useDisplayViewMode } from '@/lib/useDisplayViewMode';
 import KanbanBoard from '@/Components/KanbanBoard';
 import useModulePermissions from '@/Components/useModulePermissions';
 import FormSections from '@/Components/FormSections';
@@ -13,7 +14,7 @@ interface Account { id: number; number: string; name: string; class_number: numb
 
 export default function PlanComptable({ accounts, activeTab }: PageProps<{ accounts: Account[], activeTab: string }>) {
     const { canCreate, canEdit } = useModulePermissions('accounting');
-    const [view, setView] = useState<ViewMode>('list');
+    const [view, setView] = useDisplayViewMode();
     const [importOpen, setImportOpen] = useState(false);
 
     const tabs = [

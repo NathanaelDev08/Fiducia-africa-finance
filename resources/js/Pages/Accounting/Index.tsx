@@ -1,7 +1,8 @@
 import ErpLayout from '@/Layouts/ErpLayout';
 import { Head, Link, router } from '@inertiajs/react';
 import { useState } from 'react';
-import ViewSwitcher, { ViewMode } from '@/Components/ViewSwitcher';
+import ViewSwitcher from '@/Components/ViewSwitcher';
+import { useDisplayViewMode } from '@/lib/useDisplayViewMode';
 import KanbanBoard from '@/Components/KanbanBoard';
 import TabBar from '@/Components/TabBar';
 import useModulePermissions from '@/Components/useModulePermissions';
@@ -78,7 +79,7 @@ export default function Index({accounts=[],journals=[],fiscalYears=[],periods=[]
 }
 
 function EcrituresTab({paginator,focusedEntryId,canCreateAccounting}:{paginator:EntryPaginator;focusedEntryId:number|null;canCreateAccounting:boolean}){
-  const [view,setView]=useState<ViewMode>('list');
+  const [view,setView]=useDisplayViewMode();
   const [search,setSearch]=useState('');
   const [loading,setLoading]=useState(false);
   const data=paginator.data;

@@ -4,6 +4,7 @@ import { useState } from 'react';
 import { PageProps } from '@/types';
 import Tabs from '@/Components/Tabs';
 import ViewSwitcher, { ViewMode } from '@/Components/ViewSwitcher';
+import { useDisplayViewMode } from '@/lib/useDisplayViewMode';
 import KanbanBoard from '@/Components/KanbanBoard';
 
 interface PayItem { id: number; code: string; name: string; type: string; is_active: boolean; }
@@ -17,7 +18,7 @@ const TYPE_CONFIG: Record<string, { label: string; color: string }> = {
 };
 
 export default function Rubriques({ items, activeTab }: PageProps<{ items: PayItem[], activeTab: string }>) {
-    const [view, setView] = useState<ViewMode>('list');
+    const [view, setView] = useDisplayViewMode();
     const tabs = [
         { label: 'Périodes', href: route('payroll.index'), active: activeTab === 'periodes' },
         { label: 'Bulletins', href: route('payroll.bulletins'), active: activeTab === 'bulletins' },

@@ -2,6 +2,7 @@ import ErpLayout from '@/Layouts/ErpLayout';
 import { Head, Link, router } from '@inertiajs/react';
 import { useState, useEffect } from 'react';
 import ViewSwitcher, { ViewMode } from '@/Components/ViewSwitcher';
+import { useDisplayViewMode } from '@/lib/useDisplayViewMode';
 import KanbanBoard from '@/Components/KanbanBoard';
 import DataTable from '@/Components/DataTable';
 import CustomFieldsEditor, { type CustomFieldDefinition } from '@/Components/CustomFieldsEditor';
@@ -242,7 +243,7 @@ function InvoicesTab({invoices,clients,revenueAccounts,stockItems,warehouses,onC
   const {canCreate,canEdit,canDelete}=useModulePermissions('sales');
   const [modal,setModal]=useState(false);const [del,setDel]=useState<Invoice|null>(null);
   const [credit,setCredit]=useState<Invoice|null>(null);
-  const [view,setView]=useState<ViewMode>('list');
+  const [view,setView]=useDisplayViewMode();
   const [kanbanSelectedIds,setKanbanSelectedIds]=useState<Set<number>>(new Set());
   const kanbanSelectedInvoices=invoices.filter(invoice=>kanbanSelectedIds.has(invoice.id));
   return (<div>

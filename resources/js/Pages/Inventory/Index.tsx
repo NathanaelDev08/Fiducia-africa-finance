@@ -2,6 +2,7 @@ import ErpLayout from '@/Layouts/ErpLayout';
 import { Head, router } from '@inertiajs/react';
 import { useState, useEffect } from 'react';
 import ViewSwitcher, { ViewMode } from '@/Components/ViewSwitcher';
+import { useDisplayViewMode } from '@/lib/useDisplayViewMode';
 import KanbanBoard from '@/Components/KanbanBoard';
 import { AlertTriangle, CircleDollarSign, Package } from 'lucide-react';
 import SummaryCard from '@/Components/SummaryCard';
@@ -128,7 +129,7 @@ function ItemModal({mode,item,warehouses,onClose}:{mode:'create'|'edit';item?:It
 function MovementsTab({movements,items,warehouses}:{movements:Movement[];items:Item[];warehouses:Warehouse[]}){
   const {canCreate}=useModulePermissions('inventory');
   const [modal,setModal] = useState(false);
-  const [view,setView] = useState<ViewMode>('list');
+  const [view,setView] = useDisplayViewMode();
   return (<div>
     <div className="flex justify-between items-center mb-4">
       <ViewSwitcher value={view} onChange={setView}/>

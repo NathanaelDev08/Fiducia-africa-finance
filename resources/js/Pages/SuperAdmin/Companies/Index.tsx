@@ -2,13 +2,14 @@ import ErpLayout from '@/Layouts/ErpLayout';
 import { Head, Link, router } from '@inertiajs/react';
 import { useState } from 'react';
 import ViewSwitcher, { ViewMode } from '@/Components/ViewSwitcher';
+import { useDisplayViewMode } from '@/lib/useDisplayViewMode';
 import KanbanBoard from '@/Components/KanbanBoard';
 import SummaryCard from '@/Components/SummaryCard';
 import { Activity, Building2, Eye, MailWarning, ShieldCheck, Users } from 'lucide-react';
 
 export default function Index({ auth, companies, filters, metrics }: any) {
     const [search, setSearch] = useState(filters.search || '');
-    const [view, setView] = useState<ViewMode>('list');
+    const [view, setView] = useDisplayViewMode();
 
     const handleSearch = (e: any) => {
         e.preventDefault();
