@@ -98,8 +98,11 @@ Route::middleware(['auth', 'verified', 'company.required'])->group(function () {
     Route::post('/comptabilite/ecritures/{entry}/contre-passer', [ComptabiliteController::class, 'reverseEcriture'])->name('accounting.ecritures.reverse');
     Route::get('/comptabilite/plan-comptable', [ComptabiliteController::class, 'planComptable'])->name('accounting.plan');
     Route::get('/comptabilite/journaux', [ComptabiliteController::class, 'journaux'])->name('accounting.journals');
+    Route::get('/comptabilite/journaux/{journal}', [ComptabiliteController::class, 'showJournal'])->name('accounting.journals.show');
+    Route::post('/comptabilite/journaux/{journal}/pieces', [ComptabiliteController::class, 'storeJournalPiece'])->name('accounting.journals.store-piece');
     Route::get('/comptabilite/balance', [ComptabiliteController::class, 'balance'])->name('accounting.balance');
     Route::get('/comptabilite/grand-livre', [ComptabiliteController::class, 'grandLivre'])->name('accounting.grand-livre');
+    Route::get('/comptabilite/analyse', [ComptabiliteController::class, 'analyse'])->name('accounting.analyse');
 
     // RH
     Route::get('/hr', [EmployeeController::class, 'hub'])->name('hr.index');
@@ -221,6 +224,15 @@ Route::middleware(['auth', 'company.required'])->prefix('accounting')->name('acc
     Route::post('/journals', [AccountingController::class, 'storeJournal'])->name('journals.store');
     Route::put('/journals/{journal}', [AccountingController::class, 'updateJournal'])->name('journals.update');
     Route::delete('/journals/{journal}', [AccountingController::class, 'destroyJournal'])->name('journals.destroy');
+    Route::post('/taxes', [AccountingController::class, 'storeTax'])->name('taxes.store');
+    Route::put('/taxes/{tax}', [AccountingController::class, 'updateTax'])->name('taxes.update');
+    Route::delete('/taxes/{tax}', [AccountingController::class, 'destroyTax'])->name('taxes.destroy');
+    Route::post('/asset-categories', [AccountingController::class, 'storeAssetCategory'])->name('asset-categories.store');
+    Route::put('/asset-categories/{assetCategory}', [AccountingController::class, 'updateAssetCategory'])->name('asset-categories.update');
+    Route::delete('/asset-categories/{assetCategory}', [AccountingController::class, 'destroyAssetCategory'])->name('asset-categories.destroy');
+    Route::post('/payment-methods', [AccountingController::class, 'storePaymentMethod'])->name('payment-methods.store');
+    Route::put('/payment-methods/{paymentMethod}', [AccountingController::class, 'updatePaymentMethod'])->name('payment-methods.update');
+    Route::delete('/payment-methods/{paymentMethod}', [AccountingController::class, 'destroyPaymentMethod'])->name('payment-methods.destroy');
     Route::post('/fiscal-years', [AccountingController::class, 'storeFiscalYear'])->name('fiscal-years.store');
     Route::post('/fiscal-years/{fiscalYear}/close', [AccountingController::class, 'closeFiscalYear'])->name('fiscal-years.close');
     Route::post('/periods/{period}/close', [AccountingController::class, 'closePeriod'])->name('periods.close');

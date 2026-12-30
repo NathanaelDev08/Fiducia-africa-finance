@@ -5,8 +5,12 @@ namespace App\Modules\Accounting\Http\Controllers;
 use App\Http\Controllers\Controller;
 use App\Models\Company;
 use App\Modules\Accounting\Models\Account;
+use App\Modules\Accounting\Models\AssetCategory;
 use App\Modules\Accounting\Models\ChartAccount;
 use App\Modules\Accounting\Models\Journal;
+use App\Modules\Accounting\Models\PaymentMethod;
+use App\Modules\Accounting\Models\Tax;
+use App\Modules\Accounting\Models\TaxRate;
 use App\Modules\Accounting\Models\FiscalYear;
 use App\Modules\Accounting\Models\AccountingPeriod;
 use Illuminate\Http\Request;
@@ -357,16 +361,42 @@ class AccountingController extends Controller
     // CRUD Journaux
     public function storeJournal(Request $request)
     {
-        $data = $request->validate(['code' => ['required', 'string', 'max:10', \Illuminate\Validation\Rule::unique('journals')->where('company_id', $this->company($request)->id)], 'name' => 'required|string|max:255', 'type' => 'required|string']);
-        Journal::create(array_merge($data, ['company_id' => $this->company($request)->id, 'is_active' => true]));
+        $company = $this->company($request);
+        $data = $request->validate([
+            'code' => ['required', 'string', 'max:10', Rule::unique('journals')->where('company_id', $company->id)],
+            'name' => ['required', 'string', 'max:255'],
+            'type' => ['required', 'string', 'max:32'],
+            'default_account_id' => ['nullable', 'integer', Rule::exists('accounts', 'id')->where('company_id', $company->id)],
+            'next_number_pattern' => ['nullable', 'string', 'max:64'],
+        ]);
+        Journal::create(array_merge($data, [
+            'company_id' => $company->id,
+            'code' => strtoupper(trim($data['code'])),
+            'is_active' => true,
+        ]));
+
         return back()->with('success', 'Journal créé.');
     }
 
     public function updateJournal(Request $request, Journal $journal)
     {
-        if ($journal->company_id !== $this->company($request)->id) abort(403);
-        $data = $request->validate(['code' => ['required', 'string', 'max:10', \Illuminate\Validation\Rule::unique('journals')->where('company_id', $this->company($request)->id)], 'name' => 'required|string|max:255', 'is_active' => 'boolean']);
+        $company = $this->company($request);
+        if ($journal->company_id !== $company->id) {
+            abort(403);
+        }
+        $data = $request->validate([
+            'code' => ['required', 'string', 'max:10', Rule::unique('journals')->where('company_id', $company->id)->ignore($journal->id)],
+            'name' => ['required', 'string', 'max:255'],
+            'type' => ['sometimes', 'string', 'max:32'],
+            'default_account_id' => ['nullable', 'integer', Rule::exists('accounts', 'id')->where('company_id', $company->id)],
+            'next_number_pattern' => ['nullable', 'string', 'max:64'],
+            'is_active' => ['boolean'],
+        ]);
+        if (isset($data['code'])) {
+            $data['code'] = strtoupper(trim($data['code']));
+        }
         $journal->update($data);
+
         return back()->with('success', 'Journal mis à jour.');
     }
 
@@ -375,6 +405,207 @@ class AccountingController extends Controller
         if ($journal->company_id !== $this->company($request)->id) abort(403);
         $journal->delete();
         return back()->with('success', 'Journal supprimé.');
+    }
+
+    // CRUD Taxes comptables (Odoo-style)
+    public function storeTax(Request $request)
+    {
+        $company = $this->company($request);
+        $data = $request->validate([
+            'code' => ['required', 'string', 'max:32', Rule::unique('taxes')->where('company_id', $company->id)],
+            'name' => ['required', 'string', 'max:255'],
+            'type' => ['required', 'in:vat,withholding,other'],
+            'scope' => ['required', 'in:sales,purchase,both'],
+            'rate' => ['required', 'numeric', 'min:0', 'max:100'],
+            'sales_account_id' => ['nullable', 'integer', Rule::exists('accounts', 'id')->where('company_id', $company->id)],
+            'purchase_account_id' => ['nullable', 'integer', Rule::exists('accounts', 'id')->where('company_id', $company->id)],
+        ]);
+
+        DB::transaction(function () use ($company, $data): void {
+            $tax = Tax::create([
+                'company_id' => $company->id,
+                'code' => strtoupper(trim($data['code'])),
+                'name' => trim($data['name']),
+                'type' => $data['type'],
+                'scope' => $data['scope'],
+                'sales_account_id' => $data['sales_account_id'] ?? null,
+                'purchase_account_id' => $data['purchase_account_id'] ?? null,
+                'is_active' => true,
+            ]);
+
+            TaxRate::create([
+                'tax_id' => $tax->id,
+                'rate' => $data['rate'],
+                'effective_from' => now()->startOfYear()->toDateString(),
+            ]);
+        });
+
+        return back()->with('success', 'Taxe créée.');
+    }
+
+    public function updateTax(Request $request, Tax $tax)
+    {
+        $company = $this->company($request);
+        if ($tax->company_id !== $company->id) {
+            abort(403);
+        }
+
+        $data = $request->validate([
+            'code' => ['required', 'string', 'max:32', Rule::unique('taxes')->where('company_id', $company->id)->ignore($tax->id)],
+            'name' => ['required', 'string', 'max:255'],
+            'type' => ['required', 'in:vat,withholding,other'],
+            'scope' => ['required', 'in:sales,purchase,both'],
+            'rate' => ['required', 'numeric', 'min:0', 'max:100'],
+            'sales_account_id' => ['nullable', 'integer', Rule::exists('accounts', 'id')->where('company_id', $company->id)],
+            'purchase_account_id' => ['nullable', 'integer', Rule::exists('accounts', 'id')->where('company_id', $company->id)],
+            'is_active' => ['boolean'],
+        ]);
+
+        DB::transaction(function () use ($tax, $data): void {
+            $tax->update([
+                'code' => strtoupper(trim($data['code'])),
+                'name' => trim($data['name']),
+                'type' => $data['type'],
+                'scope' => $data['scope'],
+                'sales_account_id' => $data['sales_account_id'] ?? null,
+                'purchase_account_id' => $data['purchase_account_id'] ?? null,
+                'is_active' => $data['is_active'] ?? $tax->is_active,
+            ]);
+
+            $latestRate = $tax->rates()->orderByDesc('effective_from')->first();
+            if ($latestRate) {
+                $latestRate->update(['rate' => $data['rate']]);
+            } else {
+                TaxRate::create([
+                    'tax_id' => $tax->id,
+                    'rate' => $data['rate'],
+                    'effective_from' => now()->startOfYear()->toDateString(),
+                ]);
+            }
+        });
+
+        return back()->with('success', 'Taxe mise à jour.');
+    }
+
+    public function destroyTax(Request $request, Tax $tax)
+    {
+        if ($tax->company_id !== $this->company($request)->id) {
+            abort(403);
+        }
+        $tax->rates()->delete();
+        $tax->delete();
+
+        return back()->with('success', 'Taxe supprimée.');
+    }
+
+    // CRUD Catégories d'actifs (Immobilisations)
+    public function storeAssetCategory(Request $request)
+    {
+        $company = $this->company($request);
+        $data = $request->validate([
+            'code' => ['required', 'string', 'max:32', Rule::unique('asset_categories')->where('company_id', $company->id)],
+            'name' => ['required', 'string', 'max:255'],
+            'depreciation_method' => ['required', 'in:linear,declining'],
+            'useful_life_months' => ['required', 'integer', 'min:1', 'max:600'],
+            'account_asset_id' => ['nullable', 'integer', Rule::exists('accounts', 'id')->where('company_id', $company->id)],
+            'account_depreciation_id' => ['nullable', 'integer', Rule::exists('accounts', 'id')->where('company_id', $company->id)],
+            'account_expense_id' => ['nullable', 'integer', Rule::exists('accounts', 'id')->where('company_id', $company->id)],
+            'journal_id' => ['nullable', 'integer', Rule::exists('journals', 'id')->where('company_id', $company->id)],
+        ]);
+
+        AssetCategory::create(array_merge($data, [
+            'company_id' => $company->id,
+            'code' => strtoupper(trim($data['code'])),
+            'is_active' => true,
+        ]));
+
+        return back()->with('success', 'Catégorie d’actif créée.');
+    }
+
+    public function updateAssetCategory(Request $request, AssetCategory $assetCategory)
+    {
+        $company = $this->company($request);
+        if ($assetCategory->company_id !== $company->id) {
+            abort(403);
+        }
+
+        $data = $request->validate([
+            'code' => ['required', 'string', 'max:32', Rule::unique('asset_categories')->where('company_id', $company->id)->ignore($assetCategory->id)],
+            'name' => ['required', 'string', 'max:255'],
+            'depreciation_method' => ['required', 'in:linear,declining'],
+            'useful_life_months' => ['required', 'integer', 'min:1', 'max:600'],
+            'account_asset_id' => ['nullable', 'integer', Rule::exists('accounts', 'id')->where('company_id', $company->id)],
+            'account_depreciation_id' => ['nullable', 'integer', Rule::exists('accounts', 'id')->where('company_id', $company->id)],
+            'account_expense_id' => ['nullable', 'integer', Rule::exists('accounts', 'id')->where('company_id', $company->id)],
+            'journal_id' => ['nullable', 'integer', Rule::exists('journals', 'id')->where('company_id', $company->id)],
+            'is_active' => ['boolean'],
+        ]);
+        $data['code'] = strtoupper(trim($data['code']));
+        $assetCategory->update($data);
+
+        return back()->with('success', 'Catégorie d’actif mise à jour.');
+    }
+
+    public function destroyAssetCategory(Request $request, AssetCategory $assetCategory)
+    {
+        if ($assetCategory->company_id !== $this->company($request)->id) {
+            abort(403);
+        }
+        $assetCategory->delete();
+
+        return back()->with('success', 'Catégorie d’actif supprimée.');
+    }
+
+    // CRUD Modes de paiement
+    public function storePaymentMethod(Request $request)
+    {
+        $company = $this->company($request);
+        $data = $request->validate([
+            'code' => ['required', 'string', 'max:32', Rule::unique('payment_methods')->where('company_id', $company->id)],
+            'name' => ['required', 'string', 'max:255'],
+            'type' => ['required', 'in:cash,bank,mobile_money,check,card,transfer'],
+            'journal_id' => ['nullable', 'integer', Rule::exists('journals', 'id')->where('company_id', $company->id)],
+            'account_id' => ['nullable', 'integer', Rule::exists('accounts', 'id')->where('company_id', $company->id)],
+        ]);
+
+        PaymentMethod::create(array_merge($data, [
+            'company_id' => $company->id,
+            'code' => strtoupper(trim($data['code'])),
+            'is_active' => true,
+        ]));
+
+        return back()->with('success', 'Mode de paiement créé.');
+    }
+
+    public function updatePaymentMethod(Request $request, PaymentMethod $paymentMethod)
+    {
+        $company = $this->company($request);
+        if ($paymentMethod->company_id !== $company->id) {
+            abort(403);
+        }
+
+        $data = $request->validate([
+            'code' => ['required', 'string', 'max:32', Rule::unique('payment_methods')->where('company_id', $company->id)->ignore($paymentMethod->id)],
+            'name' => ['required', 'string', 'max:255'],
+            'type' => ['required', 'in:cash,bank,mobile_money,check,card,transfer'],
+            'journal_id' => ['nullable', 'integer', Rule::exists('journals', 'id')->where('company_id', $company->id)],
+            'account_id' => ['nullable', 'integer', Rule::exists('accounts', 'id')->where('company_id', $company->id)],
+            'is_active' => ['boolean'],
+        ]);
+        $data['code'] = strtoupper(trim($data['code']));
+        $paymentMethod->update($data);
+
+        return back()->with('success', 'Mode de paiement mis à jour.');
+    }
+
+    public function destroyPaymentMethod(Request $request, PaymentMethod $paymentMethod)
+    {
+        if ($paymentMethod->company_id !== $this->company($request)->id) {
+            abort(403);
+        }
+        $paymentMethod->delete();
+
+        return back()->with('success', 'Mode de paiement supprimé.');
     }
 
     // CRUD Exercices
