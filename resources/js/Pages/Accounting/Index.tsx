@@ -6,6 +6,7 @@ import KanbanBoard from '@/Components/KanbanBoard';
 import TabBar from '@/Components/TabBar';
 import useModulePermissions from '@/Components/useModulePermissions';
 import FormSections from '@/Components/FormSections';
+import { TableSkeleton } from '@/Components/Skeleton';
 
 interface Account { id:number; number:string; name:string; class_number:number; type:string; is_active:boolean; }
 interface Journal { id:number; code:string; name:string; type:string; is_active:boolean; }
@@ -29,6 +30,21 @@ const formatMoney=(v:number)=>(v||0).toLocaleString('fr-FR')+' FCFA';
 
 export default function Index({accounts=[],journals=[],fiscalYears=[],periods=[],entries={data:[],current_page:1,last_page:1,per_page:25,total:0,from:null,to:null},initialTab,focusedEntryId,canCreateAccounting}:Props){
   const [tab,setTab]=useState<TabKey>((initialTab as TabKey)||'ecritures');
+  const [refreshing,setRefreshing]=useState(false);
+  const refreshCurrentTab=()=>{
+    const propByTab: Record<TabKey, string[]> = {
+      ecritures: ['entries'],
+      accounts: ['accounts'],
+      journals: ['journals'],
+      fiscalYears: ['fiscalYears'],
+      periods: ['periods'],
+      grandLivre: [],
+    };
+    const only = propByTab[tab];
+    if (!only.length) return;
+    setRefreshing(true);
+    router.reload({ only, onFinish: () => setRefreshing(false) });
+  };
   const tabs=[
     {key:'ecritures' as TabKey,label:'Écritures'},
     {key:'accounts' as TabKey,label:'Comptes'},
@@ -41,8 +57,11 @@ export default function Index({accounts=[],journals=[],fiscalYears=[],periods=[]
     <ErpLayout>
       <Head title="Comptabilité"/>
       <div className="accounting-page py-6"><div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-        <div className="mb-6"><h1 className="text-2xl font-bold text-gray-900"> Comptabilité</h1>
+        <div className="mb-6 flex flex-wrap items-center justify-between gap-3"><div><h1 className="text-2xl font-bold text-gray-900"> Comptabilité</h1>
         <p className="text-sm text-gray-500 mt-1">Écritures, comptes, journaux, exercices, périodes et grand livre</p></div>
+        <button type="button" onClick={refreshCurrentTab} disabled={refreshing} className="inline-flex items-center gap-1.5 rounded-lg border border-gray-300 bg-white px-3 py-1.5 text-sm font-medium text-gray-700 hover:bg-gray-50 disabled:opacity-60">
+          {refreshing ? 'Actualisation...' : 'Actualiser'}
+        </button></div>
 
         <TabBar tabs={tabs} activeKey={tab} onChange={setTab} ariaLabel="Navigation comptable" />
 
@@ -61,14 +80,18 @@ export default function Index({accounts=[],journals=[],fiscalYears=[],periods=[]
 function EcrituresTab({paginator,focusedEntryId,canCreateAccounting}:{paginator:EntryPaginator;focusedEntryId:number|null;canCreateAccounting:boolean}){
   const [view,setView]=useState<ViewMode>('list');
   const [search,setSearch]=useState('');
+  const [loading,setLoading]=useState(false);
   const data=paginator.data;
 
   const applySearch=(value:string)=>{
     setSearch(value);
+    setLoading(true);
     router.get(route('accounting.index'), { tab: 'ecritures', search: value }, {
       preserveState: true,
       replace: true,
       preserveScroll: true,
+      only: ['entries'],
+      onFinish: () => setLoading(false),
     });
   };
 
@@ -101,7 +124,9 @@ function EcrituresTab({paginator,focusedEntryId,canCreateAccounting}:{paginator:
       </div>
       {canCreateAccounting&&<a href={route('accounting.ecritures.create')} className="bg-indigo-600 hover:bg-indigo-700 text-white text-sm py-2 px-4 rounded-md">+ Nouvelle écriture</a>}
     </div>
-    {view==='list'?(
+    {loading ? (
+      <TableSkeleton rows={6} columns={8} />
+    ) : view==='list'?(
     <div className="overflow-x-auto"><table className="w-full text-sm">
       <thead className="bg-gray-50 border-b"><tr>
         <th className="p-2 text-left text-xs text-gray-600 uppercase">Date</th><th className="p-2 text-left text-xs text-gray-600 uppercase">Journal</th>

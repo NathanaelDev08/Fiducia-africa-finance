@@ -140,24 +140,46 @@ class SystemController extends Controller
         if (! is_string($q) || strlen(trim($q)) < 2) {
             return response()->json([]);
         }
-        $like = '%' . trim($q) . '%';
+        $normalized = mb_strtolower(trim($q));
+        $like = '%' . $normalized . '%';
         $results = [];
 
         if ($this->canAccessCompanyModule($request, $company, 'hr', 'can_view')) {
-            Employee::where('company_id',$company->id)->where(fn($w)=>$w->where('first_name','ilike',$like)->orWhere('last_name','ilike',$like)->orWhere('matricule','ilike',$like))->limit(5)->get()
-                ->each(fn($e)=>$results[]=['group'=>'Employés','label'=>$e->matricule.' · '.$e->full_name,'link'=>route('hr.employees.show',$e->id)]);
+            $employees = Employee::where('company_id', $company->id)
+                ->where(fn ($w) => $w->whereRaw('LOWER(first_name) LIKE ?', [$like])
+                    ->orWhereRaw('LOWER(last_name) LIKE ?', [$like])
+                    ->orWhereRaw('LOWER(matricule) LIKE ?', [$like]))
+                ->limit(5)->get();
+            foreach ($employees as $e) {
+                $results[] = ['group' => 'Employés', 'label' => $e->matricule . ' · ' . $e->full_name, 'link' => route('hr.employees.show', $e->id)];
+            }
         }
         if ($this->canAccessCompanyModule($request, $company, 'sales', 'can_view')) {
-            Client::where('company_id',$company->id)->where(fn($w)=>$w->where('name','ilike',$like)->orWhere('code','ilike',$like))->limit(5)->get()
-                ->each(fn($c)=>$results[]=['group'=>'Clients','label'=>$c->code.' · '.$c->name,'link'=>route('sales.index',['tab'=>'clients'])]);
+            $clients = Client::where('company_id', $company->id)
+                ->where(fn ($w) => $w->whereRaw('LOWER(name) LIKE ?', [$like])
+                    ->orWhereRaw('LOWER(code) LIKE ?', [$like]))
+                ->limit(5)->get();
+            foreach ($clients as $c) {
+                $results[] = ['group' => 'Clients', 'label' => $c->code . ' · ' . $c->name, 'link' => route('sales.index', ['tab' => 'clients'])];
+            }
         }
         if ($this->canAccessCompanyModule($request, $company, 'purchasing', 'can_view')) {
-            Supplier::where('company_id',$company->id)->where(fn($w)=>$w->where('name','ilike',$like)->orWhere('code','ilike',$like))->limit(5)->get()
-                ->each(fn($s)=>$results[]=['group'=>'Fournisseurs','label'=>$s->code.' · '.$s->name,'link'=>route('purchasing.index',['tab'=>'suppliers'])]);
+            $suppliers = Supplier::where('company_id', $company->id)
+                ->where(fn ($w) => $w->whereRaw('LOWER(name) LIKE ?', [$like])
+                    ->orWhereRaw('LOWER(code) LIKE ?', [$like]))
+                ->limit(5)->get();
+            foreach ($suppliers as $s) {
+                $results[] = ['group' => 'Fournisseurs', 'label' => $s->code . ' · ' . $s->name, 'link' => route('purchasing.index', ['tab' => 'suppliers'])];
+            }
         }
         if ($this->canAccessCompanyModule($request, $company, 'accounting', 'can_view')) {
-            Account::where('company_id',$company->id)->where(fn($w)=>$w->where('number','ilike',$like)->orWhere('name','ilike',$like))->limit(5)->get()
-                ->each(fn($a)=>$results[]=['group'=>'Comptes','label'=>$a->number.' · '.$a->name,'link'=>route('accounting.index',['tab'=>'accounts'])]);
+            $accounts = Account::where('company_id', $company->id)
+                ->where(fn ($w) => $w->whereRaw('LOWER(number) LIKE ?', [$like])
+                    ->orWhereRaw('LOWER(name) LIKE ?', [$like]))
+                ->limit(5)->get();
+            foreach ($accounts as $a) {
+                $results[] = ['group' => 'Comptes', 'label' => $a->number . ' · ' . $a->name, 'link' => route('accounting.grand-livre', ['account_id' => $a->id])];
+            }
         }
 
         return response()->json($results);

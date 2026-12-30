@@ -232,4 +232,109 @@ class PayrollAccountingButtonTest extends TestCase
                 ->component('Payroll/Show')
                 ->where('permissions.post', false));
     }
+
+    public function test_super_admin_and_mandated_cabinet_can_validate_post_and_lock_payroll(): void
+    {
+        Role::firstOrCreate(['name' => 'super-admin', 'guard_name' => 'web']);
+
+        $company = Company::create([
+            'name' => 'Société Mandatée Paie',
+            'slug' => 'societe-mandatee-paie',
+            'currency' => 'XOF',
+            'timezone' => 'Africa/Abidjan',
+            'is_active' => true,
+        ]);
+        $cabinet = \App\Models\Cabinet::create([
+            'name' => 'Cabinet Fiducia Test',
+            'status' => 'active',
+        ]);
+        $company->forceFill([
+            'cabinet_id' => $cabinet->id,
+            'management_mode' => 'CABINET_MANAGED',
+        ])->save();
+        \Illuminate\Support\Facades\DB::table('cabinet_company_access')->insert([
+            'cabinet_id' => $cabinet->id,
+            'company_id' => $company->id,
+            'access_level' => 'manage',
+            'permissions' => json_encode(['modules' => ['payroll' => ['can_view' => true, 'can_edit' => true]]]),
+            'mandate' => true,
+            'is_active' => true,
+            'created_at' => now(),
+            'updated_at' => now(),
+        ]);
+
+        $payRun = PayRun::create([
+            'company_id' => $company->id,
+            'name' => 'Paie Février 2027',
+            'reference' => 'PAIE-202702',
+            'period_start' => '2027-02-01',
+            'period_end' => '2027-02-28',
+            'status' => 'calculated',
+        ]);
+
+        $superAdmin = User::factory()->create(['email_verified_at' => now()]);
+        $superAdmin->assignRole('super-admin');
+
+        $cabinetUser = User::factory()->create(['email_verified_at' => now(), 'type' => 'CABINET']);
+        $cabinetUser->cabinets()->attach($cabinet->id, [
+            'role' => 'admin',
+            'is_active' => true,
+            'permissions' => json_encode(['modules' => ['payroll' => ['can_view' => true, 'can_edit' => true]]]),
+        ]);
+
+        $policy = app(\App\Policies\PayrollPolicy::class);
+
+        $this->assertTrue($policy->validate($superAdmin, $payRun));
+        $this->assertTrue($policy->post($superAdmin, $payRun));
+        $this->assertTrue($policy->lock($superAdmin, $payRun));
+
+        $this->assertTrue($policy->validate($cabinetUser, $payRun));
+        $this->assertTrue($policy->post($cabinetUser, $payRun));
+        $this->assertTrue($policy->lock($cabinetUser, $payRun));
+    }
+
+    public function test_global_search_json_works_case_insensitively_on_sqlite_and_postgres(): void
+    {
+        $company = Company::create([
+            'name' => 'Société Recherche',
+            'slug' => 'societe-recherche',
+            'currency' => 'XOF',
+            'timezone' => 'Africa/Abidjan',
+            'is_active' => true,
+        ]);
+        $accountingModule = \App\Models\SystemModule::firstOrCreate(
+            ['code' => 'accounting'],
+            ['name' => 'Comptabilité', 'is_active' => true],
+        );
+        $chart = ChartAccount::create([
+            'company_id' => $company->id,
+            'name' => 'Plan Recherche',
+            'slug' => 'plan-recherche',
+            'standard' => 'SYSCOHADA',
+            'is_active' => true,
+        ]);
+        $account = Account::create([
+            'company_id' => $company->id,
+            'chart_account_id' => $chart->id,
+            'number' => '411100',
+            'name' => 'Clients Locaux',
+            'class_number' => 4,
+            'type' => 'asset',
+            'is_active' => true,
+        ]);
+
+        $user = User::factory()->create(['email_verified_at' => now()]);
+        $user->companies()->attach($company->id, ['role' => 'admin-company', 'is_active' => true]);
+        $user->modules()->attach($accountingModule->id, ['can_view' => true, 'can_edit' => false, 'can_create' => false, 'can_delete' => false]);
+
+        $this->actingAs($user)
+            ->withSession(['active_company_id' => $company->id])
+            ->getJson(route('search.json', ['q' => 'clients loc']))
+            ->assertOk()
+            ->assertJsonFragment([
+                'group' => 'Comptes',
+                'label' => '411100 · Clients Locaux',
+                'link' => route('accounting.grand-livre', ['account_id' => $account->id]),
+            ]);
+    }
 }

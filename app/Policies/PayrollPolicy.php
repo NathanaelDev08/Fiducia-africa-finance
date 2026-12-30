@@ -90,10 +90,17 @@ class PayrollPolicy
      */
     public function validate(User $user, PayRun $payRun): bool
     {
-        $companyIds = $user->companies()->pluck('companies.id')->toArray();
-
-        if (!in_array($payRun->company_id, $companyIds)) {
+        $access = app(TenantCompanyAccessService::class)->resolveAccess($user, $payRun->company_id);
+        if (! $access) {
             return false;
+        }
+
+        if ($access->source === 'system_admin') {
+            return true;
+        }
+
+        if (array_key_exists('modules', $access->permissions)) {
+            return $access->allowsModule('payroll', 'can_edit');
         }
 
         return $user->hasAnyRole(['super-admin', 'admin-company']) || $user->can('payroll.validate');
@@ -127,10 +134,17 @@ class PayrollPolicy
      */
     public function lock(User $user, PayRun $payRun): bool
     {
-        $companyIds = $user->companies()->pluck('companies.id')->toArray();
-
-        if (!in_array($payRun->company_id, $companyIds)) {
+        $access = app(TenantCompanyAccessService::class)->resolveAccess($user, $payRun->company_id);
+        if (! $access) {
             return false;
+        }
+
+        if ($access->source === 'system_admin') {
+            return true;
+        }
+
+        if (array_key_exists('modules', $access->permissions)) {
+            return $access->allowsModule('payroll', 'can_edit');
         }
 
         return $user->hasAnyRole([

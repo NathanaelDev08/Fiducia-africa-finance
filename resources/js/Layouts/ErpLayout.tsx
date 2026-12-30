@@ -3,6 +3,7 @@ import { Link, router, usePage } from '@inertiajs/react';
 import Dropdown from '@/Components/Dropdown';
 import SystemFeedback from '@/Components/SystemFeedback';
 import InstallAppButton from '@/Components/InstallAppButton';
+import CommandPalette, { CommandAction } from '@/Components/CommandPalette';
 import { useTranslation } from '@/lib/i18n';
 import { PageProps } from '@/types';
 import {
@@ -29,6 +30,7 @@ export default function ErpLayout({ children }: PropsWithChildren) {
     const displayMode = pendingDisplayMode ?? page.props.homeView ?? 'dashboard';
     const isGridWorkspace = isAppLauncher || displayMode === 'launcher';
     const [showingNavigationDropdown, setShowingNavigationDropdown] = useState(false);
+    const [searchOpen, setSearchOpen] = useState(false);
     const [isDarkMode, setIsDarkMode] = useState(false);
     const [themeStorageError, setThemeStorageError] = useState(false);
     const [companies, setCompanies] = useState<Company[]>([]);
@@ -100,6 +102,17 @@ export default function ErpLayout({ children }: PropsWithChildren) {
         window.addEventListener('keydown', handleEscape);
         return () => window.removeEventListener('keydown', handleEscape);
     }, [showingNavigationDropdown]);
+
+    useEffect(() => {
+        const handleShortcut = (event: KeyboardEvent) => {
+            if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === 'k') {
+                event.preventDefault();
+                setSearchOpen((prev) => !prev);
+            }
+        };
+        window.addEventListener('keydown', handleShortcut);
+        return () => window.removeEventListener('keydown', handleShortcut);
+    }, []);
 
     useEffect(() => {
         try {
@@ -184,9 +197,31 @@ export default function ErpLayout({ children }: PropsWithChildren) {
                 : 'text-gray-400 group-hover:bg-white group-hover:text-gray-700 dark:text-gray-400 dark:group-hover:bg-gray-600 dark:group-hover:text-gray-100'
         }`;
 
+    const commandActions: CommandAction[] = [
+        ...menuItems.map((item) => ({
+            label: item.name,
+            href: item.href,
+            icon: item.icon,
+            group: 'Modules & Navigation',
+        })),
+        {
+            label: t('Grand Livre'),
+            href: route('accounting.grand-livre'),
+            icon: BookOpen,
+            group: 'Raccourcis comptables',
+        },
+        {
+            label: t('Balance générale'),
+            href: route('accounting.balance'),
+            icon: BarChart3,
+            group: 'Raccourcis comptables',
+        },
+    ];
+
     return (
         <div className="erp-shell flex h-[100dvh] min-h-0 overflow-hidden bg-slate-50 dark:bg-gray-900">
             <SystemFeedback />
+            <CommandPalette open={searchOpen} onClose={() => setSearchOpen(false)} actions={commandActions} />
             {themeStorageError && (
                 <div role="status" className="fixed right-5 top-20 z-[999] rounded-lg border border-amber-300 bg-amber-50 px-4 py-3 text-sm text-amber-900 shadow-lg">
                     {t('Le thème est appliqué, mais ce navigateur ne peut pas mémoriser votre choix.')}
@@ -407,15 +442,20 @@ export default function ErpLayout({ children }: PropsWithChildren) {
                                     <Grid3X3 aria-hidden="true" className="h-5 w-5 stroke-[1.8]" />
                                     <span className="hidden text-sm font-medium sm:inline">Applications</span>
                                 </Link>
-                                {/* Recherche */}
-                                <Link
-                                    href={route('search')}
-                                    title={t('Recherche globale (Ctrl+K)')}
-                                    aria-label={t('Recherche globale')}
-                                    className="hidden h-10 w-10 items-center justify-center rounded-full text-slate-600 transition-colors hover:bg-slate-100 hover:text-slate-900 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-navy/30 dark:text-gray-300 dark:hover:bg-gray-700 dark:hover:text-white sm:inline-flex"
+                                {/* Recherche rapide (Ctrl+K) */}
+                                <button
+                                    type="button"
+                                    onClick={() => setSearchOpen(true)}
+                                    title={t('Recherche rapide (Ctrl+K)')}
+                                    aria-label={t('Ouvrir la recherche rapide')}
+                                    className="hidden h-10 items-center justify-center gap-2 rounded-lg border border-slate-200 bg-slate-50 px-3 text-slate-600 transition-colors hover:bg-slate-100 hover:text-slate-900 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-navy/30 dark:border-gray-600 dark:bg-gray-700/60 dark:text-gray-300 dark:hover:bg-gray-700 dark:hover:text-white sm:inline-flex"
                                 >
-                                    <Search aria-hidden="true" className="h-5 w-5 stroke-[1.8]" />
-                                </Link>
+                                    <Search aria-hidden="true" className="h-4 w-4 stroke-[1.9]" />
+                                    <span className="hidden text-xs font-medium xl:inline">{t('Rechercher...')}</span>
+                                    <kbd className="hidden rounded border border-slate-300 bg-white px-1.5 py-0.5 font-mono text-[10px] text-slate-500 dark:border-gray-500 dark:bg-gray-800 dark:text-gray-300 md:inline">
+                                        Ctrl+K
+                                    </kbd>
+                                </button>
                                 {/* Notifications + badge */}
                                 <Link
                                     href={route('notifications.index')}

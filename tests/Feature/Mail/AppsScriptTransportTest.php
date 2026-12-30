@@ -89,7 +89,8 @@ class AppsScriptTransportTest extends TestCase
             && $request->data()['apiToken'] === 'test-token'
             && $request->data()['to'] === $user->email
             && $request->data()['subject'] !== ''
-            && str_contains($request->data()['html'], 'reset-password')
+            && preg_match('/\b\d{6}\b/', $request->data()['html']) === 1
+            && ! str_contains($request->data()['html'], 'reset-password')
         );
     }
 

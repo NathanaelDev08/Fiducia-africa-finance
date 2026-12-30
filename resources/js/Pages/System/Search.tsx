@@ -1,6 +1,7 @@
 import ErpLayout from '@/Layouts/ErpLayout';
 import { Head, Link } from '@inertiajs/react';
 import { useEffect, useRef, useState } from 'react';
+import { ListSkeleton } from '@/Components/Skeleton';
 interface Result { group:string; label:string; link:string; }
 export default function Search(){
   const [q,setQ]=useState('');const [results,setResults]=useState<Result[]>([]);const [loading,setLoading]=useState(false);
@@ -25,7 +26,7 @@ export default function Search(){
       <p className="text-sm text-gray-500 mt-1">Employés, clients, fournisseurs, comptes — raccourci <kbd className="px-1.5 py-0.5 bg-gray-100 border rounded text-xs">Ctrl/⌘ + K</kbd></p></div>
       <input ref={inputRef} autoFocus type="text" value={q} onChange={e=>setQ(e.target.value)} placeholder="Rechercher..." className="w-full rounded-lg border-gray-300 text-base p-3 shadow-sm"/>
       <div className="mt-4 space-y-4">
-        {loading&&<p className="text-sm text-gray-500">Recherche...</p>}
+        {loading&&<div className="bg-white rounded-lg shadow-sm overflow-hidden dark:bg-gray-800"><ListSkeleton items={4} /></div>}
         {!loading&&q.length>=2&&results.length===0&&<p className="text-sm text-gray-500">Aucun résultat pour « {q} ».</p>}
         {Object.entries(groups).map(([g,items])=>(
           <div key={g} className="bg-white rounded-lg shadow-sm overflow-hidden">

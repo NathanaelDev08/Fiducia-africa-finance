@@ -262,6 +262,238 @@ class ComptabiliteController extends Controller
 
     public function grandLivre(Request $request)
     {
-        return Inertia::render('Accounting/GrandLivre', ['activeTab' => 'grand-livre']);
+        $this->authorize('viewAny', AccountingEntry::class);
+        $company = app()->bound('current_company') ? app('current_company') : null;
+
+        $filters = $request->validate([
+            'account_id' => ['nullable', 'integer', 'min:1'],
+            'journal_id' => ['nullable', 'integer', 'min:1'],
+            'date_from' => ['nullable', 'date'],
+            'date_to' => ['nullable', 'date', 'after_or_equal:date_from'],
+            'status' => ['nullable', 'in:posted,all,draft'],
+            'export' => ['nullable', 'in:csv'],
+        ]);
+
+        $statusFilter = $filters['status'] ?? 'posted';
+        $accountId = isset($filters['account_id']) ? (int) $filters['account_id'] : null;
+        $journalId = isset($filters['journal_id']) ? (int) $filters['journal_id'] : null;
+        $dateFrom = $filters['date_from'] ?? null;
+        $dateTo = $filters['date_to'] ?? null;
+
+        $accounts = $company
+            ? Account::where('company_id', $company->id)
+                ->orderBy('number')
+                ->get(['id', 'number', 'name', 'class_number'])
+            : collect();
+        $journals = $company
+            ? Journal::where('company_id', $company->id)
+                ->orderBy('code')
+                ->get(['id', 'code', 'name'])
+            : collect();
+
+        $ledgerAccounts = [];
+        $summary = [
+            'opening_balance' => 0.0,
+            'total_debit' => 0.0,
+            'total_credit' => 0.0,
+            'closing_balance' => 0.0,
+            'movements_count' => 0,
+            'accounts_count' => 0,
+        ];
+
+        if ($company) {
+            if ($accountId !== null && ! $accounts->contains('id', $accountId)) {
+                abort(404, 'Compte introuvable dans cette entreprise.');
+            }
+            if ($journalId !== null && ! $journals->contains('id', $journalId)) {
+                abort(404, 'Journal introuvable dans cette entreprise.');
+            }
+
+            $baseQuery = fn () => DB::table('journal_items')
+                ->join('journal_entries', 'journal_items.journal_entry_id', '=', 'journal_entries.id')
+                ->join('accounts', 'journal_items.account_id', '=', 'accounts.id')
+                ->join('journals', 'journal_entries.journal_id', '=', 'journals.id')
+                ->where('journal_entries.company_id', $company->id)
+                ->where('accounts.company_id', $company->id)
+                ->when($statusFilter === 'posted', fn ($q) => $q->where('journal_entries.status', 'posted'))
+                ->when($statusFilter === 'draft', fn ($q) => $q->where('journal_entries.status', 'draft'))
+                ->when($statusFilter === 'all', fn ($q) => $q->where('journal_entries.status', '!=', 'cancelled'))
+                ->when($accountId !== null, fn ($q) => $q->where('journal_items.account_id', $accountId))
+                ->when($journalId !== null, fn ($q) => $q->where('journal_entries.journal_id', $journalId));
+
+            $openingBalances = [];
+            if ($dateFrom) {
+                $openingRows = $baseQuery()
+                    ->where('journal_entries.entry_date', '<', $dateFrom)
+                    ->groupBy('journal_items.account_id')
+                    ->select(
+                        'journal_items.account_id',
+                        DB::raw('COALESCE(SUM(journal_items.debit - journal_items.credit), 0) as opening_balance'),
+                    )
+                    ->get();
+
+                foreach ($openingRows as $row) {
+                    $openingBalances[(int) $row->account_id] = round((float) $row->opening_balance, 2);
+                }
+            }
+
+            $movements = $baseQuery()
+                ->when($dateFrom, fn ($q) => $q->where('journal_entries.entry_date', '>=', $dateFrom))
+                ->when($dateTo, fn ($q) => $q->where('journal_entries.entry_date', '<=', $dateTo))
+                ->orderBy('accounts.number')
+                ->orderBy('journal_entries.entry_date')
+                ->orderBy('journal_entries.id')
+                ->orderBy('journal_items.id')
+                ->get([
+                    'journal_items.id as item_id',
+                    'journal_items.account_id',
+                    'accounts.number as account_number',
+                    'accounts.name as account_name',
+                    'journal_entries.id as entry_id',
+                    'journal_entries.entry_date',
+                    'journal_entries.reference',
+                    'journal_entries.description as entry_description',
+                    'journal_entries.status as entry_status',
+                    'journals.code as journal_code',
+                    'journal_items.description as item_description',
+                    'journal_items.debit',
+                    'journal_items.credit',
+                ]);
+
+            $grouped = $movements->groupBy('account_id');
+            $accountIds = collect(array_keys($openingBalances))
+                ->merge($grouped->keys()->map(fn ($id) => (int) $id))
+                ->unique()
+                ->values();
+
+            $targetAccounts = $accounts
+                ->whereIn('id', $accountIds)
+                ->sortBy('number')
+                ->values();
+
+            foreach ($targetAccounts as $acc) {
+                $opening = $openingBalances[$acc->id] ?? 0.0;
+                $running = $opening;
+                $accountDebit = 0.0;
+                $accountCredit = 0.0;
+                $rows = [];
+
+                foreach ($grouped->get($acc->id, collect()) as $m) {
+                    $debit = round((float) $m->debit, 2);
+                    $credit = round((float) $m->credit, 2);
+                    $running = round($running + $debit - $credit, 2);
+                    $accountDebit += $debit;
+                    $accountCredit += $credit;
+
+                    $rows[] = [
+                        'id' => (int) $m->item_id,
+                        'entry_id' => (int) $m->entry_id,
+                        'entry_date' => substr((string) $m->entry_date, 0, 10),
+                        'journal_code' => $m->journal_code,
+                        'reference' => $m->reference,
+                        'description' => $m->item_description ?: $m->entry_description,
+                        'status' => $m->entry_status,
+                        'debit' => $debit,
+                        'credit' => $credit,
+                        'running_balance' => $running,
+                    ];
+                }
+
+                $accountDebit = round($accountDebit, 2);
+                $accountCredit = round($accountCredit, 2);
+
+                if (empty($rows) && abs($opening) < 0.005) {
+                    continue;
+                }
+
+                $ledgerAccounts[] = [
+                    'account_id' => $acc->id,
+                    'account_number' => $acc->number,
+                    'account_name' => $acc->name,
+                    'opening_balance' => $opening,
+                    'total_debit' => $accountDebit,
+                    'total_credit' => $accountCredit,
+                    'closing_balance' => $running,
+                    'movements' => $rows,
+                ];
+
+                $summary['opening_balance'] = round($summary['opening_balance'] + $opening, 2);
+                $summary['total_debit'] = round($summary['total_debit'] + $accountDebit, 2);
+                $summary['total_credit'] = round($summary['total_credit'] + $accountCredit, 2);
+                $summary['closing_balance'] = round($summary['closing_balance'] + $running, 2);
+                $summary['movements_count'] += count($rows);
+            }
+
+            $summary['accounts_count'] = count($ledgerAccounts);
+        }
+
+        if (($filters['export'] ?? null) === 'csv') {
+            $csvCell = static function (mixed $value): string {
+                $text = (string) ($value ?? '');
+                if ($text !== '' && in_array($text[0], ['=', '+', '-', '@', "\t", "\r"], true)) {
+                    return "'" . $text;
+                }
+                return $text;
+            };
+
+            return response()->streamDownload(function () use ($ledgerAccounts, $csvCell): void {
+                $out = fopen('php://output', 'w');
+                fputcsv($out, ['compte', 'intitule', 'date', 'journal', 'reference', 'libelle', 'debit', 'credit', 'solde'], ',', '"', '', "\r\n");
+                foreach ($ledgerAccounts as $ledger) {
+                    if (abs($ledger['opening_balance']) >= 0.005) {
+                        fputcsv($out, [
+                            $csvCell($ledger['account_number']),
+                            $csvCell($ledger['account_name']),
+                            '',
+                            '',
+                            'SOLDE-OUV',
+                            'Solde à nouveau',
+                            '0.00',
+                            '0.00',
+                            number_format($ledger['opening_balance'], 2, '.', ''),
+                        ], ',', '"', '', "\r\n");
+                    }
+                    foreach ($ledger['movements'] as $row) {
+                        fputcsv($out, [
+                            $csvCell($ledger['account_number']),
+                            $csvCell($ledger['account_name']),
+                            $csvCell($row['entry_date']),
+                            $csvCell($row['journal_code']),
+                            $csvCell($row['reference']),
+                            $csvCell($row['description']),
+                            number_format($row['debit'], 2, '.', ''),
+                            number_format($row['credit'], 2, '.', ''),
+                            number_format($row['running_balance'], 2, '.', ''),
+                        ], ',', '"', '', "\r\n");
+                    }
+                }
+                fclose($out);
+            }, 'grand-livre-' . now()->format('Y-m-d') . '.csv', [
+                'Content-Type' => 'text/csv; charset=UTF-8',
+            ]);
+        }
+
+        return Inertia::render('Accounting/GrandLivre', [
+            'activeTab' => 'grand-livre',
+            'accounts' => $accounts->map(fn ($a) => [
+                'id' => $a->id,
+                'number' => $a->number,
+                'name' => $a->name,
+            ])->values(),
+            'journals' => $journals->map(fn ($j) => [
+                'id' => $j->id,
+                'code' => $j->code,
+                'name' => $j->name,
+            ])->values(),
+            'filters' => [
+                'account_id' => $accountId ? (string) $accountId : '',
+                'journal_id' => $journalId ? (string) $journalId : '',
+                'date_from' => $dateFrom ?? '',
+                'date_to' => $dateTo ?? '',
+                'status' => $statusFilter,
+            ],
+            'ledgerAccounts' => $ledgerAccounts,
+            'summary' => $summary,
+        ]);
     }
 }

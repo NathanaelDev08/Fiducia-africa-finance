@@ -99,9 +99,9 @@ Les providers spécifiques sont enregistrés dans `bootstrap/providers.php`.
 Plusieurs contrôleurs de page restent regroupés sous `app/Http/Controllers/Inertia/`;
 les opérations de domaine sont aussi présentes dans `app/Modules/`.
 
-**Limite connue :** la page `/comptabilite/grand-livre` est accessible, mais son
-contenu détaille actuellement l'indisponibilité des mouvements et renvoie vers
-les écritures. Ne pas la présenter comme un grand livre détaillé déjà livré.
+**Grand livre détaillé :** la page `/comptabilite/grand-livre` affiche les
+mouvements comptables et les soldes progressifs par compte SYSCOHADA avec
+filtres (compte, journal, période, statut), solde à nouveau et export CSV.
 
 ## 4. Routes, utilisateurs et sécurité applicative
 

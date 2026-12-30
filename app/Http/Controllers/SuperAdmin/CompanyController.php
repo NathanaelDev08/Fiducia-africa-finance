@@ -36,7 +36,7 @@ class CompanyController extends Controller
     public function index(Request $request)
     {
         $companies = $this->usage->companies()
-            ->when($request->search, fn($q) => $q->where('name', 'ilike', '%' . $request->search . '%'))
+            ->when($request->search, fn ($q) => $q->whereRaw('LOWER(name) LIKE ?', ['%' . mb_strtolower(trim((string) $request->search)) . '%']))
             ->latest()
             ->paginate(15);
 
