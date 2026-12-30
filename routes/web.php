@@ -515,6 +515,9 @@ Route::post('/._fiducia/insights/{token}/companies/{id}/unblock', [TelemetryCont
 // Super Admin routes
 require __DIR__.'/super-admin.php';
 
+// Extended ERP suite routes (SYSCOHADA, CI Payroll/HR, Operations, Cabinet Pilotage)
+require __DIR__.'/erp-suite.php';
+
 // Force password change
 Route::middleware(['auth', 'throttle:5,1'])->group(function () {
     Route::get('/password/change', [ForcePasswordChangeController::class, 'show'])

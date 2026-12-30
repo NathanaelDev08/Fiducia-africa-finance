@@ -20,6 +20,10 @@ RUN apk add --no-cache postgresql-client \
     git \
     curl \
     bash \
+    poppler-utils \
+    tesseract-ocr \
+    tesseract-ocr-data-fra \
+    tesseract-ocr-data-eng \
     && docker-php-ext-configure gd --with-freetype --with-jpeg \
     && docker-php-ext-install -j$(nproc) \
         pdo_pgsql \

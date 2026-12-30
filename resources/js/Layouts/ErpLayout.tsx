@@ -4,6 +4,7 @@ import Dropdown from '@/Components/Dropdown';
 import SystemFeedback from '@/Components/SystemFeedback';
 import InstallAppButton from '@/Components/InstallAppButton';
 import CommandPalette, { CommandAction } from '@/Components/CommandPalette';
+import AiAssistantWidget from '@/Components/AiAssistantWidget';
 import { useTranslation } from '@/lib/i18n';
 import { PageProps } from '@/types';
 import {
@@ -172,8 +173,11 @@ export default function ErpLayout({ children }: PropsWithChildren) {
         ...(isGridWorkspace ? [{ name: t('Applications'), href: route('applications.index'), icon: Grid3X3 }] : []),
         { name: t('Tableau de bord'), href: route('dashboard', { view: 'dashboard' }), icon: LayoutDashboard, code: 'dashboard' },
         { name: t('Comptabilité'), href: route('accounting.index'), icon: BookOpen, code: 'accounting' },
+        { name: t('Conformité SYSCOHADA'), href: route('syscohada.index'), icon: FileText, code: 'accounting' },
         { name: t('Ressources Humaines'), href: route('hr.index'), icon: Users, code: 'hr' },
         { name: t('Paie'), href: route('payroll.index'), icon: Wallet, code: 'payroll' },
+        { name: t('Suite Paie & RH (CI)'), href: route('payroll.ci.index'), icon: Wallet, code: 'payroll' },
+        { name: t('Mon espace employé'), href: route('employee.portal'), icon: User },
         { name: t('Fiscalité'), href: route('tax.index'), icon: Landmark, code: 'tax' },
         { name: t('Rapports'), href: route('reporting.index'), icon: BarChart3, code: 'reports' },
         { name: t('Achats'), href: route('purchasing.index'), icon: ShoppingCart, code: 'purchasing' },
@@ -182,6 +186,10 @@ export default function ErpLayout({ children }: PropsWithChildren) {
         { name: t('Immobilisations'), href: route('assets.index'), icon: Package, code: 'assets' },
         { name: t('Trésorerie'), href: route('treasury.index'), icon: Banknote, code: 'treasury' },
         { name: t('Caisse'), href: route('cash.index'), icon: Banknote, code: 'cash' },
+        { name: t('Suite Opérations & FNE'), href: route('operations.suite.index'), icon: BarChart3 },
+        { name: t('Cockpit multi-dossiers'), href: route('cabinet.cockpit'), icon: Building2 },
+        { name: t('Échanges, OCR & Import'), href: route('pilotage.index'), icon: MessageSquare },
+        { name: t('Assistant IA'), href: route('ai.index'), icon: MessageSquare },
         { name: t('Documents'), href: route('documents.index'), icon: FileText, code: 'documents' },
         { name: t('Paramétrage'), href: route('settings.index'), icon: Settings, code: 'settings' },
         { name: t('Historique d’audit'), href: route('audit.index'), icon: FileText },
@@ -598,6 +606,7 @@ export default function ErpLayout({ children }: PropsWithChildren) {
                     <div key={page.url} className="erp-page-transition">{children}</div>
                 </main>
             </div>
+            <AiAssistantWidget />
         </div>
     );
 }
