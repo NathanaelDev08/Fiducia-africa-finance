@@ -194,4 +194,80 @@ class AiAndOcrTest extends TestCase
             ->assertJsonPath('assistant_message.provider', 'groq')
             ->assertJsonPath('assistant_message.content', 'Réponse Groq SYSCOHADA validée.');
     }
+
+    public function test_ai_chat_filters_information_and_actions_by_user_permissions(): void
+    {
+        $limitedUser = User::factory()->create(['email_verified_at' => now()]);
+        $limitedUser->companies()->attach($this->company->id, [
+            'role' => 'reader',
+            'is_active' => true,
+        ]);
+
+        $salesModule = \App\Models\SystemModule::firstOrCreate(
+            ['code' => 'sales'],
+            ['name' => 'Ventes', 'is_active' => true],
+        );
+        $limitedUser->modules()->attach($salesModule->id, [
+            'can_view' => true,
+            'can_create' => false,
+            'can_edit' => false,
+            'can_delete' => false,
+        ]);
+
+        $treasuryResponse = $this->actingAs($limitedUser)
+            ->withSession(['active_company_id' => $this->company->id])
+            ->postJson(route('ai.send'), ['message' => 'Donne moi la trésorerie'])
+            ->assertOk();
+
+        $treasuryContent = (string) $treasuryResponse->json('assistant_message.content');
+        $this->assertStringContainsString('droits d’accès', $treasuryContent);
+        $this->assertStringNotContainsString('750', $treasuryContent);
+
+        $salesResponse = $this->actingAs($limitedUser)
+            ->withSession(['active_company_id' => $this->company->id])
+            ->postJson(route('ai.send'), ['message' => 'Donne moi les ventes et factures clients'])
+            ->assertOk();
+
+        $salesContent = (string) $salesResponse->json('assistant_message.content');
+        $this->assertStringContainsString('Créances clients', $salesContent);
+
+        $actions = collect($treasuryResponse->json('assistant_message.actions', []));
+        $this->assertTrue($actions->every(fn ($a) => ($a['type'] ?? '') !== 'execute'));
+
+        // L'utilisateur limité ne peut pas lancer sync_overtime ni refresh_forecast
+        $this->actingAs($limitedUser)
+            ->withSession(['active_company_id' => $this->company->id])
+            ->postJson(route('ai.action'), ['action' => 'sync_overtime'])
+            ->assertStatus(403);
+
+        $this->actingAs($limitedUser)
+            ->withSession(['active_company_id' => $this->company->id])
+            ->postJson(route('ai.action'), ['action' => 'refresh_forecast'])
+            ->assertStatus(403);
+
+        // L'admin entreprise autorisé peut exécuter refresh_forecast
+        $this->actingAs($this->user)
+            ->withSession(['active_company_id' => $this->company->id])
+            ->postJson(route('ai.action'), ['action' => 'refresh_forecast'])
+            ->assertOk()
+            ->assertJsonPath('ok', true);
+
+        // Un utilisateur avec payroll can_edit peut exécuter sync_overtime
+        $payrollModule = \App\Models\SystemModule::firstOrCreate(
+            ['code' => 'payroll'],
+            ['name' => 'Paie', 'is_active' => true],
+        );
+        $limitedUser->modules()->attach($payrollModule->id, [
+            'can_view' => true,
+            'can_create' => true,
+            'can_edit' => true,
+            'can_delete' => false,
+        ]);
+
+        $this->actingAs($limitedUser)
+            ->withSession(['active_company_id' => $this->company->id])
+            ->postJson(route('ai.action'), ['action' => 'sync_overtime'])
+            ->assertOk()
+            ->assertJsonPath('ok', true);
+    }
 }

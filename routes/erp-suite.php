@@ -75,5 +75,6 @@ Route::middleware(['auth', 'verified', 'company.required'])->prefix('assistant-i
     Route::get('/', [AiChatController::class, 'index'])->name('index');
     Route::get('/historique', [AiChatController::class, 'history'])->name('history');
     Route::post('/message', [AiChatController::class, 'send'])->middleware('throttle:20,1')->name('send');
+    Route::post('/action', [AiChatController::class, 'executeAction'])->middleware('throttle:20,1')->name('action');
     Route::delete('/vider', [AiChatController::class, 'clear'])->name('clear');
 });

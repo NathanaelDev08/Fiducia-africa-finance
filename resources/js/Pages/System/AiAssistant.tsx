@@ -1,10 +1,19 @@
 import ErpLayout from '@/Layouts/ErpLayout';
 import { Head, router, useForm } from '@inertiajs/react';
-import { Bot, Send, Sparkles, Trash2 } from 'lucide-react';
+import { ArrowUpRight, Bot, Play, Send, Sparkles, Trash2 } from 'lucide-react';
 import { useMoneyFormatter } from '@/lib/formatMoney';
+import ChatMarkdown from '@/Components/ChatMarkdown';
+import type { ChatAction } from '@/Components/AiAssistantWidget';
 
 interface Props {
-    messages: Array<{ id: number; role: 'user' | 'assistant'; content: string; provider: string | null; created_at: string }>;
+    messages: Array<{
+        id: number;
+        role: 'user' | 'assistant';
+        content: string;
+        provider: string | null;
+        actions?: ChatAction[];
+        created_at: string;
+    }>;
     aiStatus: { provider: string; model: string; remote_configured: boolean };
     ocrEngines: string[];
     companySnapshot: {
@@ -23,8 +32,8 @@ interface Props {
 
 const SUGGESTIONS = [
     'Fais-moi un diagnostic financier complet de mon entreprise',
-    'Quelle est ma position de trésorerie nette projetée ?',
-    'Quelles actions comptables SYSCOHADA dois-je prioriser ce mois-ci ?',
+    'Quelles sont mes factures clients impayées ?',
+    'Guide-moi sur le fonctionnement du système selon mes droits',
     'Quelles déclarations sociales et fiscales CI dois-je préparer ?',
 ];
 
@@ -40,6 +49,16 @@ export default function AiAssistant({ messages, aiStatus, ocrEngines, companySna
             return;
         }
         form.post(route('ai.send'), { preserveScroll: true, onSuccess: () => form.reset() });
+    };
+
+    const runAction = (act: ChatAction) => {
+        if (act.type === 'navigate' && act.href) {
+            router.visit(act.href);
+            return;
+        }
+        if (act.type === 'execute' && act.action) {
+            router.post(route('ai.action'), { action: act.action, payload: (act.payload ?? {}) as Record<string, string | number | boolean> }, { preserveScroll: true });
+        }
     };
 
     return (
@@ -73,7 +92,7 @@ export default function AiAssistant({ messages, aiStatus, ocrEngines, companySna
                             <div className="space-y-4 py-8 text-center">
                                 <Bot className="mx-auto h-10 w-10 text-brand-navy/60" />
                                 <p className="text-sm text-gray-600 dark:text-gray-300">
-                                    Posez n’importe quelle question sur votre comptabilité, trésorerie, paie, fiscalité ou anomalies détectées.
+                                    Posez n’importe quelle question sur votre comptabilité, trésorerie, paie, fiscalité ou vos droits d’accès.
                                 </p>
                                 <div className="flex flex-wrap justify-center gap-2">
                                     {SUGGESTIONS.map((s) => (
@@ -89,17 +108,36 @@ export default function AiAssistant({ messages, aiStatus, ocrEngines, companySna
                                 </div>
                             </div>
                         ) : messages.map((m) => (
-                            <div key={m.id} className={`flex ${m.role === 'user' ? 'justify-end' : 'justify-start'}`}>
-                                <div className={`max-w-[82%] whitespace-pre-wrap rounded-2xl px-4 py-3 text-sm leading-6 ${
+                            <div key={m.id} className={`flex flex-col ${m.role === 'user' ? 'items-end' : 'items-start'}`}>
+                                <div className={`max-w-[85%] rounded-2xl px-4 py-3 text-sm ${
                                     m.role === 'user'
-                                        ? 'bg-brand-navy text-white'
+                                        ? 'whitespace-pre-wrap bg-brand-navy text-white'
                                         : 'bg-slate-100 text-slate-800 dark:bg-gray-700 dark:text-gray-100'
                                 }`}>
-                                    {m.content}
+                                    {m.role === 'user' ? m.content : <ChatMarkdown content={m.content} />}
                                     {m.provider && m.role === 'assistant' && (
-                                        <div className="mt-1.5 text-[10px] opacity-60">Source : {m.provider}</div>
+                                        <div className="mt-2 text-[10px] opacity-60">Source : {m.provider}</div>
                                     )}
                                 </div>
+                                {m.role === 'assistant' && m.actions && m.actions.length > 0 && (
+                                    <div className="mt-2 flex flex-wrap gap-2">
+                                        {m.actions.map((act, idx) => (
+                                            <button
+                                                key={idx}
+                                                type="button"
+                                                onClick={() => runAction(act)}
+                                                className={`inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-semibold transition ${
+                                                    act.type === 'execute'
+                                                        ? 'bg-brand-navy text-white hover:bg-brand-navy/90'
+                                                        : 'border border-slate-300 bg-white text-slate-700 hover:border-brand-navy hover:text-brand-navy dark:border-gray-600 dark:bg-gray-900 dark:text-gray-200'
+                                                }`}
+                                            >
+                                                {act.type === 'execute' ? <Play className="h-3.5 w-3.5" /> : <ArrowUpRight className="h-3.5 w-3.5" />}
+                                                {act.label}
+                                            </button>
+                                        ))}
+                                    </div>
+                                )}
                             </div>
                         ))}
                     </div>
@@ -109,7 +147,7 @@ export default function AiAssistant({ messages, aiStatus, ocrEngines, companySna
                             type="text"
                             value={form.data.message}
                             onChange={(e) => form.setData('message', e.target.value)}
-                            placeholder="Écrivez votre question..."
+                            placeholder="Écrivez votre question ou demandez une action..."
                             className="flex-1 rounded-xl border-slate-300 text-sm dark:border-gray-600 dark:bg-gray-900 dark:text-gray-100"
                             disabled={form.processing}
                         />
@@ -143,7 +181,7 @@ export default function AiAssistant({ messages, aiStatus, ocrEngines, companySna
                         <h2 className="mb-2 font-bold uppercase text-gray-500">Moteurs gratuits configurés</h2>
                         <p className="mb-2"><strong>OCR détectés :</strong> {ocrEngines.length ? ocrEngines.join(', ') : 'analyse texte/heuristique'}</p>
                         <p className="leading-5 text-gray-600 dark:text-gray-300">
-                            Pour activer un LLM gratuit en direct sur Render, définissez <code>GEMINI_API_KEY</code> (Google AI Studio) ou <code>GROQ_API_KEY</code> (Groq free tier), ou <code>AI_API_URL</code> (OpenRouter / Ollama).
+                            Pour activer un LLM gratuit en direct sur Render, définissez <code>GEMINI_API_KEY</code> (Google AI Studio) ou <code>GROQ_API_KEY</code> (Groq free tier).
                         </p>
                     </section>
                 </aside>
