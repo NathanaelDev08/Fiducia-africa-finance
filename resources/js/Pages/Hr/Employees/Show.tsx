@@ -6,6 +6,7 @@ import { useRef, useState } from 'react';
 import useModulePermissions from '@/Components/useModulePermissions';
 import FormSections from '@/Components/FormSections';
 import { notifyPayrollDataUpdated } from '@/lib/payroll-data-sync';
+import { useMoneyFormatter } from '@/lib/formatMoney';
 
 interface Contract { id: number; contract_number: string; contract_type: string; start_date: string; end_date: string | null; base_salary: number; status: string; }
 interface Document { id: number; document_type: string; name: string; file_url: string | null; status: string; expires_at: string | null; }
@@ -37,9 +38,8 @@ const STATUS_CONFIG: Record<string, { label: string; color: string }> = {
     terminated: { label: 'Terminé', color: 'bg-red-100 text-red-800' },
 };
 
-const formatMoney = (v: number) => (v || 0).toLocaleString('fr-FR') + ' FCFA';
-
 export default function Show({ employee, departments, positions, contractTypes, customFieldDefinitions }: Props) {
+    const { formatMoney } = useMoneyFormatter();
     const { canEdit, canDelete } = useModulePermissions('hr');
     const [showEditModal, setShowEditModal] = useState(false);
     const [confirmDelete, setConfirmDelete] = useState(false);

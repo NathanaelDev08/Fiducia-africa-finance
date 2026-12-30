@@ -1,5 +1,6 @@
 import ErpLayout from '@/Layouts/ErpLayout';
 import { Head } from '@inertiajs/react';
+import { useMoneyFormatter } from '@/lib/formatMoney';
 
 interface Row {
     number: string;
@@ -9,6 +10,7 @@ interface Row {
 }
 
 export default function TrialBalance({ data = [] }: { data?: Row[] }) {
+    const { formatMoney } = useMoneyFormatter();
     const totalDebit = data.reduce((s, r) => s + parseFloat(String(r.total_debit)), 0);
     const totalCredit = data.reduce((s, r) => s + parseFloat(String(r.total_credit)), 0);
 
@@ -17,8 +19,8 @@ export default function TrialBalance({ data = [] }: { data?: Row[] }) {
             <Head title="Balance Générale" />
             <div className="bg-white rounded-lg shadow p-6">
                 <div className="flex justify-between items-center mb-4 p-3 bg-gray-50 rounded">
-                    <span className="font-medium">Total Débit : <strong>{totalDebit.toLocaleString()} FCFA</strong></span>
-                    <span className="font-medium">Total Crédit : <strong>{totalCredit.toLocaleString()} FCFA</strong></span>
+                    <span className="font-medium">Total Débit : <strong>{formatMoney(totalDebit)}</strong></span>
+                    <span className="font-medium">Total Crédit : <strong>{formatMoney(totalCredit)}</strong></span>
                     <span className={'font-bold ' + (Math.abs(totalDebit - totalCredit) < 0.01 ? 'text-green-600' : 'text-red-600')}>
                         {Math.abs(totalDebit - totalCredit) < 0.01 ? 'Équilibrée' : 'Déséquilibrée'}
                     </span>

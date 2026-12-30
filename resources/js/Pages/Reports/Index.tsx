@@ -4,6 +4,7 @@ import { useState, useEffect } from 'react';
 import { Landmark, TrendingDown, TrendingUp, Wallet } from 'lucide-react';
 import SummaryCard from '@/Components/SummaryCard';
 import TabBar from '@/Components/TabBar';
+import { useMoneyFormatter } from '@/lib/formatMoney';
 import {
     ResponsiveContainer, BarChart, Bar, XAxis, YAxis, Tooltip, Legend,
     CartesianGrid, PieChart, Pie, Cell, LineChart, Line,
@@ -52,8 +53,7 @@ export default function Index({ trialBalance, profitAndLoss, balanceSheet, chart
         analyse: null,
     };
 
-    const formatMoney = (value: number | string) =>
-        parseFloat(String(value || 0)).toLocaleString('fr-FR') + ' FCFA';
+    const { formatMoney } = useMoneyFormatter();
 
     return (
         <ErpLayout>

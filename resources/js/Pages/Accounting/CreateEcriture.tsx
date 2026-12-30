@@ -10,6 +10,7 @@ import InputError from '@/Components/InputError';
 import PrimaryButton from '@/Components/PrimaryButton';
 import SecondaryButton from '@/Components/SecondaryButton';
 import useModulePermissions from '@/Components/useModulePermissions';
+import { useMoneyFormatter } from '@/lib/formatMoney';
 import { FileText, BookOpen, Notebook, Scale, List, Plus, Trash2 } from 'lucide-react';
 import FormSections from '@/Components/FormSections';
 
@@ -69,6 +70,7 @@ function InlineAccountCreate({ index, number, onCreate }: { index: number; numbe
 }
 
 export default function CreateEcriture({ journals, accounts, activeTab, errors }: Props) {
+    const { formatMoney } = useMoneyFormatter();
     const { canCreate: canCreateAccounts } = useModulePermissions('accounting');
     const tabs = [
         { label: 'Écritures', href: route('accounting.index'), active: activeTab === 'ecritures', icon: FileText },
@@ -313,7 +315,7 @@ export default function CreateEcriture({ journals, accounts, activeTab, errors }
                         <div className={`mt-3 p-3 rounded-md ${isBalanced ? 'bg-green-50 dark:bg-green-900/20 text-green-800 dark:text-green-200' : 'bg-red-50 dark:bg-red-900/20 text-red-800 dark:text-red-200'}`}>
                             {isBalanced
                                 ? 'L\'écriture est équilibrée'
-                                : `L'écriture n'est pas équilibrée (écart : ${Math.abs(totalDebit - totalCredit).toLocaleString('fr-FR', { minimumFractionDigits: 2 })} FCFA)`
+                                : `L'écriture n'est pas équilibrée (écart : ${formatMoney(Math.abs(totalDebit - totalCredit), { minimumFractionDigits: 2 })})`
                             }
                         </div>
 

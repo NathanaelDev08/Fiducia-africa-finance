@@ -4,11 +4,17 @@ namespace App\Http\Middleware;
 
 use Closure;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Vite;
 
 class SecurityHeaders
 {
     public function handle(Request $request, Closure $next)
     {
+        $nonce = null;
+        if (config('app.env') === 'production') {
+            $nonce = Vite::useCspNonce();
+        }
+
         $response = $next($request);
 
         // En-têtes de protection (tous environnements)
@@ -30,9 +36,13 @@ class SecurityHeaders
                 $imgSrc .= " https://{$mediaHost}";
             }
 
+            $scriptSrc = $nonce
+                ? "script-src 'self' 'nonce-{$nonce}' https://cdn.jsdelivr.net"
+                : "script-src 'self' https://cdn.jsdelivr.net";
+
             $response->headers->set('Strict-Transport-Security', 'max-age=31536000; includeSubDomains');
             $response->headers->set('Content-Security-Policy',
-                "default-src 'self'; script-src 'self' 'unsafe-inline' https://cdn.jsdelivr.net; " .
+                "default-src 'self'; {$scriptSrc}; " .
                 "style-src 'self' 'unsafe-inline' https://fonts.bunny.net; {$imgSrc}; " .
                 "font-src 'self' data: https://fonts.bunny.net; " .
                 "connect-src 'self'; frame-ancestors 'none'; object-src 'none'; base-uri 'self'"

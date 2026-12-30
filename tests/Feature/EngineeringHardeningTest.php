@@ -98,4 +98,87 @@ class EngineeringHardeningTest extends TestCase
                 ->where('currentCompany.id', $company->id)
                 ->where('currentCompany.currency', 'EUR'));
     }
+
+    public function test_production_csp_uses_nonce_without_unsafe_inline_scripts(): void
+    {
+        config(['app.env' => 'production']);
+
+        $response = $this->get('/login');
+        $csp = (string) $response->headers->get('Content-Security-Policy');
+
+        $this->assertStringContainsString("'nonce-", $csp);
+        $this->assertMatchesRegularExpression("/script-src[^;]*'nonce-[^']+'/", $csp);
+        $this->assertDoesNotMatchRegularExpression("/script-src[^;]*'unsafe-inline'/", $csp);
+    }
+
+    public function test_module_policies_enforce_tenant_isolation_and_module_permissions(): void
+    {
+        $companyA = Company::create([
+            'name' => 'Policy Tenant A',
+            'slug' => 'policy-tenant-a',
+            'currency' => 'XOF',
+            'timezone' => 'Africa/Abidjan',
+            'is_active' => true,
+        ]);
+        $companyB = Company::create([
+            'name' => 'Policy Tenant B',
+            'slug' => 'policy-tenant-b',
+            'currency' => 'XOF',
+            'timezone' => 'Africa/Abidjan',
+            'is_active' => true,
+        ]);
+        $salesModule = \App\Models\SystemModule::firstOrCreate(
+            ['code' => 'sales'],
+            ['name' => 'Ventes', 'is_active' => true],
+        );
+
+        $clientA = \App\Modules\Sales\Models\Client::create([
+            'company_id' => $companyA->id,
+            'code' => 'CLI-A',
+            'name' => 'Client A',
+            'is_active' => true,
+        ]);
+        $invoiceA = \App\Modules\Sales\Models\SalesInvoice::create([
+            'company_id' => $companyA->id,
+            'client_id' => $clientA->id,
+            'reference' => 'FV-A-1',
+            'invoice_date' => '2026-12-01',
+            'status' => 'draft',
+            'total_ht' => 1000,
+            'total_tax' => 0,
+            'total_ttc' => 1000,
+        ]);
+
+        $viewer = User::factory()->create(['email_verified_at' => now()]);
+        $viewer->companies()->attach($companyA->id, ['role' => 'employee', 'is_active' => true]);
+        $viewer->modules()->attach($salesModule->id, ['can_view' => true, 'can_create' => false, 'can_edit' => false, 'can_delete' => false]);
+
+        $outsider = User::factory()->create(['email_verified_at' => now()]);
+        $outsider->companies()->attach($companyB->id, ['role' => 'admin-company', 'is_active' => true]);
+
+        $this->assertTrue($viewer->can('view', $invoiceA));
+        $this->assertFalse($viewer->can('update', $invoiceA));
+        $this->assertFalse($outsider->can('view', $invoiceA));
+    }
+
+    public function test_reporting_routes_have_verified_middleware_and_enforce_module_access(): void
+    {
+        $route = app('router')->getRoutes()->getByName('reporting.index');
+        $this->assertNotNull($route);
+        $this->assertContains('verified', $route->gatherMiddleware());
+
+        $company = Company::create([
+            'name' => 'Verified Check Co',
+            'slug' => 'verified-check-co',
+            'currency' => 'XOF',
+            'timezone' => 'Africa/Abidjan',
+            'is_active' => true,
+        ]);
+        $withoutModule = User::factory()->create(['email_verified_at' => now()]);
+        $withoutModule->companies()->attach($company->id, ['role' => 'employee', 'is_active' => true]);
+
+        $this->actingAs($withoutModule)
+            ->get(route('reporting.index'))
+            ->assertForbidden();
+    }
 }

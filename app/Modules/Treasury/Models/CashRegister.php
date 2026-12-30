@@ -3,12 +3,14 @@
 namespace App\Modules\Treasury\Models;
 
 use App\Models\Company;
+use App\Models\Traits\BelongsToCompany;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 
 class CashRegister extends Model
 {
+    use BelongsToCompany;
     protected $fillable = [
         'company_id',
         'period_start',

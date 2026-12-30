@@ -2,12 +2,14 @@
 namespace App\Modules\Inventory\Models;
 
 use App\Models\Company;
+use App\Models\Traits\BelongsToCompany;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 
 class StockItem extends Model
 {
+    use BelongsToCompany;
     protected $fillable = [
         'company_id', 'code', 'name', 'category', 'unit',
         'quantity_on_hand', 'unit_cost', 'reorder_threshold', 'is_active',

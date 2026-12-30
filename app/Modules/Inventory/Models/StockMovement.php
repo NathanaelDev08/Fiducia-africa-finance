@@ -2,11 +2,13 @@
 namespace App\Modules\Inventory\Models;
 
 use App\Models\Company;
+use App\Models\Traits\BelongsToCompany;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 
 class StockMovement extends Model
 {
+    use BelongsToCompany;
     protected $fillable = [
         'company_id', 'stock_item_id', 'type', 'quantity',
         'unit_cost', 'reference', 'note', 'movement_date',

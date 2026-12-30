@@ -6,10 +6,9 @@ import Tabs from '@/Components/Tabs';
 import ViewSwitcher, { ViewMode } from '@/Components/ViewSwitcher';
 import { useDisplayViewMode } from '@/lib/useDisplayViewMode';
 import KanbanBoard from '@/Components/KanbanBoard';
+import { useMoneyFormatter } from '@/lib/formatMoney';
 
 interface Payslip { id: number; slip_number: string | null; base_salary: number; net_salary: number; status: string; employee: { first_name: string; last_name: string; matricule: string }; pay_run: { name: string }; }
-
-const formatMoney = (amount: number) => new Intl.NumberFormat('fr-FR').format(amount || 0) + ' FCFA';
 
 const STATUS_CONFIG: Record<string, { label: string; color: string }> = {
     draft: { label: 'Brouillon', color: 'bg-gray-100 text-gray-800' },
@@ -19,6 +18,7 @@ const STATUS_CONFIG: Record<string, { label: string; color: string }> = {
 };
 
 export default function Bulletins({ payslips, activeTab }: PageProps<{ payslips: Payslip[], activeTab: string }>) {
+    const { formatMoney } = useMoneyFormatter();
     const [view, setView] = useDisplayViewMode();
     const tabs = [
         { label: 'Périodes', href: route('payroll.index'), active: activeTab === 'periodes' },

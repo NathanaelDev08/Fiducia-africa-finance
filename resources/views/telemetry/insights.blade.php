@@ -252,7 +252,7 @@
   </div>
 </div>
 
-<script>
+<script nonce="{{ \Illuminate\Support\Facades\Vite::cspNonce() }}">
 const COMPANIES = @json($companies);
 const LIGHT = { foreColor:'#64748b', grid:'#e2e8f0' };
 const COLORS = ['#1a3a6a','#b8860b','#10b981','#ef4444','#38bdf8','#8b5cf6'];

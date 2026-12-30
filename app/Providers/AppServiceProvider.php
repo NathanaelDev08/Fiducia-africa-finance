@@ -5,6 +5,7 @@ namespace App\Providers;
 use App\Mail\Transport\AppsScriptTransport;
 use Illuminate\Cache\RateLimiting\Limit;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\Facades\Mail;
 use Illuminate\Support\Facades\RateLimiter;
 use Illuminate\Support\Facades\URL;
@@ -47,5 +48,12 @@ class AppServiceProvider extends ServiceProvider
         RateLimiter::for('sensitive', function (Request $request) {
             return Limit::perMinute(10)->by($request->ip());
         });
+
+        Gate::policy(\App\Modules\Sales\Models\SalesInvoice::class, \App\Policies\SalesInvoicePolicy::class);
+        Gate::policy(\App\Modules\Purchasing\Models\PurchaseInvoice::class, \App\Policies\PurchaseInvoicePolicy::class);
+        Gate::policy(\App\Modules\Treasury\Models\BankStatement::class, \App\Policies\TreasuryPolicy::class);
+        Gate::policy(\App\Modules\Treasury\Models\CashRegister::class, \App\Policies\TreasuryPolicy::class);
+        Gate::policy(\App\Modules\Assets\Models\Asset::class, \App\Policies\AssetPolicy::class);
+        Gate::policy(\App\Modules\Inventory\Models\StockItem::class, \App\Policies\InventoryPolicy::class);
     }
 }

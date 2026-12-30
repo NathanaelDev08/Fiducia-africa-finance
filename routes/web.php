@@ -117,7 +117,6 @@ Route::middleware(['auth', 'verified', 'company.required'])->group(function () {
     Route::get('/fiscalite/parametres', [FiscaliteController::class, 'parametres'])->name('tax.parametres');
 
     // Rapports
-    Route::get('/rapports', [RapportsController::class, 'comptables'])->name('reports.index');
     Route::get('/rapports/rh', [RapportsController::class, 'rh'])->name('reports.rh');
     Route::get('/rapports/paie', [RapportsController::class, 'paie'])->name('reports.paie');
     Route::get('/rapports/fiscaux', [RapportsController::class, 'fiscaux'])->name('reports.fiscaux');
@@ -133,7 +132,7 @@ Route::middleware(['auth', 'verified'])->group(function () {
 require __DIR__.'/auth.php';
 
 // ===== États financiers (Reporting) =====
-Route::middleware(['auth', 'company.required'])->prefix('rapports')->name('reporting.')->group(function () {
+Route::middleware(['auth', 'verified', 'company.required'])->prefix('rapports')->name('reporting.')->group(function () {
     Route::get('/', [ReportingController::class, 'index'])->name('index');
     Route::get('/balance', [ReportingController::class, 'trialBalance'])->name('trial-balance');
     Route::get('/resultat', [ReportingController::class, 'profitAndLoss'])->name('profit-and-loss');
@@ -141,7 +140,7 @@ Route::middleware(['auth', 'company.required'])->prefix('rapports')->name('repor
 });
 
 // ===== Exports CSV Reporting =====
-Route::middleware(['auth', 'company.required'])->prefix('rapports')->name('reporting.')->group(function () {
+Route::middleware(['auth', 'verified', 'company.required'])->prefix('rapports')->name('reporting.')->group(function () {
     Route::get('/export/balance', [ReportingController::class, 'exportTrialBalance'])->name('export-balance');
     Route::get('/export/resultat', [ReportingController::class, 'exportProfitAndLoss'])->name('export-resultat');
     Route::get('/export/bilan', [ReportingController::class, 'exportBalanceSheet'])->name('export-bilan');

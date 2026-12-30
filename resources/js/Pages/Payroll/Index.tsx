@@ -10,6 +10,7 @@ import SummaryCard from '@/Components/SummaryCard';
 import useModulePermissions from '@/Components/useModulePermissions';
 import FormSections from '@/Components/FormSections';
 import { subscribeToPayrollDataUpdates } from '@/lib/payroll-data-sync';
+import { useMoneyFormatter } from '@/lib/formatMoney';
 
 interface PayRun { id: number; name: string; reference: string; period_start: string; period_end: string; status: string; payslips_count: number; total_net: number; total_gross: number; total_employer: number; accounting_entry: { id: number; reference: string } | null; }
 interface Payslip { id: number; employee: { full_name: string; matricule: string }; pay_run: { name: string }; gross_salary: number; total_deductions: number; net_salary: number; }
@@ -32,8 +33,6 @@ const STATUS_CONFIG: Record<string, { label: string; color: string }> = {
     posted: { label: 'Comptabilisée', color: 'bg-purple-100 text-purple-800' },
     locked: { label: 'Verrouillée', color: 'bg-red-100 text-red-800' },
 };
-
-const formatMoney = (v: number) => (v || 0).toLocaleString('fr-FR') + ' FCFA';
 
 export default function Index({ activeTab, payRuns = [], payslips = [], payItems = [], contributions = [], stats }: Props) {
     const { canCreate } = useModulePermissions('payroll');
@@ -97,6 +96,7 @@ export default function Index({ activeTab, payRuns = [], payslips = [], payItems
 }
 
 function PeriodsTab({ payRuns }: { payRuns: PayRun[] }) {
+    const { formatMoney } = useMoneyFormatter();
     const [view, setView] = useDisplayViewMode();
 
     return (
@@ -184,6 +184,7 @@ function PeriodsTab({ payRuns }: { payRuns: PayRun[] }) {
 }
 
 function PayslipsTab({ payslips }: { payslips: Payslip[] }) {
+    const { formatMoney } = useMoneyFormatter();
     const { canDelete } = useModulePermissions('payroll');
     const [search, setSearch] = useState('');
     const filtered = payslips.filter((ps) => !search || ps.employee.full_name.toLowerCase().includes(search.toLowerCase()) || ps.employee.matricule.toLowerCase().includes(search.toLowerCase()));
@@ -224,6 +225,7 @@ function PayslipsTab({ payslips }: { payslips: Payslip[] }) {
 }
 
 function CalculsTab({ payItems, contributions }: { payItems: PayItemRow[]; contributions: ContributionRow[] }) {
+    const { formatMoney } = useMoneyFormatter();
     return (
         <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
             <div>
@@ -277,6 +279,7 @@ function CalculsTab({ payItems, contributions }: { payItems: PayItemRow[]; contr
 }
 
 function IntegrationTab({ payRuns }: { payRuns: PayRun[] }) {
+    const { formatMoney } = useMoneyFormatter();
     return (
         <div className="overflow-x-auto">
             <table className="w-full text-sm">

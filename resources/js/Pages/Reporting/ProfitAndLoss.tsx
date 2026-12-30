@@ -1,6 +1,7 @@
 import ErpLayout from '@/Layouts/ErpLayout';
 import { Head } from '@inertiajs/react';
 import { PageProps } from '@/types';
+import { useMoneyFormatter } from '@/lib/formatMoney';
 
 interface PnlRow { number: string; name: string; total_debit: number; total_credit: number; }
 interface PnlData {
@@ -12,6 +13,7 @@ interface PnlData {
 }
 
 export default function ProfitAndLoss({ auth, data }: PageProps<{ data: PnlData }>) {
+    const { formatMoney } = useMoneyFormatter();
     return (
         <ErpLayout>
             <Head title="Compte de Résultat" />
@@ -25,12 +27,12 @@ export default function ProfitAndLoss({ auth, data }: PageProps<{ data: PnlData 
                             {data.expenses.map((row) => (
                                 <div key={row.number} className="flex justify-between py-1 text-sm">
                                     <span>{row.number} - {row.name}</span>
-                                    <span>{(row.total_debit - row.total_credit).toLocaleString()} FCFA</span>
+                                    <span>{formatMoney(row.total_debit - row.total_credit)}</span>
                                 </div>
                             ))}
                             <div className="flex justify-between font-bold border-t mt-2 pt-2">
                                 <span>Total Charges</span>
-                                <span>{data.total_expenses.toLocaleString()} FCFA</span>
+                                <span>{formatMoney(data.total_expenses)}</span>
                             </div>
                         </div>
 
@@ -39,19 +41,19 @@ export default function ProfitAndLoss({ auth, data }: PageProps<{ data: PnlData 
                             {data.revenues.map((row) => (
                                 <div key={row.number} className="flex justify-between py-1 text-sm">
                                     <span>{row.number} - {row.name}</span>
-                                    <span>{(row.total_credit - row.total_debit).toLocaleString()} FCFA</span>
+                                    <span>{formatMoney(row.total_credit - row.total_debit)}</span>
                                 </div>
                             ))}
                             <div className="flex justify-between font-bold border-t mt-2 pt-2">
                                 <span>Total Produits</span>
-                                <span>{data.total_revenues.toLocaleString()} FCFA</span>
+                                <span>{formatMoney(data.total_revenues)}</span>
                             </div>
                         </div>
 
                         <div className={`p-4 rounded-lg ${data.net_income >= 0 ? 'bg-green-50 text-green-800' : 'bg-red-50 text-red-800'}`}>
                             <div className="flex justify-between font-bold text-lg">
                                 <span>RÉSULTAT NET</span>
-                                <span>{data.net_income.toLocaleString()} FCFA</span>
+                                <span>{formatMoney(data.net_income)}</span>
                             </div>
                         </div>
                     </div>
