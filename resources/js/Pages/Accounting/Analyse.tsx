@@ -219,14 +219,14 @@ export default function Analyse({
                 Imprimer cet état
               </button>
               <a
-                href={route('syscohada.liasse.pdf')}
+                href={route('syscohada.export.liasse-pdf')}
                 className="inline-flex items-center gap-1.5 rounded-lg border border-gray-300 bg-white px-3 py-2 text-xs font-semibold text-gray-700 hover:bg-gray-50"
               >
                 <Download className="h-4 w-4" />
                 Liasse PDF
               </a>
               <a
-                href={route('syscohada.liasse.excel')}
+                href={route('syscohada.export.liasse-excel')}
                 className="inline-flex items-center gap-1.5 rounded-lg border border-gray-300 bg-white px-3 py-2 text-xs font-semibold text-gray-700 hover:bg-gray-50"
               >
                 <FileSpreadsheet className="h-4 w-4" />
@@ -718,21 +718,21 @@ export default function Analyse({
                 <h2 className="mb-3 text-base font-bold text-gray-900">Exports comptables &amp; Audit</h2>
                 <div className="flex flex-wrap gap-3">
                   <a
-                    href={route('syscohada.fec.export', { date_from: dateFrom || undefined, date_to: dateTo || undefined })}
+                    href={route('syscohada.export.fec', { date_from: dateFrom || undefined, date_to: dateTo || undefined })}
                     className="inline-flex items-center gap-1.5 rounded-lg border border-gray-300 bg-white px-4 py-2 text-xs font-semibold text-gray-700 hover:bg-gray-50"
                   >
                     <Download className="h-4 w-4" />
                     Exporter FEC (Audit)
                   </a>
                   <a
-                    href={route('syscohada.liasse.pdf')}
+                    href={route('syscohada.export.liasse-pdf')}
                     className="inline-flex items-center gap-1.5 rounded-lg border border-gray-300 bg-white px-4 py-2 text-xs font-semibold text-gray-700 hover:bg-gray-50"
                   >
                     <Download className="h-4 w-4" />
                     Liasse SYSCOHADA PDF
                   </a>
                   <a
-                    href={route('syscohada.liasse.excel')}
+                    href={route('syscohada.export.liasse-excel')}
                     className="inline-flex items-center gap-1.5 rounded-lg border border-gray-300 bg-white px-4 py-2 text-xs font-semibold text-gray-700 hover:bg-gray-50"
                   >
                     <FileSpreadsheet className="h-4 w-4" />
