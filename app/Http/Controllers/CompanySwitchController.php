@@ -32,9 +32,42 @@ class CompanySwitchController extends Controller
 
     public function choose(Request $request)
     {
+        $user = $request->user();
+        $activeCompanyId = session('active_company_id');
+        $roleLabels = [
+            'super-admin' => 'Super Admin',
+            'admin-company' => 'Administrateur',
+            'admin' => 'Administrateur',
+            'accountant' => 'Comptable',
+            'hr' => 'Ressources Humaines',
+            'payroll' => 'Gestionnaire Paie',
+            'employee' => 'Collaborateur',
+            'reader' => 'Lecteur',
+            'cabinet' => 'Cabinet mandaté',
+        ];
+
         return Inertia::render('Companies/Select', [
-            'companies' => $this->access->accessibleCompanies($request->user())
-                ->map(fn (Company $company): array => ['id' => $company->id, 'name' => $company->name])
+            'activeCompanyId' => $activeCompanyId ? (int) $activeCompanyId : null,
+            'user' => [
+                'name' => $user->name,
+                'email' => $user->email,
+            ],
+            'companies' => $this->access->accessibleCompanies($user)
+                ->map(function (Company $company) use ($user, $activeCompanyId, $roleLabels): array {
+                    $context = $this->access->resolveAccess($user, $company);
+                    $role = $context?->role ?? 'member';
+
+                    return [
+                        'id' => $company->id,
+                        'name' => $company->name,
+                        'currency' => $company->currency ?? 'XOF',
+                        'role' => $role,
+                        'role_label' => $roleLabels[$role] ?? ucfirst($role),
+                        'is_cabinet' => $context?->source === 'cabinet_mandate',
+                        'is_active_session' => $activeCompanyId !== null && (int) $activeCompanyId === (int) $company->id,
+                    ];
+                })
+                ->values()
                 ->all(),
         ]);
     }
