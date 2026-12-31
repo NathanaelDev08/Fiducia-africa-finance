@@ -49,7 +49,8 @@ class DashboardService
                 : 'total_ttc';
             $invoiceSummary = DB::table('sales_invoices')
                 ->where('company_id', $company->id)
-                ->whereBetween('invoice_date', [$yearStart, $yearEnd])
+                ->whereDate('invoice_date', '>=', $yearStart)
+                ->whereDate('invoice_date', '<=', $yearEnd)
                 ->whereNotIn('status', ['paid', 'cancelled'])
                 ->selectRaw('COUNT(*) as invoice_count')
                 ->selectRaw("COALESCE(SUM({$amountPaidExpression}), 0) as outstanding_total")
@@ -66,7 +67,8 @@ class DashboardService
         if (Schema::hasTable('customer_payments')) {
             $paymentTotals = DB::table('customer_payments')
                 ->where('company_id', $company->id)
-                ->whereBetween('payment_date', [$yearStart, $yearEnd])
+                ->whereDate('payment_date', '>=', $yearStart)
+                ->whereDate('payment_date', '<=', $yearEnd)
                 ->selectRaw('COUNT(*) as receipt_count')
                 ->selectRaw('COALESCE(SUM(amount), 0) as receipt_total')
                 ->first();
@@ -143,7 +145,8 @@ class DashboardService
             $taxPayable = (float) DB::table('tax_declarations')
                 ->where('company_id', $company->id)
                 ->whereNotIn('status', ['paid', 'cancelled'])
-                ->whereBetween('due_date', [$yearStart, $yearEnd])
+                ->whereDate('due_date', '>=', $yearStart)
+                ->whereDate('due_date', '<=', $yearEnd)
                 ->sum('tax_amount');
         }
 
@@ -263,7 +266,8 @@ class DashboardService
         return DB::table('sales_invoices')
             ->leftJoin('clients', 'sales_invoices.client_id', '=', 'clients.id')
             ->where('sales_invoices.company_id', $company->id)
-            ->whereBetween('sales_invoices.invoice_date', [$dateFrom, $dateTo])
+            ->whereDate('sales_invoices.invoice_date', '>=', $dateFrom)
+            ->whereDate('sales_invoices.invoice_date', '<=', $dateTo)
             ->orderByDesc('sales_invoices.invoice_date')
             ->limit(6)
             ->get(['sales_invoices.id', 'sales_invoices.reference', 'sales_invoices.invoice_date', 'sales_invoices.total_ttc', 'sales_invoices.status', 'clients.name as client_name'])
@@ -287,7 +291,8 @@ class DashboardService
         return DB::table('customer_payments')
             ->leftJoin('clients', 'customer_payments.client_id', '=', 'clients.id')
             ->where('customer_payments.company_id', $company->id)
-            ->whereBetween('customer_payments.payment_date', [$dateFrom, $dateTo])
+            ->whereDate('customer_payments.payment_date', '>=', $dateFrom)
+            ->whereDate('customer_payments.payment_date', '<=', $dateTo)
             ->orderByDesc('customer_payments.payment_date')
             ->limit(6)
             ->get(['customer_payments.id', 'customer_payments.reference', 'customer_payments.payment_date', 'customer_payments.amount', 'clients.name as client_name'])
@@ -311,7 +316,8 @@ class DashboardService
         return DB::table('purchase_invoices')
             ->leftJoin('suppliers', 'purchase_invoices.supplier_id', '=', 'suppliers.id')
             ->where('purchase_invoices.company_id', $company->id)
-            ->whereBetween('purchase_invoices.invoice_date', [$dateFrom, $dateTo])
+            ->whereDate('purchase_invoices.invoice_date', '>=', $dateFrom)
+            ->whereDate('purchase_invoices.invoice_date', '<=', $dateTo)
             ->orderByDesc('purchase_invoices.invoice_date')
             ->limit(6)
             ->get(['purchase_invoices.id', 'purchase_invoices.reference', 'purchase_invoices.invoice_date', 'purchase_invoices.total_ttc', 'purchase_invoices.status', 'suppliers.name as supplier_name'])
