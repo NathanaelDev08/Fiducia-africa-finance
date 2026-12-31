@@ -52,18 +52,51 @@ class SystemController extends Controller
     /* ===== NOTIFICATIONS / ALERTES ===== */
     public function notifications(Request $request)
     {
-        $alerts = app(AlertService::class)->build($this->company($request));
-        $high = collect($alerts)->where('severity','high')->count();
+        $company = $this->company($request);
+        $alerts = app(AlertService::class)->build($company);
+        $user = $request->user();
+
+        $dbNotifications = $user->notifications()
+            ->latest()
+            ->limit(200)
+            ->get(['id', 'data', 'read_at', 'created_at']);
+
+        $byKey = [];
+        foreach ($dbNotifications as $item) {
+            $key = is_array($item->data) ? ($item->data['key'] ?? null) : null;
+            if ($key && ! isset($byKey[$key])) {
+                $byKey[$key] = $item;
+            }
+        }
+
+        $enrichedAlerts = collect($alerts)->map(function (array $alert) use ($byKey): array {
+            $key = $alert['key'] ?? null;
+            $match = $key && isset($byKey[$key]) ? $byKey[$key] : null;
+
+            return array_merge($alert, [
+                'notification_id' => $match?->id,
+                'is_read' => $match ? $match->read_at !== null : false,
+                'read_at' => $match?->read_at?->toIso8601String(),
+                'created_at' => $match?->created_at?->toIso8601String(),
+            ]);
+        })->values()->all();
+
+        $high = collect($enrichedAlerts)->where('severity', 'high')->count();
+        $unreadCount = collect($enrichedAlerts)->where('is_read', false)->count();
 
         if ($request->expectsJson()) {
             return response()->json([
-                'alerts' => $alerts,
+                'alerts' => $enrichedAlerts,
                 'high_count' => $high,
-                'unread_count' => $request->user()->unreadNotifications()->count(),
+                'unread_count' => $unreadCount,
             ]);
         }
 
-        return Inertia::render('System/Notifications', ['alerts'=>$alerts,'high_count'=>$high]);
+        return Inertia::render('System/Notifications', [
+            'alerts' => $enrichedAlerts,
+            'high_count' => $high,
+            'unread_count' => $unreadCount,
+        ]);
     }
 
     public function markNotificationRead(Request $request, string $notification)
