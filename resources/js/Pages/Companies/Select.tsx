@@ -51,20 +51,21 @@ export default function Select({ companies, user }: Props) {
     };
 
     return (
-        <div className="min-h-screen bg-gradient-to-b from-slate-50 via-white to-slate-100 px-4 py-8 sm:py-10">
+        <div className="min-h-screen bg-gradient-to-b from-slate-50 via-white to-slate-100 py-6 sm:py-8">
             <Head title="Choisir une société" />
 
-            <main className="mx-auto max-w-6xl">
+            <main className="w-full px-4 sm:px-8 lg:px-12">
                 {/* Barre supérieure */}
                 <div className="mb-8 flex flex-wrap items-center justify-between gap-3 border-b border-slate-200/80 pb-4">
                     <div className="flex items-center gap-3">
                         <img
-                            src="/logo.png"
-                            alt="Fiducia Africa Finance"
-                            className="h-10 w-10 rounded-xl border border-slate-200 bg-white object-contain p-1 shadow-sm"
+                            src="/images/logo.png"
+                            alt="FIDUCIA AFRIC"
+                            className="h-10 w-auto object-contain"
+                            onError={(e) => { (e.target as HTMLImageElement).style.display = 'none'; }}
                         />
                         <div>
-                            <p className="text-xs font-bold uppercase tracking-widest text-brand-navy">Fiducia Africa Finance</p>
+                            <p className="text-xs font-bold uppercase tracking-widest text-brand-navy">FIDUCIA AFRIC</p>
                             <p className="text-xs text-slate-500">Portail multi-sociétés sécurisé</p>
                         </div>
                     </div>
