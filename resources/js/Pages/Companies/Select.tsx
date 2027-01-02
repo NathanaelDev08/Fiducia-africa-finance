@@ -1,3 +1,4 @@
+import CompanySelectCarousel from '@/Components/CompanySelectCarousel';
 import { Head, router } from '@inertiajs/react';
 import { ArrowRight, Building2, CheckCircle2, LogOut, Search, ShieldCheck } from 'lucide-react';
 import { useMemo, useState } from 'react';
@@ -50,18 +51,20 @@ export default function Select({ companies, user }: Props) {
     };
 
     return (
-        <div className="min-h-screen bg-gradient-to-b from-slate-50 via-white to-slate-100 px-4 py-8 sm:py-12">
+        <div className="min-h-screen bg-gradient-to-b from-slate-50 via-white to-slate-100 px-4 py-8 sm:py-10">
             <Head title="Choisir une société" />
 
-            <main className="mx-auto max-w-4xl">
+            <main className="mx-auto max-w-6xl">
                 {/* Barre supérieure */}
                 <div className="mb-8 flex flex-wrap items-center justify-between gap-3 border-b border-slate-200/80 pb-4">
                     <div className="flex items-center gap-3">
-                        <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-brand-navy font-bold text-white shadow-sm">
-                            FA
-                        </div>
+                        <img
+                            src="/logo.png"
+                            alt="Fiducia Africa Finance"
+                            className="h-10 w-10 rounded-xl border border-slate-200 bg-white object-contain p-1 shadow-sm"
+                        />
                         <div>
-                            <p className="text-xs font-bold uppercase tracking-widest text-brand-navy">Fiducia Africa</p>
+                            <p className="text-xs font-bold uppercase tracking-widest text-brand-navy">Fiducia Africa Finance</p>
                             <p className="text-xs text-slate-500">Portail multi-sociétés sécurisé</p>
                         </div>
                     </div>
@@ -84,119 +87,127 @@ export default function Select({ companies, user }: Props) {
                     </div>
                 </div>
 
-                {/* En-tête */}
-                <div className="flex flex-wrap items-end justify-between gap-4">
-                    <div>
-                        <h1 className="text-2xl font-bold tracking-tight text-slate-900 sm:text-3xl">
-                            Choisissez une société
-                        </h1>
-                        <p className="mt-1.5 text-sm text-slate-600">
-                            Chaque espace de travail est strictement isolé. Sélectionnez la société à ouvrir.
-                        </p>
-                    </div>
-                    <span className="inline-flex items-center gap-1.5 rounded-full bg-slate-100 px-3 py-1 text-xs font-medium text-slate-700">
-                        {companies.length} société{companies.length > 1 ? 's' : ''} accessible{companies.length > 1 ? 's' : ''}
-                    </span>
-                </div>
+                {/* Grille principale : Sélecteur à gauche + Carrousel illustré à droite */}
+                <div className="grid items-start gap-8 lg:grid-cols-12">
+                    <div className="lg:col-span-7">
+                        <div className="flex flex-wrap items-end justify-between gap-4">
+                            <div>
+                                <h1 className="text-2xl font-bold tracking-tight text-slate-900 sm:text-3xl">
+                                    Choisissez une société
+                                </h1>
+                                <p className="mt-1.5 text-sm text-slate-600">
+                                    Chaque espace de travail est strictement isolé. Sélectionnez la société à ouvrir.
+                                </p>
+                            </div>
+                            <span className="inline-flex items-center gap-1.5 rounded-full bg-brand-navy-light px-3 py-1 text-xs font-semibold text-brand-navy">
+                                {companies.length} société{companies.length > 1 ? 's' : ''} accessible{companies.length > 1 ? 's' : ''}
+                            </span>
+                        </div>
 
-                {/* Barre de recherche */}
-                {companies.length > 2 && (
-                    <div className="relative mt-6">
-                        <Search className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
-                        <input
-                            type="search"
-                            value={search}
-                            onChange={(e) => setSearch(e.target.value)}
-                            placeholder="Rechercher une société par nom, rôle ou devise..."
-                            className="w-full rounded-xl border border-slate-200 bg-white py-2.5 pl-10 pr-4 text-sm text-slate-800 shadow-sm placeholder:text-slate-400 focus:border-brand-navy focus:ring-brand-navy"
-                        />
-                    </div>
-                )}
+                        {/* Barre de recherche */}
+                        {companies.length > 2 && (
+                            <div className="relative mt-5">
+                                <Search className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
+                                <input
+                                    type="search"
+                                    value={search}
+                                    onChange={(e) => setSearch(e.target.value)}
+                                    placeholder="Rechercher une société par nom, rôle ou devise..."
+                                    className="w-full rounded-xl border border-slate-200 bg-white py-2.5 pl-10 pr-4 text-sm text-slate-800 shadow-sm placeholder:text-slate-400 focus:border-brand-navy focus:ring-brand-navy"
+                                />
+                            </div>
+                        )}
 
-                {/* Grille des sociétés */}
-                <div className="mt-6 grid gap-3.5 sm:grid-cols-2">
-                    {filtered.map((company) => {
-                        const isOpening = openingId === company.id;
-                        return (
-                            <button
-                                key={company.id}
-                                type="button"
-                                disabled={openingId !== null}
-                                onClick={() => openCompany(company.id)}
-                                className={`group flex items-center justify-between gap-4 rounded-xl border bg-white p-5 text-left shadow-sm transition-all duration-150 hover:-translate-y-0.5 hover:border-brand-navy hover:shadow-md disabled:cursor-wait disabled:opacity-70 ${
-                                    company.is_active_session
-                                        ? 'border-brand-navy/60 ring-1 ring-brand-navy/20'
-                                        : 'border-slate-200'
-                                }`}
-                            >
-                                <div className="flex min-w-0 items-center gap-4">
-                                    <span className="flex h-12 w-12 shrink-0 items-center justify-center rounded-xl bg-brand-navy/10 text-brand-navy transition group-hover:bg-brand-navy group-hover:text-white">
-                                        <Building2 aria-hidden="true" className="h-6 w-6" />
-                                    </span>
-                                    <div className="min-w-0">
-                                        <div className="flex flex-wrap items-center gap-2">
-                                            <span className="truncate font-semibold text-slate-900">
-                                                {company.name}
+                        {/* Grille des sociétés */}
+                        <div className="mt-5 grid gap-3.5 sm:grid-cols-2">
+                            {filtered.map((company) => {
+                                const isOpening = openingId === company.id;
+                                return (
+                                    <button
+                                        key={company.id}
+                                        type="button"
+                                        disabled={openingId !== null}
+                                        onClick={() => openCompany(company.id)}
+                                        className={`group flex items-center justify-between gap-3 rounded-xl border bg-white p-4 text-left shadow-sm transition-all duration-150 hover:-translate-y-0.5 hover:border-brand-navy hover:shadow-md disabled:cursor-wait disabled:opacity-70 ${
+                                            company.is_active_session
+                                                ? 'border-brand-navy/60 ring-1 ring-brand-navy/20'
+                                                : 'border-slate-200'
+                                        }`}
+                                    >
+                                        <div className="flex min-w-0 items-start gap-3.5">
+                                            <span className="mt-0.5 flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-brand-navy/10 text-brand-navy transition group-hover:bg-brand-navy group-hover:text-white">
+                                                <Building2 aria-hidden="true" className="h-5 w-5" />
                                             </span>
-                                            {company.is_active_session && (
-                                                <span className="inline-flex items-center gap-1 rounded-full bg-emerald-50 px-2 py-0.5 text-[11px] font-semibold text-emerald-700">
-                                                    <CheckCircle2 className="h-3 w-3" />
-                                                    Active
-                                                </span>
-                                            )}
+                                            <div className="min-w-0">
+                                                <div className="flex flex-wrap items-center gap-1.5">
+                                                    <span className="text-sm font-semibold leading-snug text-slate-900">
+                                                        {company.name}
+                                                    </span>
+                                                    {company.is_active_session && (
+                                                        <span className="inline-flex items-center gap-1 rounded-full bg-emerald-50 px-2 py-0.5 text-[11px] font-semibold text-emerald-700">
+                                                            <CheckCircle2 className="h-3 w-3" />
+                                                            Active
+                                                        </span>
+                                                    )}
+                                                </div>
+                                                <div className="mt-1.5 flex flex-wrap items-center gap-1.5 text-[11px]">
+                                                    {company.role_label && (
+                                                        <span
+                                                            className={`rounded-md px-2 py-0.5 font-medium ${
+                                                                company.is_cabinet
+                                                                    ? 'bg-indigo-50 text-indigo-700'
+                                                                    : 'bg-slate-100 text-slate-700'
+                                                            }`}
+                                                        >
+                                                            {company.role_label}
+                                                        </span>
+                                                    )}
+                                                    {company.currency && (
+                                                        <span className="rounded-md bg-amber-50 px-2 py-0.5 font-mono font-medium text-amber-800">
+                                                            {company.currency}
+                                                        </span>
+                                                    )}
+                                                </div>
+                                            </div>
                                         </div>
-                                        <div className="mt-1.5 flex flex-wrap items-center gap-1.5 text-[11px]">
-                                            {company.role_label && (
-                                                <span
-                                                    className={`rounded-md px-2 py-0.5 font-medium ${
-                                                        company.is_cabinet
-                                                            ? 'bg-indigo-50 text-indigo-700'
-                                                            : 'bg-slate-100 text-slate-700'
-                                                    }`}
-                                                >
-                                                    {company.role_label}
-                                                </span>
+
+                                        <span className="shrink-0 text-xs font-medium text-slate-400 transition group-hover:translate-x-0.5 group-hover:text-brand-navy">
+                                            {isOpening ? (
+                                                <span className="text-brand-navy">Ouverture...</span>
+                                            ) : (
+                                                <ArrowRight className="h-5 w-5" />
                                             )}
-                                            {company.currency && (
-                                                <span className="rounded-md bg-amber-50 px-2 py-0.5 font-mono font-medium text-amber-800">
-                                                    {company.currency}
-                                                </span>
-                                            )}
-                                        </div>
-                                    </div>
-                                </div>
+                                        </span>
+                                    </button>
+                                );
+                            })}
+                        </div>
 
-                                <span className="shrink-0 text-xs font-medium text-slate-400 transition group-hover:translate-x-0.5 group-hover:text-brand-navy">
-                                    {isOpening ? (
-                                        <span className="text-brand-navy">Ouverture...</span>
-                                    ) : (
-                                        <ArrowRight className="h-5 w-5" />
-                                    )}
-                                </span>
-                            </button>
-                        );
-                    })}
-                </div>
+                        {companies.length > 0 && filtered.length === 0 && (
+                            <div className="mt-6 rounded-xl border border-slate-200 bg-white p-6 text-center text-sm text-slate-500">
+                                Aucune société ne correspond à « {search} ».
+                            </div>
+                        )}
 
-                {companies.length > 0 && filtered.length === 0 && (
-                    <div className="mt-6 rounded-xl border border-slate-200 bg-white p-6 text-center text-sm text-slate-500">
-                        Aucune société ne correspond à « {search} ».
+                        {companies.length === 0 && (
+                            <div className="mt-8 rounded-xl border border-slate-200 bg-white p-6 text-center">
+                                <p className="font-medium text-slate-800">Aucune société ne vous est actuellement attribuée.</p>
+                                <p className="mt-1 text-xs text-slate-500">
+                                    Contactez votre administrateur ou votre cabinet comptable pour obtenir un accès.
+                                </p>
+                            </div>
+                        )}
+
+                        <div className="mt-6 flex items-center gap-2 text-xs text-slate-500">
+                            <ShieldCheck className="h-4 w-4 shrink-0 text-emerald-600" />
+                            <span>Isolation multi-tenant stricte : comptabilité, paie, stocks et documents cloisonnés par société.</span>
+                        </div>
                     </div>
-                )}
 
-                {companies.length === 0 && (
-                    <div className="mt-8 rounded-xl border border-slate-200 bg-white p-6 text-center">
-                        <p className="font-medium text-slate-800">Aucune société ne vous est actuellement attribuée.</p>
-                        <p className="mt-1 text-xs text-slate-500">
-                            Contactez votre administrateur ou votre cabinet comptable pour obtenir un accès.
-                        </p>
+                    {/* Carrousel illustré */}
+                    <div className="lg:col-span-5">
+                        <CompanySelectCarousel />
                     </div>
-                )}
-
-                {/* Pied de page sécurité */}
-                <div className="mt-8 flex items-center justify-center gap-2 text-xs text-slate-500">
-                    <ShieldCheck className="h-4 w-4 text-emerald-600" />
-                    <span>Isolation multi-tenant stricte : comptabilité, paie, stocks et documents cloisonnés par société.</span>
                 </div>
             </main>
         </div>
