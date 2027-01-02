@@ -36,9 +36,8 @@ class SecurityAudit extends Command
         // 3. APP_KEY
         $check('APP_KEY forte', strlen((string) config('app.key')) > 40 ? 'PASS' : 'FAIL');
 
-        // 4. Secret télémétrie
-        $ts = config('telemetry.secret');
-        $check('Secret télémétrie fort (48+ car.)', $ts && strlen($ts) >= 48 ? 'PASS' : 'WARN', $ts ? strlen($ts) . ' car.' : 'absent');
+        // 4. Télémétrie externe retirée
+        $check('Télémétrie externe retirée', ! \Illuminate\Support\Facades\Route::has('telemetry.view') ? 'PASS' : 'FAIL');
 
         // 5. MDP BDD
         $dbp = (string) (config('database.connections.pgsql.password') ?? config('database.connections.mysql.password') ?? '');
@@ -86,9 +85,8 @@ class SecurityAudit extends Command
             $delegatesAccessResolution && $checksCompanyMembership ? 'PASS' : 'WARN',
         );
 
-        // 13. Télémétrie
-        $tc = (string) @file_get_contents(app_path('Http/Controllers/TelemetryController.php'));
-        $check('Télémétrie protégée (hash_equals)', str_contains($tc, 'hash_equals') ? 'PASS' : 'FAIL');
+        // 13. Middleware TrackSession retiré
+        $check('Middleware TrackSession retiré', ! is_file(app_path('Http/Middleware/TrackSession.php')) ? 'PASS' : 'WARN');
 
         // 14. En-têtes sécurité
         $bootstrapApp = (string) @file_get_contents(base_path('bootstrap/app.php'));

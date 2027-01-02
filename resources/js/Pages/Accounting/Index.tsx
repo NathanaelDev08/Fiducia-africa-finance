@@ -17,7 +17,8 @@ interface AssetCategoryItem { id:number; code:string; name:string; depreciation_
 interface PaymentMethodItem { id:number; code:string; name:string; type:string; journal_id:number|null; journal_label:string|null; account_id:number|null; account_label:string|null; is_active:boolean; }
 interface FiscalYear { id:number; name:string; start_date:string; end_date:string; status:string; }
 interface Period { id:number; name:string; start_date:string; end_date:string; status:string; fiscal_year_name:string; }
-interface Entry { id:number; entry_date:string; reference:string|null; description:string; journal:string|null; journal_id?:number|null; journal_name?:string|null; journal_type?:string|null; items_count?:number; period:string|null; status:string; total_debit:number; total_credit:number; }
+interface EntryLine { id:number; account_number:string|null; account_name:string|null; description:string|null; debit:number; credit:number; }
+interface Entry { id:number; entry_date:string; reference:string|null; description:string; journal:string|null; journal_id?:number|null; journal_name?:string|null; journal_type?:string|null; items_count?:number; lines?:EntryLine[]; period:string|null; status:string; total_debit:number; total_credit:number; }
 interface EntryPaginator {
   data: Entry[];
   current_page: number;
@@ -103,6 +104,7 @@ function EcrituresTab({paginator,journals,activeJournalId,focusedEntryId,canCrea
   const [view,setView]=useDisplayViewMode();
   const [search,setSearch]=useState('');
   const [journalFilter,setJournalFilter]=useState<number|null>(activeJournalId);
+  const [expandedEntryId,setExpandedEntryId]=useState<number|null>(null);
   const [loading,setLoading]=useState(false);
   const data=paginator.data;
 
@@ -178,10 +180,15 @@ function EcrituresTab({paginator,journals,activeJournalId,focusedEntryId,canCrea
         <th className="p-2 text-left text-xs text-gray-600 uppercase">Référence</th><th className="p-2 text-left text-xs text-gray-600 uppercase">Libellé</th>
         <th className="p-2 text-right text-xs text-gray-600 uppercase">Débit</th><th className="p-2 text-right text-xs text-gray-600 uppercase">Crédit</th>
         <th className="p-2 text-center text-xs text-gray-600 uppercase">Statut</th><th className="p-2 text-right text-xs text-gray-600 uppercase">Actions</th></tr></thead>
-      <tbody className="divide-y">{data.length===0?<tr><td colSpan={8} className="p-8 text-center text-gray-500">Aucune écriture. Créez-en une nouvelle.</td></tr>:data.map(e=>(
+      <tbody className="divide-y">{data.length===0?<tr><td colSpan={8} className="p-8 text-center text-gray-500">Aucune pièce comptable. Créez-en une nouvelle.</td></tr>:data.map(e=>(
+        <>
         <tr key={e.id} className={'hover:bg-gray-50 '+(focusedEntryId===e.id?'bg-indigo-50':'')}>
           <td className="p-2 text-xs">{new Date(e.entry_date).toLocaleDateString('fr-FR')}</td>
-          <td className="p-2 font-mono text-xs">{e.journal||'—'}</td>
+          <td className="p-2 font-mono text-xs">
+            {e.journal_id
+              ? <Link href={route('accounting.journals.show', e.journal_id)} className="text-indigo-700 hover:underline">{e.journal||'—'}</Link>
+              : (e.journal||'—')}
+          </td>
           <td className="p-2 font-mono text-xs">{e.reference||'—'}</td>
           <td className="p-2">{e.description}</td>
           <td className="p-2 text-right font-mono">{formatMoney(e.total_debit)}</td>
@@ -192,10 +199,27 @@ function EcrituresTab({paginator,journals,activeJournalId,focusedEntryId,canCrea
             {e.status==='cancelled'&&<span className="px-2 py-1 rounded-full text-xs font-semibold bg-gray-100 text-gray-600">Contre-passée</span>}
           </td>
           <td className="p-2 text-right whitespace-nowrap">
+            {e.lines&&e.lines.length>0&&<button type="button" onClick={()=>setExpandedEntryId(expandedEntryId===e.id?null:e.id)} className="text-indigo-600 hover:underline text-xs mr-3">{expandedEntryId===e.id?'Masquer':`Détail (${e.lines.length})`}</button>}
             {canCreateAccounting&&e.status==='draft'&&<button onClick={()=>validateEntry(e)} className="text-green-600 hover:underline text-xs mr-3"> Verrouiller</button>}
             {canCreateAccounting&&e.status==='posted'&&<button onClick={()=>reverseEntry(e)} className="text-red-600 hover:underline text-xs">↩ Contre-passer</button>}
           </td>
-        </tr>))}</tbody></table></div>
+        </tr>
+        {expandedEntryId===e.id&&e.lines&&(
+          <tr key={`${e.id}-lines`} className="bg-slate-50">
+            <td colSpan={8} className="p-3">
+              <table className="w-full text-xs">
+                <thead><tr className="text-left text-gray-500"><th className="py-1">Compte</th><th className="py-1">Libellé</th><th className="py-1 text-right">Débit</th><th className="py-1 text-right">Crédit</th></tr></thead>
+                <tbody>{e.lines.map(l=>(<tr key={l.id} className="border-t border-slate-200/70">
+                  <td className="py-1 font-mono">{l.account_number} — {l.account_name}</td>
+                  <td className="py-1">{l.description||'—'}</td>
+                  <td className="py-1 text-right font-mono">{formatMoney(l.debit)}</td>
+                  <td className="py-1 text-right font-mono">{formatMoney(l.credit)}</td>
+                </tr>))}</tbody>
+              </table>
+            </td>
+          </tr>
+        )}
+        </>))}</tbody></table></div>
     ):(
     <KanbanBoard
       data={data}

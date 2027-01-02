@@ -133,9 +133,12 @@ class BulkFormsIntegrationTest extends TestCase
         $this->assertDatabaseCount('accounts', 120);
 
         $this->get('/comptabilite/plan-comptable')
+            ->assertRedirect(route('accounting.index', ['tab' => 'settings']));
+
+        $this->get(route('accounting.index', ['tab' => 'settings']))
             ->assertOk()
             ->assertInertia(fn (Assert $page) => $page
-                ->component('Accounting/PlanComptable', false)
+                ->component('Accounting/Index', false)
                 ->has('accounts', 120)
                 ->where('accounts.0.name', 'Compte fournisseur 1')
             );
@@ -502,10 +505,9 @@ class BulkFormsIntegrationTest extends TestCase
     {
         $paths = [
             '/dashboard',
+            '/comptabilite',
             '/comptabilite/ecritures/nouvelle',
-            '/comptabilite/plan-comptable',
-            '/comptabilite/journaux',
-            '/comptabilite/balance',
+            '/comptabilite/analyse',
             '/comptabilite/grand-livre',
             '/hr',
             '/hr/employees',
@@ -549,6 +551,9 @@ class BulkFormsIntegrationTest extends TestCase
             $this->assertSame(200, $response->getStatusCode(), 'Unexpected response for '.$path);
         }
 
+        $this->get('/comptabilite/plan-comptable')->assertRedirect('/comptabilite?tab=settings');
+        $this->get('/comptabilite/journaux')->assertRedirect('/comptabilite?tab=journals');
+        $this->get('/comptabilite/balance')->assertRedirect('/comptabilite/analyse?tab=balance');
         $this->get('/rapports/balance')->assertRedirect('/rapports?tab=balance');
         $this->get('/rapports/resultat')->assertRedirect('/rapports?tab=resultat');
         $this->get('/rapports/bilan')->assertRedirect('/rapports?tab=bilan');

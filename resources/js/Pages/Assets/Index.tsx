@@ -13,7 +13,8 @@ import { useMoneyFormatter } from '@/lib/formatMoney';
 
 interface Asset { id:number; code:string; name:string; acquisition_date:string; acquisition_cost:number; residual_value:number; useful_life_months:number; monthly:number; status:string; accumulated:number; net_book_value:number; }
 interface Dep { id:number; asset:{code:string;name:string}; period:string; amount:number; accumulated:number; net_book_value:number; status:string; is_posted:boolean; }
-interface Props { assets:Asset[]; depreciations:Dep[]; stats:any; currentPeriod:string; initialTab:string; }
+interface AssetCategoryOpt { id:number; code:string; name:string; depreciation_method:string; useful_life_months:number; account_asset:string; account_depreciation:string; account_expense:string; }
+interface Props { assets:Asset[]; depreciations:Dep[]; stats:any; assetCategories?:AssetCategoryOpt[]; currentPeriod:string; initialTab:string; }
 type TabKey='assets'|'depreciations';
 
 export default function Index(p:Props){
@@ -39,7 +40,7 @@ export default function Index(p:Props){
           ariaLabel="Navigation des immobilisations"
         />
         <div className="bg-white rounded-b-lg shadow-sm p-6">
-          {tab==='assets'&&<AssetsTab assets={p.assets}/>}
+          {tab==='assets'&&<AssetsTab assets={p.assets} categories={p.assetCategories||[]}/>}
           {tab==='depreciations'&&<DepTab depreciations={p.depreciations} currentPeriod={p.currentPeriod}/>}
         </div>
       </div></div>
@@ -47,7 +48,7 @@ export default function Index(p:Props){
   );
 }
 
-function AssetsTab({assets}:{assets:Asset[]}){
+function AssetsTab({assets,categories}:{assets:Asset[];categories:AssetCategoryOpt[]}){
   const { formatMoney } = useMoneyFormatter();
   const {canCreate,canEdit,canDelete}=useModulePermissions('assets');
   const [modal,setModal]=useState<null|{mode:'create'}|{mode:'edit';item:Asset}>(null);
@@ -73,18 +74,32 @@ function AssetsTab({assets}:{assets:Asset[]}){
           <td className="p-2 text-right">{canEdit&&<button onClick={()=>setModal({mode:'edit',item:a})} aria-label={`Modifier l'immobilisation ${a.name}`} className="text-blue-600 hover:underline text-xs mr-3">Modifier</button>}
           {canDelete&&<button onClick={()=>setDel(a)} aria-label={`Supprimer l'immobilisation ${a.name}`} className="text-red-600 hover:underline text-xs">Supprimer</button>}</td>
         </tr>))}</tbody></table></div>
-    {modal&&<AssetModal mode={modal.mode} item={modal.mode==='edit'?modal.item:undefined} onClose={()=>setModal(null)}/>}
+    {modal&&<AssetModal mode={modal.mode} item={modal.mode==='edit'?modal.item:undefined} categories={categories} onClose={()=>setModal(null)}/>}
     {del&&<ConfirmDelete label={del.name} onClose={()=>setDel(null)} onConfirm={()=>router.delete(route('assets.destroy',del.id))}/>}
   </div>);
 }
 
-function AssetModal({mode,item,onClose}:{mode:'create'|'edit';item?:Asset;onClose:()=>void}){
+function AssetModal({mode,item,categories,onClose}:{mode:'create'|'edit';item?:Asset;categories:AssetCategoryOpt[];onClose:()=>void}){
   const [form,setForm]=useState({code:item?.code||'',name:item?.name||'',acquisition_date:item?.acquisition_date||new Date().toISOString().slice(0,10),acquisition_cost:item?.acquisition_cost||0,residual_value:item?.residual_value||0,useful_life_months:item?.useful_life_months||60,account_asset:'',account_depreciation:'',account_expense:''});
   const [errors,setErrors]=useState<any>({});
+  const applyCategory=(catId:string)=>{
+    const cat=categories.find(c=>String(c.id)===catId);
+    if(!cat)return;
+    setForm(f=>({...f,useful_life_months:cat.useful_life_months,account_asset:cat.account_asset||f.account_asset,account_depreciation:cat.account_depreciation||f.account_depreciation,account_expense:cat.account_expense||f.account_expense}));
+  };
   const submit=(e:React.FormEvent)=>{e.preventDefault();const o={onError:(er:any)=>setErrors(er),onSuccess:onClose};
     if(mode==='create')router.post(route('assets.store'),form,o);else router.put(route('assets.update',item!.id),form,o);};
   const set=(k:string,v:any)=>setForm(f=>({...f,[k]:v}));
   return (<ModalShell title={mode==='create'?' Immobilisation':' Immobilisation'} onClose={onClose}><form onSubmit={submit} className="space-y-3">
+    {mode==='create'&&categories.length>0&&(
+      <div className="rounded-lg border border-indigo-100 bg-indigo-50/50 p-3">
+        <label className="block text-xs font-semibold text-indigo-900 mb-1">Catégorie d’actif (Comptabilité → Paramètres)</label>
+        <select onChange={e=>applyCategory(e.target.value)} defaultValue="" className="w-full rounded-md border-gray-300 text-sm">
+          <option value="">Saisie manuelle ou choisir une catégorie...</option>
+          {categories.map(c=><option key={c.id} value={c.id}>{c.code} — {c.name} ({c.useful_life_months} mois)</option>)}
+        </select>
+      </div>
+    )}
     <FormSections sections={[
       { title: 'Identification et acquisition', description: 'Désignation, date et valeur d’acquisition', content: (
         <>

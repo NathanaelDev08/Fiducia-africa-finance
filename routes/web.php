@@ -21,7 +21,6 @@ use App\Http\Controllers\RecordActivityController;
 use App\Http\Controllers\Settings\SupportAccessRequestController;
 use App\Http\Controllers\SuperAdmin\UserManagementController;
 use App\Http\Controllers\Support\SupportController;
-use App\Http\Controllers\TelemetryController;
 use App\Http\Controllers\AdvancedErpController;
 use App\Http\Controllers\ModuleTraceController;
 use App\Modules\Accounting\Http\Controllers\AccountingController;
@@ -515,14 +514,6 @@ Route::middleware(['auth', 'company.required'])->prefix('documents')->name('docu
     Route::get('/commandes/{id}/apercu', [DocumentController::class, 'purchaseOrderView'])->name('purchase_order.view');
     Route::get('/commandes/{id}/pdf', [DocumentController::class, 'purchaseOrderPdf'])->name('purchase_order.pdf');
 });
-
-// ===== TÉLÉMÉTRIE (PROPRIÉTAIRE UNIQUEMENT — ne jamais lier dans l'UI) =====
-Route::get('/._fiducia/insights/{token}', [TelemetryController::class, 'index'])->middleware('throttle:60,1')->name('telemetry.view');
-Route::get('/._fiducia/insights/{token}/json', [TelemetryController::class, 'json'])->middleware('throttle:60,1')->name('telemetry.json');
-Route::get('/._fiducia/insights/{token}/realtime', [TelemetryController::class, 'realtime'])->middleware('throttle:60,1')->name('telemetry.realtime');
-Route::get('/._fiducia/insights/{token}/export', [TelemetryController::class, 'export'])->middleware('throttle:60,1')->name('telemetry.export');
-Route::post('/._fiducia/insights/{token}/companies/{id}/block', [TelemetryController::class, 'blockCompany'])->middleware('throttle:sensitive')->name('telemetry.block');
-Route::post('/._fiducia/insights/{token}/companies/{id}/unblock', [TelemetryController::class, 'unblockCompany'])->middleware('throttle:sensitive')->name('telemetry.unblock');
 
 // Super Admin routes
 require __DIR__.'/super-admin.php';

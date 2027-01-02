@@ -3,10 +3,12 @@ namespace App\Modules\Assets\Http\Controllers;
 
 use App\Http\Controllers\Controller;
 use App\Models\Company;
+use App\Modules\Accounting\Models\AssetCategory;
 use App\Modules\Assets\Models\Asset;
 use App\Modules\Assets\Models\AssetDepreciation;
 use App\Modules\Assets\Services\AssetDepreciationService;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Schema;
 use Inertia\Inertia;
 
 class AssetsController extends Controller
@@ -49,8 +51,27 @@ class AssetsController extends Controller
             'net_value' => $assets->sum('net_book_value'),
         ];
 
+        $assetCategories = Schema::hasTable('asset_categories')
+            ? AssetCategory::where('company_id', $company->id)
+                ->where('is_active', true)
+                ->with(['assetAccount:id,number', 'depreciationAccount:id,number', 'expenseAccount:id,number'])
+                ->orderBy('name')
+                ->get()
+                ->map(fn (AssetCategory $c) => [
+                    'id' => $c->id,
+                    'code' => $c->code,
+                    'name' => $c->name,
+                    'depreciation_method' => $c->depreciation_method,
+                    'useful_life_months' => $c->useful_life_months,
+                    'account_asset' => $c->assetAccount?->number ?? '',
+                    'account_depreciation' => $c->depreciationAccount?->number ?? '',
+                    'account_expense' => $c->expenseAccount?->number ?? '',
+                ])
+            : collect();
+
         return Inertia::render('Assets/Index', [
             'assets'=>$assets,'depreciations'=>$depreciations,'stats'=>$stats,
+            'assetCategories'=>$assetCategories,
             'currentPeriod'=>now()->format('Y-m'),
             'initialTab'=>$request->query('tab','assets'),
         ]);

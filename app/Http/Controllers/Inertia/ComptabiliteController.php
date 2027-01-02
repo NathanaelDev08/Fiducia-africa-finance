@@ -31,7 +31,7 @@ class ComptabiliteController extends Controller
         $company = app()->bound('current_company') ? app('current_company') : null;
 
         $entriesQuery = $company ? JournalEntry::where('company_id', $company->id)
-            ->with(['journal', 'items']) : null;
+            ->with(['journal', 'items.account:id,number,name']) : null;
         $filters = $request->validate([
             'entry_id' => ['nullable', 'integer', 'min:1'],
             'journal_id' => ['nullable', 'integer', 'min:1'],
@@ -75,6 +75,14 @@ class ComptabiliteController extends Controller
                 'journal_name' => $e->journal?->name,
                 'journal_type' => $e->journal?->type,
                 'items_count' => $e->items->count(),
+                'lines' => $e->items->map(fn (JournalItem $item) => [
+                    'id' => $item->id,
+                    'account_number' => $item->account?->number,
+                    'account_name' => $item->account?->name,
+                    'description' => $item->description,
+                    'debit' => (float) $item->debit,
+                    'credit' => (float) $item->credit,
+                ])->values(),
                 'status' => $e->status,
                 'total_debit' => (float) $e->items->sum('debit'),
                 'total_credit' => (float) $e->items->sum('credit'),
@@ -352,22 +360,17 @@ class ComptabiliteController extends Controller
 
     public function planComptable(Request $request)
     {
-        $company = app()->bound('current_company') ? app('current_company') : null;
-        $accounts = $company ? Account::where('company_id', $company->id)
-            ->orderBy('number')->get() : collect();
-        return Inertia::render('Accounting/PlanComptable', ['accounts' => $accounts, 'activeTab' => 'plan']);
+        return redirect()->route('accounting.index', ['tab' => 'settings']);
     }
 
     public function journaux(Request $request)
     {
-        $company = app()->bound('current_company') ? app('current_company') : null;
-        $journals = $company ? Journal::where('company_id', $company->id)->get() : collect();
-        return Inertia::render('Accounting/Journaux', ['journals' => $journals, 'activeTab' => 'journaux']);
+        return redirect()->route('accounting.index', ['tab' => 'journals']);
     }
 
     public function balance(Request $request)
     {
-        return Inertia::render('Accounting/Balance', ['activeTab' => 'balance']);
+        return redirect()->route('accounting.analyse', ['tab' => 'balance']);
     }
 
     public function grandLivre(Request $request)
